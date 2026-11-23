@@ -3365,7 +3365,7 @@
         if (e.target.closest('[data-dmin]')) { D.min = !D.min; save(); paintDock(); }
         if (e.target.closest('[data-dhide]')) { D.on = false; save(); paintDock(); toast('Prepínač plôch skrytý – zapneš ho v ▦ menu'); }
       });
-      d.addEventListener('contextmenu', e => { e.preventDefault(); dockMenu(d); });
+      d.addEventListener('contextmenu', e => { e.preventDefault(); const w = e.target.closest('[data-dws]'); if (w) wsMenu(w, w.dataset.dws); else dockMenu(d); });
       d.addEventListener('auxclick', e => { const pg = e.target.closest('[data-dpg]'); if (pg && e.button === 1) window.open(PAGES[pg.dataset.dpg][2], '_blank'); });
     }
     workspaces();
@@ -3373,7 +3373,7 @@
     [['--wd-bg', 1], ['--wd-acc', 2], ['--wd-on', 3], ['--wd-tx', 4]].forEach(([v, i]) => d.style.setProperty(v, T[i]));
     d.style.zoom = D.size / 100;
     d.className = `no-chart dock-${D.mode}${!docked && D.vertical ? ' vert' : ''}${D.min ? ' mini' : ''}${dockNames(D) ? '' : ' nonames'}${D.theme === 'light' ? ' light' : ''}`;
-    d.innerHTML = `${docked ? '' : '<span class="ws-grip" data-grip title="Potiahni a presuň · pravý klik = nastavenia">⋮⋮</span>'}${S.workspaces.map((w, i) => `<button data-dws="${w.id}" class="${w.id === S.wsId && !pageOn ? 'on' : ''}" title="${esc(w.name)} · Alt+${i + 1}${w.own ? ' · vlastné nastavenia' : ''}"><b>${i + 1}</b><span>${w.own ? '◻ ' : ''}${esc(w.name)}</span><small>${w.layout.n}▦</small></button>`).join('')}
+    d.innerHTML = `${docked ? '' : '<span class="ws-grip" data-grip title="Potiahni a presuň · pravý klik = nastavenia">⋮⋮</span>'}${S.workspaces.map((w, i) => `<button data-dws="${w.id}" class="${w.id === S.wsId && !pageOn ? 'on' : ''}" title="${esc(w.name)} · Alt+${i + 1}${w.own ? ' · vlastné nastavenia' : ''} · pravý klik = možnosti plochy"><b>${i + 1}</b><span>${w.own ? '◻ ' : ''}${esc(w.name)}</span><small>${w.layout.n}▦</small></button>`).join('')}
       <button data-dadd title="Nová plocha">＋</button><button data-dclean title="Čistý graf – nová plocha bez indikátorov, čiar a stratégií (prázdne plátno)">◻</button>${Object.entries(PAGES).map(([k, p]) => `<button data-dpg="${k}" class="${pageOn === k ? 'on' : ''}" title="${p[1]} – otvorí sa tu ako karta · stredné tlačidlo myši = nová karta prehliadača"><b>${p[0]}</b><span>${p[1]}</span></button>`).join('')}
       <button data-dcfg title="Veľkosť, farby, umiestnenie (karty hore / v bočnom paneli)">⚙</button>${docked ? '' : `<button data-drot title="Otočiť (vodorovne / zvislo)">⤾</button><button data-dmin title="Zbaliť / rozbaliť">${D.min ? '▸' : '–'}</button>`}<button data-dhide title="Skryť prepínač plôch (vrátiš ho v ▦ menu)">✕</button>${D.mode === 'side' ? '<span class="ws-rz" data-dwrz title="Potiahni = šírka panela (text ostáva rovnaký) · dvojklik = automatická šírka"></span>' : ''}`;
     placeDock();
@@ -3398,6 +3398,66 @@
     d.style.left = Math.max(0, Math.min(innerWidth - w, x)) / z + 'px'; d.style.top = Math.max(0, Math.min(innerHeight - h, y)) / z + 'px';
   }
   window.addEventListener('resize', () => { placeDock(); placePage(); });
+  // right click on a workspace in the dock: rename, market, timeframe, chart count, duplicate, order, delete – for that one workspace
+  const WS_TFS = ['1m', '5m', '15m', '30m', '1h', '4h', '1d'];
+  const paneKey = (id, k) => 'nx2:pane' + id + '-' + k;            // settings of the extra chart k (2…10) of a workspace
+  function wsMenu(anchor, id) {
+    const W = () => S.workspaces.find(x => x.id === id), cur = () => S.wsId === id;
+    const html = () => {
+      const w = W(); if (!w) return '<div class="it muted">plocha neexistuje</div>';
+      const i = S.workspaces.indexOf(w), n = w.layout.n || 1, main = cur() ? { symbol: S.symbol, tf: S.tf } : w.main || {};
+      return `<div class="sec">${i + 1} · ${esc(w.name)} · ${n} ${n === 1 ? 'graf' : n < 5 ? 'grafy' : 'grafov'}${cur() ? ' · otvorená' : ''}</div>
+        ${cur() && !pageOn ? '' : `<div class="it" data-wo><span class="ic">▶</span><span class="grow">Otvoriť plochu</span><small class="muted">Alt+${i + 1}</small></div>`}
+        <div class="it" data-wr><span class="ic">✎</span><span class="grow">Premenovať</span></div>
+        <div class="sec">Trh${n > 1 ? ' – všetky grafy plochy' : ''}</div>
+        <div class="ws-chips">${(META.symbols || []).map(x => `<span data-wsym="${x.id}" class="${main.symbol === x.id ? 'on' : ''}">${esc(x.name)}</span>`).join('')}</div>
+        <div class="sec">Timeframe hlavného grafu</div>
+        <div class="ws-chips">${WS_TFS.map(t => `<span data-wtf="${t}" class="${main.tf === t ? 'on' : ''}">${t}</span>`).join('')}</div>
+        <div class="sec">Počet grafov</div>
+        <div class="ws-chips nums">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(k => `<span data-wn="${k}" class="${n === k ? 'on' : ''}">${k}</span>`).join('')}</div>
+        ${n > 1 ? `<label class="it"><input type="checkbox" data-wsync ${w.layout.sync ? 'checked' : ''}><span class="grow">Rovnaký trh vo všetkých grafoch</span></label>` : ''}
+        <div class="sep"></div>
+        <div class="it" data-wdup><span class="ic">⧉</span><span class="grow">Duplikovať plochu</span></div>
+        ${i > 0 ? '<div class="it" data-wmv="-1"><span class="ic">↑</span><span class="grow">Posunúť vyššie</span></div>' : ''}
+        ${i < S.workspaces.length - 1 ? '<div class="it" data-wmv="1"><span class="ic">↓</span><span class="grow">Posunúť nižšie</span></div>' : ''}
+        ${S.workspaces.length > 1 ? '<div class="it ws-del" data-wdel><span class="ic">🗑</span><span class="grow">Zmazať plochu</span></div>' : ''}`;
+    };
+    const redo = m => { paintDock(); m.innerHTML = html(); bind(m); };
+    const bind = m => {
+      const w = W(); if (!w) return;
+      const on = (sel, fn) => $$(sel, m).forEach(x => x.onclick = () => fn(x));
+      on('[data-wo]', () => { closeMenu(); if (pageOn) openPage(null); if (!cur()) switchWorkspace(id); paintDock(); });
+      on('[data-wr]', () => { const v = prompt('Názov plochy', w.name); if (v && v.trim()) { w.name = v.trim().slice(0, 30); save(); redo(m); } });
+      on('[data-wsym]', x => {
+        const sy = x.dataset.wsym;
+        (w.layout.panes || []).forEach(p => { p.symbol = sy; });
+        if (cur()) { if (!w.layout.sync) eachPane(f => f.NX_setSymbol && f.NX_setSymbol(sy)); setAndReload({ symbol: sy }); }
+        else { w.main = { ...(w.main || {}), symbol: sy }; save(); }
+        toast(`⇄ ${w.name}: ${(SYM[sy] || {}).name || sy}`); redo(m);
+      });
+      on('[data-wtf]', x => { const tf = x.dataset.wtf; if (cur()) setAndReload({ tf }); else { w.main = { ...(w.main || {}), tf }; save(); } redo(m); });
+      on('[data-wn]', x => { w.layout.n = +x.dataset.wn; if (w.layout.n === 2 && !w.layout.two) w.layout.two = 'h'; save(); if (cur()) applyLayout(); redo(m); });
+      const sy = $('[data-wsync]', m); if (sy) sy.onchange = () => { w.layout.sync = sy.checked; save(); if (cur() && sy.checked) eachPane(f => f.NX_setSymbol && f.NX_setSymbol(S.symbol)); };
+      on('[data-wdup]', () => {
+        const nid = 'w' + Date.now().toString(36), c = JSON.parse(JSON.stringify(w));
+        Object.assign(c, { id: nid, name: (w.name + ' (kópia)').slice(0, 30) });
+        if (cur()) { c.main = { symbol: S.symbol, tf: S.tf }; if (w.own) c.own = snapOwn(); }
+        for (let k = 2; k <= 10; k++) { const v = localStorage.getItem(paneKey(id, k)); if (v !== null) localStorage.setItem(paneKey(nid, k), v); }
+        S.workspaces.splice(S.workspaces.indexOf(w) + 1, 0, c); save(); toast(`⧉ ${c.name}`); redo(m);
+      });
+      on('[data-wmv]', x => { const a = S.workspaces, i = a.indexOf(w), j = i + +x.dataset.wmv; if (j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j], a[i]]; save(); redo(m); });
+      on('[data-wdel]', () => {
+        if (S.workspaces.length < 2 || !confirm(`Zmazať plochu „${w.name}“ (${w.layout.n || 1} ${(w.layout.n || 1) === 1 ? 'graf' : 'grafy'})?`)) return;
+        closeMenu();
+        if (cur()) switchWorkspace(S.workspaces.find(x => x !== w).id);
+        S.workspaces = S.workspaces.filter(x => x !== w);
+        for (let k = 2; k <= 10; k++) localStorage.removeItem(paneKey(id, k));
+        save(); paintDock(); toast(`🗑 Plocha „${w.name}“ zmazaná`);
+      });
+    };
+    const D = dockCfg();
+    openMenu(anchor, html(), bind, { cls: 'dock-menu ws-menu', side: D.mode === 'side' || (D.mode === 'float' && D.vertical) ? 'right' : D.mode === 'float' ? 'up' : undefined });
+  }
   function dockMenu(anchor) {
     const D = dockCfg();
     const html = () => `<div class="sec">Umiestnenie prepínača plôch</div>

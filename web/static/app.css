@@ -1176,3 +1176,11 @@ body.light #tfBadge, .light #tfBadge { background: rgba(255,255,255,.7); color: 
 /* ✕ on an extra chart of the grid */
 #paneX { position: fixed; top: 3px; right: 3px; z-index: 40; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 4px; background: rgba(0,0,0,.45); color: #c9cdd6; font-size: 12px; line-height: 20px; cursor: pointer; opacity: .25; transition: opacity .15s; }
 body:hover #paneX { opacity: .7; } #paneX:hover { opacity: 1; background: #e53935; color: #fff; }
+
+/* right-click menu of one workspace in the dock */
+.ws-menu { min-width: 260px; }
+.ws-chips { display: flex; flex-wrap: wrap; gap: 4px; padding: 3px 12px 7px; }
+.ws-chips span { padding: 3px 8px; border-radius: 6px; background: rgba(255,255,255,.06); cursor: pointer; font-size: 12px; white-space: nowrap; }
+.ws-chips span:hover { background: rgba(41,98,255,.25); } .ws-chips span.on { background: #2962ff; color: #fff; }
+.ws-chips.nums { display: grid; grid-template-columns: repeat(5, 1fr); } .ws-chips.nums span { text-align: center; }
+.ws-menu .ws-del:hover { background: rgba(229,57,53,.2); color: #ff8a80; }
