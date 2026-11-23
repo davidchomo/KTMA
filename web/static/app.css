@@ -1184,3 +1184,13 @@ body:hover #paneX { opacity: .7; } #paneX:hover { opacity: 1; background: #e5393
 .ws-chips span:hover { background: rgba(41,98,255,.25); } .ws-chips span.on { background: #2962ff; color: #fff; }
 .ws-chips.nums { display: grid; grid-template-columns: repeat(5, 1fr); } .ws-chips.nums span { text-align: center; }
 .ws-menu .ws-del:hover { background: rgba(229,57,53,.2); color: #ff8a80; }
+
+/* drag a workspace in the dock */
+#wsDock.ws-drag { cursor: grabbing; } #wsDock.ws-drag button { cursor: grabbing; }
+#wsDock button.ws-dragging { opacity: .45; outline: 1px dashed var(--wd-acc, #2962ff); }
+#wsDock.ws-drag button.ws-drop-b { box-shadow: inset 0 3px 0 var(--wd-acc, #2962ff); } #wsDock.ws-drag:not(.dock-side):not(.vert) button.ws-drop-b { box-shadow: inset 3px 0 0 var(--wd-acc, #2962ff); }
+#wsDock.ws-drag button.ws-drop-a { box-shadow: inset 0 -3px 0 var(--wd-acc, #2962ff); } #wsDock.ws-drag:not(.dock-side):not(.vert) button.ws-drop-a { box-shadow: inset -3px 0 0 var(--wd-acc, #2962ff); }
+/* candle size: slider + number box */
+.cs-n { width: 58px; margin-left: 6px; background: var(--panel2); color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 1px 4px; }
+.cs-quick { flex-wrap: wrap; gap: 6px; align-items: center; }
+.tb-menu { min-width: 250px; }

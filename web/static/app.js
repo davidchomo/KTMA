@@ -270,11 +270,20 @@
   }
 
   // ---- candles drawn by us: body width, wick width, rounded corners (presets slim, chunky, expanded…) ------
+  // limits of the size settings: spacing = the width of one candle slot in px (the main thickness), body = % of it
+  const CS_LIM = { spacing: [1, 600], body: [5, 100], wick: [1, 60], radius: [0, 50] };
+  function candleSize(k, v) {
+    const CS = S.look.candle, [lo, hi] = CS_LIM[k]; if (!Number.isFinite(v)) return;
+    CS[k] = Math.round(Math.max(lo, Math.min(hi, v)) * 10) / 10; CS.preset = '';
+    if (k === 'spacing') { if (chart) chart.timeScale().applyOptions({ barSpacing: CS.spacing }); } else if (main) main.applyOptions({ [k]: CS[k] });
+    save();
+  }
   const CANDLE_PRESETS = {
     std: ['Štandard', { body: 80, wick: 1, radius: 0, spacing: 6 }], slim: ['Tenké', { body: 35, wick: 1, radius: 0, spacing: 6 }],
     chunky: ['Hrubé', { body: 94, wick: 2, radius: 2, spacing: 12 }], wide: ['Rozťahané', { body: 55, wick: 1, radius: 1, spacing: 18 }],
     compact: ['Husté', { body: 75, wick: 1, radius: 0, spacing: 3 }], pill: ['Zaoblené', { body: 70, wick: 1, radius: 50, spacing: 10 }],
-    needle: ['Ihly', { body: 18, wick: 1, radius: 0, spacing: 8 }],
+    needle: ['Ihly', { body: 18, wick: 1, radius: 0, spacing: 8 }], xl: ['Extra hrubé', { body: 96, wick: 3, radius: 2, spacing: 30 }],
+    block: ['Bloky', { body: 100, wick: 4, radius: 0, spacing: 60 }],
   };
   const UP0 = '#089981', DN0 = '#f23645';
   class CandleView {
@@ -379,7 +388,7 @@
       grid: { vertLines: G(L.gridV), horzLines: G(L.gridH) },
       crosshair: { mode: C.mode === 2 ? LW.CrosshairMode.Hidden : C.mode === 1 ? LW.CrosshairMode.Magnet : C.mode === 3 ? (LW.CrosshairMode.MagnetOHLC ?? 1) : LW.CrosshairMode.Normal, vertLine: ch, horzLine: ch },
       rightPriceScale: { visible: !L.hideScale, borderColor: L.scaleLine, mode: L.scale, invertScale: L.invert, scaleMargins: { top: L.marginTop / 100, bottom: L.marginBottom / 100 } },
-      timeScale: { visible: !L.hideTime, borderColor: L.scaleLine, timeVisible: true, secondsVisible: TF_SEC[S.tf] < 60, rightOffset: L.rightOffset,
+      timeScale: { maxBarSpacing: CS_LIM.spacing[1], visible: !L.hideTime, borderColor: L.scaleLine, timeVisible: true, secondsVisible: TF_SEC[S.tf] < 60, rightOffset: L.rightOffset,
                    tickMarkFormatter: (t, type) => tzf([{ year: 'numeric' }, { month: 'short' }, { day: 'numeric', month: 'short' }, { hour: '2-digit', minute: '2-digit' },
                                                        { hour: '2-digit', minute: '2-digit', second: '2-digit' }][type] || { hour: '2-digit', minute: '2-digit' }).format(new Date(t * 1000)) },
       localization: { timeFormatter: fmtTime, locale: 'sk-SK' },
@@ -1427,11 +1436,11 @@
         <div class="fld"><span>Rovnaké farby pre telo, okraj aj knôt</span><button class="btn sm" data-sync>Zjednotiť</button></div>
         <div class="sec2">Veľkosť a tvar sviečok</div>
         <div class="fld"><span class="ctl" style="flex-wrap:wrap">${Object.entries(CANDLE_PRESETS).map(([k, [n]]) => `<button class="btn sm ${L.candle.preset === k ? 'pri' : ''}" data-cp="${k}">${n}</button>`).join('')}</span></div>
-        <div class="fld"><span>Šírka tela (% miesta pre sviečku)</span>${rng('body', 10, 100, '%')}</div>
-        <div class="fld"><span>Hrúbka knôtu</span>${rng('wick', 1, 6, 'px')}</div>
+        <div class="fld"><span>Šírka sviečky (rozostup, px) – hlavná hrúbka</span>${rng('spacing', 1, 200, 'px')}</div>
+        <div class="fld"><span>Telo (% šírky sviečky, 100 = bez medzery)</span>${rng('body', 5, 100, '%')}</div>
+        <div class="fld"><span>Hrúbka knôtu</span>${rng('wick', 1, 30, 'px')}</div>
         <div class="fld"><span>Zaoblenie rohov</span>${rng('radius', 0, 50, '')}</div>
-        <div class="fld"><span>Rozostup sviečok (priblíženie)</span>${rng('spacing', 1, 50, 'px')}</div>
-        <div class="muted" style="font-size:11px">Platí pre sviečky, duté sviečky, Heikin Ashi a Renko. Rozostup mení aj koliesko myši.</div>`,
+        <div class="muted" style="font-size:11px">Do políčka môžeš napísať aj viac (šírka až ${CS_LIM.spacing[1]} px). Platí pre sviečky, duté sviečky, Heikin Ashi a Renko. Šírku mení aj koliesko myši a ➖ / ➕ v menu sviečok.</div>`,
       scale: `<div class="fld"><span>Mierka</span><select data-k="look.scale">${opts([['Normálna', 0], ['Logaritmická', 1], ['Percentá', 2], ['Indexovaná na 100', 3]], L.scale)}</select></div>
         <div class="fld">${cb('look.invert', L.invert, 'Obrátiť mierku')}</div><div class="fld">${cb('look.lastLine', L.lastLine, 'Živá cenová čiara (posledná cena)')}<span class="ctl"><select data-live="liveW">${[1, 2, 3, 4].map(w => `<option value="${w}" ${(L.liveW || 2) === w ? 'selected' : ''}>${w} px</option>`).join('')}</select><select data-live="liveStyle">${[['plná', 0], ['bodkovaná', 1], ['čiarkovaná', 2], ['dlhé čiarky', 3]].map(([n, v]) => `<option value="${v}" ${(L.liveStyle ?? 0) === v ? 'selected' : ''}>${n}</option>`).join('')}</select></span></div>
         <div class="fld"><span>Voľné miesto vpravo (sviečky)</span>${num('look.rightOffset', L.rightOffset, 0, 200)}</div>
@@ -1488,7 +1497,7 @@
         <div class="fld"><span>Tvoje meno (nastavenia na všetkých zariadeniach)</span><input type="text" data-k="labeler" value="${esc(S.labeler)}"></div>
         <div class="muted" style="margin-top:14px;font-size:11px">Grafy: <a href="https://www.tradingview.com/lightweight-charts/" target="_blank" rel="noopener" style="color:inherit">TradingView Lightweight Charts™</a> · Dáta: Binance</div>`,
     })[tab];
-    const rng = (k, min, max, unit) => `<span class="op" style="width:250px"><input type="range" min="${min}" max="${max}" data-cs="${k}" value="${L.candle[k]}"><b>${L.candle[k]} ${unit}</b></span>`;
+    const rng = (k, min, max, unit) => `<span class="op" style="width:300px"><input type="range" min="${min}" max="${max}" data-cs="${k}" value="${Math.min(max, L.candle[k])}"><input type="number" class="cs-n" min="${CS_LIM[k][0]}" max="${CS_LIM[k][1]}" data-csn="${k}" value="${L.candle[k]}"><b>${unit}</b></span>`;
     const set = (path, v) => { const ks = path.split('.'); let o = S; while (ks.length > 1) o = o[ks.shift()]; o[ks[0]] = v; };
     const paint = () => {
       const d = openDialog(`<div class="dlg-h"><span>Nastavenia grafu</span><button class="ib" data-x>✕</button></div><div class="dlg-b">
@@ -1498,8 +1507,8 @@
       $$('[data-live]', d).forEach(x => x.onchange = () => { L[x.dataset.live] = +x.value; save(); buildChart(); });
       const br = $('[data-bright]', d); if (br) br.oninput = () => { L.bright = +br.value; br.nextElementSibling.textContent = L.bright + ' %'; applyBright(); save(); };
       const CS = L.candle;
-      $$('[data-cs]', d).forEach(x => x.oninput = () => { const k = x.dataset.cs; CS[k] = +x.value; CS.preset = ''; x.nextElementSibling.textContent = x.nextElementSibling.textContent.replace(/^\S+/, () => CS[k]);
-        if (k === 'spacing') chart && chart.timeScale().applyOptions({ barSpacing: CS.spacing }); else main && main.applyOptions({ [k]: CS[k] }); save(); });
+      $$('[data-cs]', d).forEach(x => x.oninput = () => { candleSize(x.dataset.cs, +x.value); x.nextElementSibling.value = CS[x.dataset.cs]; });
+      $$('[data-csn]', d).forEach(x => x.onchange = () => { candleSize(x.dataset.csn, +x.value); x.value = CS[x.dataset.csn]; x.previousElementSibling.value = CS[x.dataset.csn]; });
       $$('[data-cp]', d).forEach(x => x.onclick = () => { Object.assign(CS, CANDLE_PRESETS[x.dataset.cp][1], { preset: x.dataset.cp }); save(); buildChart();
         chart.timeScale().applyOptions({ barSpacing: CS.spacing }); chart.timeScale().scrollToRealTime(); paint(); });
       const P = S.panel;
@@ -2659,7 +2668,7 @@
   $('#chartWrap').addEventListener('wheel', e => {
     if (!chart || !pageScroll()) return;
     if (!e.ctrlKey) { if (EMBED) { e.preventDefault(); try { parent.document.querySelector('#paneGrid').scrollBy({ top: e.deltaY, behavior: 'auto' }); } catch (x) {} } return; }   // a small chart passes the wheel to the page
-    e.preventDefault(); const ts = chart.timeScale(); ts.applyOptions({ barSpacing: Math.max(1, Math.min(60, ts.options().barSpacing * (e.deltaY < 0 ? 1.12 : 0.89))) });
+    e.preventDefault(); const ts = chart.timeScale(); ts.applyOptions({ barSpacing: Math.max(1, Math.min(CS_LIM.spacing[1], ts.options().barSpacing * (e.deltaY < 0 ? 1.12 : 0.89))) });
   }, { passive: false, capture: true });
   function setPageScroll(on) {
     S.addons.scroll = on;
@@ -2997,6 +3006,9 @@
       <div class="sec">Farby</div><div class="tl-grid">${CANDLE_COLORS.map(([n, u, d], k) => `<div class="tl-t ${L.up === u && L.down === d ? 'on' : ''}" data-ccol="${k}"><span class="tl-ic"><i class="cc-sw" style="background:${u}"></i><i class="cc-sw" style="background:${d}"></i></span><small>${esc(n)}</small></div>`).join('')}</div>
       <div class="cm-row"><label>▲ rast <input type="color" data-cc="up" value="${L.up}"></label><label>▼ pokles <input type="color" data-cc="down" value="${L.down}"></label>
         ${[['body', 'Telo'], ['wicks', 'Knôty'], ['borders', 'Okraje']].map(([k, n]) => `<label><input type="checkbox" data-cb="${k}" ${L[k] ? 'checked' : ''}> ${n}</label>`).join('')}</div>
+      <div class="sec">Hrúbka sviečok</div>
+      <div class="cm-row cs-quick"><button class="btn sm" data-csz="0.8" title="Tenšie">➖</button><label>šírka <input type="number" min="${CS_LIM.spacing[0]}" max="${CS_LIM.spacing[1]}" data-csq="spacing" value="${CS.spacing}" style="width:62px"> px</label><button class="btn sm" data-csz="1.25" title="Hrubšie">➕</button>
+        <label>telo <input type="number" min="5" max="100" data-csq="body" value="${CS.body}" style="width:52px"> %</label><label>knôt <input type="number" min="1" max="${CS_LIM.wick[1]}" data-csq="wick" value="${CS.wick}" style="width:46px"> px</label></div>
       <div class="it" data-cset><span class="ic">⚙</span><span class="grow">Všetky nastavenia sviečok (hrúbka, knôty, zaoblenie, rozostup)…</span></div>
       <div class="it" data-allc><span class="ic">🔁</span><span class="grow">Použiť sviečky, farby a pozadie na všetky grafy</span></div>`;
     const re = m => { m.innerHTML = html(); bind(m); };
@@ -3007,6 +3019,8 @@
       $$('[data-cc]', m).forEach(x => x.onchange = () => { const k = x.dataset.cc, c = x.value; if (k === 'up') Object.assign(L, { up: c, borderUp: c, wickUp: c }); else Object.assign(L, { down: c, borderDown: c, wickDown: c }); save(); buildChart(); });
       $$('[data-cb]', m).forEach(x => x.onchange = () => { L[x.dataset.cb] = x.checked; save(); buildChart(); });
       $('[data-cset]', m).onclick = () => { closeMenu(); settings('bars'); };
+      $$('[data-csz]', m).forEach(x => x.onclick = () => { const cur = chart ? chart.timeScale().options().barSpacing : CS.spacing; candleSize('spacing', Math.max(cur + (+x.dataset.csz > 1 ? 1 : -1), cur * +x.dataset.csz)); $('[data-csq="spacing"]', m).value = CS.spacing; });
+      $$('[data-csq]', m).forEach(x => x.onchange = () => { candleSize(x.dataset.csq, +x.value); x.value = CS[x.dataset.csq]; });
       $$('[data-bpre]', m).forEach(x => x.onclick = () => { setBars(+x.dataset.bpre); re(m); });
       const bn = $('[data-bnum]', m); bn.onchange = () => { setBars(+bn.value); re(m); };
       $('[data-ball]', m).onchange = e => { barsAll = e.target.checked; if (barsAll) syncAll('bars'); };
@@ -3366,6 +3380,27 @@
         if (e.target.closest('[data-dhide]')) { D.on = false; save(); paintDock(); toast('Prepínač plôch skrytý – zapneš ho v ▦ menu'); }
       });
       d.addEventListener('contextmenu', e => { e.preventDefault(); const w = e.target.closest('[data-dws]'); if (w) wsMenu(w, w.dataset.dws); else dockMenu(d); });
+      // drag a workspace button to change the order (Alt+number follows the order)
+      let dr = null, dropped = 0;
+      const vertDock = () => { const D = dockCfg(); return D.mode === 'side' || (D.mode === 'float' && D.vertical); };
+      d.addEventListener('pointerdown', e => { const b = e.target.closest('[data-dws]'); if (b && e.button === 0) dr = { id: b.dataset.dws, b, x: e.clientX, y: e.clientY, on: false, k: null }; });
+      d.addEventListener('pointermove', e => {
+        if (!dr) return;
+        if (!dr.on) { if (Math.hypot(e.clientX - dr.x, e.clientY - dr.y) < 6) return; dr.on = true; d.setPointerCapture(e.pointerId); dr.b.classList.add('ws-dragging'); d.classList.add('ws-drag'); }
+        const bs = $$('[data-dws]', d).filter(x => x !== dr.b), v = vertDock();
+        let k = bs.length;
+        for (let j = 0; j < bs.length; j++) { const q = bs[j].getBoundingClientRect(); if (v ? e.clientY < q.top + q.height / 2 : (e.clientY < q.bottom && e.clientX < q.left + q.width / 2) || e.clientY < q.top) { k = j; break; } }
+        dr.k = k; bs.forEach((x, j) => { x.classList.toggle('ws-drop-b', j === k); x.classList.toggle('ws-drop-a', k === bs.length && j === bs.length - 1); });
+      });
+      const endDrag = () => {
+        if (!dr) return; const x = dr; dr = null; if (!x.on) return;
+        d.classList.remove('ws-drag'); dropped = Date.now();
+        const w = S.workspaces.find(y => y.id === x.id), rest = S.workspaces.filter(y => y !== w);
+        if (w && x.k !== null) { rest.splice(x.k, 0, w); const moved = rest.some((y, j) => y !== S.workspaces[j]); S.workspaces = rest; if (moved) { save(); toast(`↕ ${w.name} → miesto ${x.k + 1}`); } }
+        paintDock();
+      };
+      d.addEventListener('pointerup', endDrag); d.addEventListener('pointercancel', endDrag);
+      d.addEventListener('click', e => { if (Date.now() - dropped < 300) { e.stopImmediatePropagation(); dropped = 0; } }, true);
       d.addEventListener('auxclick', e => { const pg = e.target.closest('[data-dpg]'); if (pg && e.button === 1) window.open(PAGES[pg.dataset.dpg][2], '_blank'); });
     }
     workspaces();
@@ -3373,7 +3408,7 @@
     [['--wd-bg', 1], ['--wd-acc', 2], ['--wd-on', 3], ['--wd-tx', 4]].forEach(([v, i]) => d.style.setProperty(v, T[i]));
     d.style.zoom = D.size / 100;
     d.className = `no-chart dock-${D.mode}${!docked && D.vertical ? ' vert' : ''}${D.min ? ' mini' : ''}${dockNames(D) ? '' : ' nonames'}${D.theme === 'light' ? ' light' : ''}`;
-    d.innerHTML = `${docked ? '' : '<span class="ws-grip" data-grip title="Potiahni a presuň · pravý klik = nastavenia">⋮⋮</span>'}${S.workspaces.map((w, i) => `<button data-dws="${w.id}" class="${w.id === S.wsId && !pageOn ? 'on' : ''}" title="${esc(w.name)} · Alt+${i + 1}${w.own ? ' · vlastné nastavenia' : ''} · pravý klik = možnosti plochy"><b>${i + 1}</b><span>${w.own ? '◻ ' : ''}${esc(w.name)}</span><small>${w.layout.n}▦</small></button>`).join('')}
+    d.innerHTML = `${docked ? '' : '<span class="ws-grip" data-grip title="Potiahni a presuň · pravý klik = nastavenia">⋮⋮</span>'}${S.workspaces.map((w, i) => `<button data-dws="${w.id}" class="${w.id === S.wsId && !pageOn ? 'on' : ''}" title="${esc(w.name)} · Alt+${i + 1}${w.own ? ' · vlastné nastavenia' : ''} · potiahni = zmeniť poradie · pravý klik = možnosti plochy"><b>${i + 1}</b><span>${w.own ? '◻ ' : ''}${esc(w.name)}</span><small>${w.layout.n}▦</small></button>`).join('')}
       <button data-dadd title="Nová plocha">＋</button><button data-dclean title="Čistý graf – nová plocha bez indikátorov, čiar a stratégií (prázdne plátno)">◻</button>${Object.entries(PAGES).map(([k, p]) => `<button data-dpg="${k}" class="${pageOn === k ? 'on' : ''}" title="${p[1]} – otvorí sa tu ako karta · stredné tlačidlo myši = nová karta prehliadača"><b>${p[0]}</b><span>${p[1]}</span></button>`).join('')}
       <button data-dcfg title="Veľkosť, farby, umiestnenie (karty hore / v bočnom paneli)">⚙</button>${docked ? '' : `<button data-drot title="Otočiť (vodorovne / zvislo)">⤾</button><button data-dmin title="Zbaliť / rozbaliť">${D.min ? '▸' : '–'}</button>`}<button data-dhide title="Skryť prepínač plôch (vrátiš ho v ▦ menu)">✕</button>${D.mode === 'side' ? '<span class="ws-rz" data-dwrz title="Potiahni = šírka panela (text ostáva rovnaký) · dvojklik = automatická šírka"></span>' : ''}`;
     placeDock();
@@ -3484,6 +3519,30 @@
     };
     openMenu(anchor, html(), bind, { cls: 'dock-menu' });
   }
+
+  // right click on the toolbar (left / right / top / bottom): where it sits, how wide and how see-through it is
+  if (!EMBED) $('#toolbar').addEventListener('contextmenu', e => {
+    if (e.target.closest('input, textarea, select')) return;
+    e.preventDefault();
+    const P = S.panel, POS = [['top', '⬆ Hore'], ['left', '⬅ Vľavo'], ['right', '➡ Vpravo'], ['bottom', '⬇ Dole'], ['hidden', '🚫 Skryť (Alt+P vráti)']];
+    const html = () => `<div class="sec">Panel nástrojov – umiestnenie</div>
+      ${POS.map(([k, n]) => `<div class="it ${S.toolbar === k ? 'on' : ''}" data-tbp="${k}"><span class="ic">${S.toolbar === k ? '✓' : ''}</span><span class="grow">${n}</span></div>`).join('')}
+      ${['left', 'right'].includes(S.toolbar) ? `<div class="sec">Bočný panel</div>
+      <div class="it" style="cursor:default"><span class="grow">Šírka</span><span class="op" style="width:150px"><input type="range" min="20" max="64" data-tbs="sideW" value="${P.sideW || 30}"><b>${P.sideW || 30} px</b></span></div>
+      <div class="it" style="cursor:default"><span class="grow">Krytie</span><span class="op" style="width:150px"><input type="range" min="0" max="100" data-tbs="sideOpacity" value="${P.sideOpacity ?? 100}"><b>${P.sideOpacity ?? 100} %</b></span></div>
+      <label class="it"><input type="checkbox" data-tbf ${P.sideFloat ? 'checked' : ''}><span class="grow">Plávať nad grafom (graf sa nezúži)</span></label>` : ''}
+      <div class="sep"></div><div class="it" data-tbset><span class="ic">⚙</span><span class="grow">Ďalšie nastavenia panela…</span></div>
+      ${dockCfg().on ? '' : '<div class="it" data-tbdock><span class="ic">▦</span><span class="grow">Zobraziť prepínač plôch</span></div>'}`;
+    const bind = m => {
+      $$('[data-tbp]', m).forEach(x => x.onclick = () => { const k = x.dataset.tbp; if (k === 'hidden') { S.lastToolbar = S.toolbar; closeMenu(); } S.toolbar = k; save(); applyToolbar(); applySide(); if (k !== 'hidden') { m.innerHTML = html(); bind(m); } });
+      $$('[data-tbs]', m).forEach(x => x.oninput = () => { P[x.dataset.tbs] = +x.value; x.nextElementSibling.textContent = x.value + (x.dataset.tbs === 'sideW' ? ' px' : ' %'); applySide(); clearTimeout(x._t); x._t = setTimeout(save, 300); });
+      const fl = $('[data-tbf]', m); if (fl) fl.onchange = () => { P.sideFloat = fl.checked; save(); applySide(); };
+      $('[data-tbset]', m).onclick = () => { closeMenu(); settings('panel'); };
+      const dk = $('[data-tbdock]', m); if (dk) dk.onclick = () => { dockCfg().on = true; save(); paintDock(); closeMenu(); };
+    };
+    const a = document.createElement('div'); Object.assign(a.style, { position: 'fixed', left: e.clientX + 'px', top: e.clientY + 'px', width: '1px', height: '1px' }); document.body.appendChild(a);
+    openMenu(a, html(), bind, { cls: 'tb-menu' }); setTimeout(() => a.remove(), 0);
+  });
 
   // ---- side toolbar: thin by default, own width, see-through, floating over the chart -----------------------------
   function applySide() {
