@@ -1172,3 +1172,7 @@ body.light #tfBadge, .light #tfBadge { background: rgba(255,255,255,.7); color: 
 #wsDock.dock-side > button[data-dpg] { justify-content: flex-start; text-align: left; } #wsDock.dock-side.nonames > button[data-dpg] { justify-content: center; }
 #wsDock.dock-side button[data-dpg] span { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 140px; }
 #wsDock button[data-dpg] b { background: transparent; }
+
+/* ✕ on an extra chart of the grid */
+#paneX { position: fixed; top: 3px; right: 3px; z-index: 40; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 4px; background: rgba(0,0,0,.45); color: #c9cdd6; font-size: 12px; line-height: 20px; cursor: pointer; opacity: .25; transition: opacity .15s; }
+body:hover #paneX { opacity: .7; } #paneX:hover { opacity: 1; background: #e53935; color: #fff; }

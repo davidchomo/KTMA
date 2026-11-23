@@ -25,7 +25,7 @@ const NEXUS = (() => {
     ['Naplánuj obchod a obchoduj podľa plánu.', 'príslovie obchodníkov'],
     ['Trend je tvoj priateľ – až kým sa neohne.', 'príslovie obchodníkov'],
   ];
-  let ctx = null, S = null, page = null, prices = {}, priceT = null, robotT = null, robotBusy = false, tipIdx = Math.floor(Math.random() * 1000);
+  let ctx = null, S = null, page = null, prices = {}, priceT = null, robotT = null, robotBusy = false, tipIdx = Math.floor(Math.random() * 1000), tickRaf = 0;
   const sym = id => (ctx.symbols().find(s => s.id === id) || { id, name: id, digits: 2 });
   const f2 = (v, id) => (Number.isFinite(v) ? (+v).toLocaleString('en-US', { minimumFractionDigits: sym(id).digits ?? 2, maximumFractionDigits: sym(id).digits ?? 2 }) : '—');
   const usd = v => (Number.isFinite(v) ? (v < 0 ? '−' : '') + '$' + Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—');
@@ -1608,7 +1608,8 @@ Aktuálne plochy, grafy, indikátory a kresby sa nahradia (ak ich chceš zachova
         prices[id] = price;
         checkHits(id, price, price);
       }
-      paintCards(); paintTicket(); paintQuick();
+      // cards / ticket repaint at most once per frame (a busy market sends many trades per frame; each paint forces a layout)
+      if (!tickRaf) tickRaf = requestAnimationFrame(() => { tickRaf = 0; paintCards(); paintTicket(); paintQuick(); });
     },
     chartLines: s => (ctx ? chartLines(s) : []), chartTrades: s => (ctx ? chartTrades(s) : []), chartMarkers: s => (ctx ? chartMarkers(s) : []),
     moveLine, removeLine,

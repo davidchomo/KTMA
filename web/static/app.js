@@ -2636,6 +2636,22 @@
     setTimeout(fitToolbar, 50);
   }
   const panes = () => $$('#paneGrid iframe.pane');
+  // close one extra chart: the charts after it move up and take their own settings (localStorage key per position) with them
+  window.NX_closePane = i => {
+    const ws = workspaces(), L = S.layout; if (EMBED || !(L.n > 1) || i < 0 || i >= L.n - 1) return;
+    $$('#paneGrid iframe.pane').forEach(fr => fr.remove());
+    const key = k => 'nx2:pane' + ws.id + '-' + (k + 2);
+    for (let k = i; k < L.n - 2; k++) { const v = localStorage.getItem(key(k + 1)); if (v === null) localStorage.removeItem(key(k)); else localStorage.setItem(key(k), v); }
+    localStorage.removeItem(key(L.n - 2));
+    L.panes.splice(i, 1); L.n--; if (L.n === 2 && !L.two) L.two = 'h';
+    save(); applyLayout(); paintDock();
+    toast(`✕ Graf zavretý · ${L.n} ${L.n === 1 ? 'graf' : L.n < 5 ? 'grafy' : 'grafov'} na ploche`);
+  };
+  if (EMBED && QS.get('i') !== null) {
+    const x = document.createElement('button'); x.id = 'paneX'; x.textContent = '✕'; x.title = 'Zavrieť tento graf';
+    x.onclick = () => { try { parent.NX_closePane(+QS.get('i')); } catch (e) {} };
+    document.body.appendChild(x);
+  }
   // in the page of charts the mouse wheel scrolls the page; Ctrl + wheel zooms the chart under the mouse
   function pageScroll() { if (EMBED) { try { return !!parent.NX_isPageScroll(); } catch (e) { return false; } } return !!(S.addons.scroll && S.layout.n > 1); }
   window.NX_isPageScroll = () => pageScroll();

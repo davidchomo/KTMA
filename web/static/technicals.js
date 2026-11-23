@@ -5,8 +5,17 @@
 const TA = (() => {
   const fin = Number.isFinite;
   const last = (x, k = 0) => x[x.length - 1 - k];
-  const rollMax = (x, p) => x.map((_, i) => (i < p - 1 ? NaN : Math.max(...x.slice(i - p + 1, i + 1))));
-  const rollMin = (x, p) => x.map((_, i) => (i < p - 1 ? NaN : Math.min(...x.slice(i - p + 1, i + 1))));
+  // rolling max / min with a monotonic deque: O(n) instead of a slice per bar
+  const roll = (x, p, better) => {
+    const out = new Array(x.length).fill(NaN), q = [];
+    for (let i = 0; i < x.length; i++) {
+      while (q.length && !better(x[q[q.length - 1]], x[i])) q.pop();
+      q.push(i); if (q[0] <= i - p) q.shift();
+      if (i >= p - 1) out[i] = x[q[0]];
+    }
+    return out;
+  };
+  const rollMax = (x, p) => roll(x, p, (a, b) => a > b), rollMin = (x, p) => roll(x, p, (a, b) => a < b);
   const hma = (x, p) => { const a = KS.wma(x, Math.round(p / 2)), b = KS.wma(x, p); return KS.wma(a.map((v, i) => 2 * v - b[i]), Math.round(Math.sqrt(p))); };
   const vwma = (D, p) => { const pv = KS.sma(D.c.map((c, i) => c * D.v[i]), p), vv = KS.sma(D.v, p); return pv.map((a, i) => (vv[i] ? a / vv[i] : NaN)); };
   const stochK = (src, hi, lo, p) => { const H = rollMax(hi, p), L = rollMin(lo, p); return src.map((c, i) => (fin(H[i]) && H[i] !== L[i] ? 100 * (c - L[i]) / (H[i] - L[i]) : NaN)); };
@@ -49,9 +58,9 @@ const TA = (() => {
     const { c } = D, price = last(c), out = [];
     const add = (name, value) => out.push({ name, value, v: fin(value) ? (value < price ? 1 : value > price ? -1 : 0) : 0, action: fin(value) ? vote(value < price ? 1 : value > price ? -1 : 0) : 'Neutral' });
     for (const p of [10, 20, 30, 50, 100, 200]) { add(`Exponential Moving Average (${p})`, last(KS.ema(c, p))); add(`Simple Moving Average (${p})`, last(KS.sma(c, p))); }
-    const hi = p => rollMax(D.h, p), lo = p => rollMin(D.l, p), mid = p => hi(p).map((x, i) => (x + lo(p)[i]) / 2);
-    const tenkan = last(mid(9)), kijun = last(mid(26)), mb = mid(52);
-    const t26 = mid(9), k26 = mid(26), A = (last(t26, 25) + last(k26, 25)) / 2, B = last(mb, 25);
+    const hi = p => rollMax(D.h, p), lo = p => rollMin(D.l, p), mid = p => { const L = lo(p); return hi(p).map((x, i) => (x + L[i]) / 2); };
+    const M9 = mid(9), M26 = mid(26), tenkan = last(M9), kijun = last(M26), mb = mid(52);
+    const t26 = M9, k26 = M26, A = (last(t26, 25) + last(k26, 25)) / 2, B = last(mb, 25);
     const ich = kijun < price && tenkan > kijun && A > B && price > Math.max(A, B) ? 1 : kijun > price && tenkan < kijun && A < B && price < Math.min(A, B) ? -1 : 0;
     out.push({ name: 'Ichimoku Base Line (9, 26, 52, 26)', value: kijun, v: ich, action: vote(ich) });
     add('Volume Weighted Moving Average (20)', last(vwma(D, 20)));

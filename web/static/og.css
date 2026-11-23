@@ -53,3 +53,4 @@ body.og { background: radial-gradient(120% 90% at 0% 0%, #13211a, #0f1218 60%); 
 .og-why { margin: 0 0 6px; padding-left: 16px; } .og-why li { margin: 2px 0; } .og-why li.b::marker { color: #26a69a; } .og-why li.s::marker { color: #ef5350; } .og-why li.n { color: var(--muted); }
 .og-sc { color: var(--muted); font-size: 10px; margin-bottom: 4px; }
 .og-simh { margin: 8px 0 2px; }
+.og-x { opacity: .35; } .og-x:hover { color: #ff7b86 !important; }

@@ -25,6 +25,8 @@
   const when = t => fmtT.format(new Date(t * 1000));
   let SYM = {}, META = { symbols: [] }, data = {}, charts = {}, autoT = null, seen = new Set(), scanTok = 0, plan = null, planKey = '', planLK = '';
   const status = t => { $('#ogStatus').textContent = t; };
+  // hidden: the browser tab is in the background or NOL is a hidden tab (iframe) inside Nexus
+  const idle = () => { if (document.hidden) return true; try { const fe = window.frameElement; return !!fe && (fe.hidden || !!(fe.parentElement && fe.parentElement.hidden)); } catch (e) { return false; } };
   const digits = s => (SYM[s] ? SYM[s].digits : 2) ?? 2;
   const fmtP = (v, s = sym()) => v == null ? '–' : v.toLocaleString('sk-SK', { minimumFractionDigits: digits(s), maximumFractionDigits: digits(s) });
 
@@ -74,6 +76,14 @@
     save(); tabs(); grid(); scan();
   }
   const clone = o => JSON.parse(JSON.stringify(o));
+  // close one chart of the workspace: its own indicators go with it, the ones after it move up
+  function closeChart(i) {
+    const w = WS(); if (w.tfs.length <= 1) return;
+    const tf = w.tfs.splice(i, 1)[0], ci = {};
+    for (const [k, v] of Object.entries(w.cind)) { const j = +k; if (j !== i) ci[j > i ? j - 1 : j] = v; }
+    w.cind = ci; save(); tabs(); grid(); side(); similar();
+    toast(`✕ Graf ${tf} zavretý · ⚙ Grafy → počet grafov ho vráti`);
+  }
 
   // ---- the grid of charts ------------------------------------------------------------------------------------------
   function grid() {
@@ -82,7 +92,7 @@
     const g = $('#ogGrid'); g.style.setProperty('--og-cols', cols); g.style.setProperty('--og-rows', Math.ceil(n / cols));
     g.innerHTML = w.tfs.map((tf, i) => `<div class="og-cell" data-i="${i}"><div class="og-h"><select data-ctf title="Timeframe tohto grafu">${TF_LIST.map(t => `<option ${t === tf ? 'selected' : ''}>${t}</option>`).join('')}</select>
       <b class="og-px" data-px></b><span class="og-b" data-tr></span><span class="og-b" data-vd></span><span class="og-ci" data-ci></span><span class="grow"></span><span class="og-b" data-st></span>
-      <button class="og-add" data-cadd title="Indikátor len pre tento graf">＋📈</button></div><div class="og-ch"></div></div>`).join('');
+      <button class="og-add" data-cadd title="Indikátor len pre tento graf">＋📈</button>${n > 1 ? '<button class="og-add og-x" data-cx title="Zavrieť tento graf">✕</button>' : ''}</div><div class="og-ch"></div></div>`).join('');
     $$('.og-cell', g).forEach(cell => {
       const i = +cell.dataset.i;
       $('[data-ctf]', cell).onchange = async e => {
@@ -91,6 +101,7 @@
         draw(i); side();
       };
       $('[data-cadd]', cell).onclick = e => indMenu(e.currentTarget, i);
+      const cx = $('[data-cx]', cell); if (cx) cx.onclick = () => closeChart(i);
       cell.addEventListener('click', e => { const x = e.target.closest('[data-cix]'); if (!x) return; (w.cind[i] || []).splice(+x.dataset.cix, 1); save(); draw(i); });
     });
     for (let i = 0; i < n; i++) draw(i);
@@ -132,7 +143,7 @@
     const ms = S.show.match ? matchesOn(tf) : [];
     if (S.show.match && x.match && x.match.n) {
       const s = ch.addSeries(LW.LineSeries, { color: 'rgba(255,214,0,.75)', lineWidth: 3, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, autoscaleInfoProvider: () => null });
-      s.setData(bars.slice(n - SG.L, n).map(b => ({ time: b.time, value: b.close })));
+      s.setData(D.t.slice(n - SG.L).map((t, k) => ({ time: t, value: D.c[n - SG.L + k] })));
     }
     for (const m of ms) {
       const s = ch.addSeries(LW.LineSeries, { color: 'rgba(179,136,255,.85)', lineWidth: 3, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, autoscaleInfoProvider: () => null });
@@ -306,19 +317,20 @@
         if (!x || !x.bars) continue;
         const sec = TF_SEC[tf], last = x.bars[x.bars.length - 1];
         if (sec >= 604800 || t < last.time + sec) { last.high = Math.max(last.high, p); last.low = Math.min(last.low, p); last.close = p; last.volume += q; }
-        else x.bars.push({ time: Math.floor(t / sec) * sec, open: p, high: p, low: p, close: p, volume: q, buy: NaN });
+        else { x.bars.push({ time: Math.floor(t / sec) * sec, open: p, high: p, low: p, close: p, volume: q, buy: NaN }); if (x.bars.length > 3000) x.bars.splice(0, x.bars.length - 2000); }
       }
       $('#ogPx').textContent = fmtP(p); dirty = true;
     };
   }
   setInterval(() => {
-    if (!dirty || document.hidden) return; dirty = false;
+    if (!dirty || idle()) return; dirty = false;
     const ind = Date.now() - lastInd > 2000; if (ind) lastInd = Date.now();
     for (const [i, c] of Object.entries(charts)) {
       const x = data[c.tf]; if (!x || !x.bars) continue;
       const b = x.bars[x.bars.length - 1];
       try { c.main.update({ time: b.time, open: b.open, high: b.high, low: b.low, close: b.close }); if (c.vol) c.vol.update(volBar(b)); } catch (e) {}
-      if (ind || x.bars.length !== c.n) { c.n = x.bars.length; indData(c, x.bars); }
+      c.n = x.bars.length;
+      if (ind) indData(c, x.bars);
       if (ind && TF_SEC[c.tf] < 60 && x.O && x.bars.length > 60) { const Dl = MV.toD(x.bars); x.momLive = SG.momentum(Dl, SG.osc(Dl)); }
       const px = $(`.og-cell[data-i="${i}"] [data-px]`); if (px) px.textContent = fmtP(b.close);
     }
@@ -393,7 +405,7 @@
       let x; try { x = await analyse(s, tf); } catch (e) { x = { err: String(e.message || e) }; }
       if (tok !== scanTok) return;
       if (data[tf] && data[tf].bars && x.bars) x.momLive = data[tf].momLive;
-      data[tf] = x; WS().tfs.forEach((t, i) => { if (t === tf) draw(i); }); status(`skenujem… ${--left}`);
+      data[tf] = x; WS().tfs.forEach((t, i) => { if (t === tf && !charts[i]) draw(i); }); status(`skenujem… ${--left}`);
     }));
     if (tok !== scanTok) return;
     const pools = wtfs().filter(tf => data[tf] && data[tf].Z).map(tf => ({ ...data[tf], tf }));
@@ -421,7 +433,7 @@
     $$('[data-sym]', body).forEach(r => r.onclick = () => { UI.closeDialog(); setSym(r.dataset.sym); });
   }
   function setSym(s) { WS().symbol = s; $('#ogSym').value = s; save(); data = {}; grid(); connectLive(); scan(); }
-  function schedule() { clearInterval(autoT); autoT = S.auto ? setInterval(() => { if (!document.hidden) scan(); }, 60000) : null; }
+  function schedule() { clearInterval(autoT); autoT = S.auto ? setInterval(() => { if (!idle()) scan(); }, 60000) : null; }
 
   (async () => {
     try { META = await (await fetch('api/meta')).json(); } catch (e) { status('server neodpovedá'); }
