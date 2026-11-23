@@ -1079,25 +1079,43 @@
     const o = $('#ohlc'); o.innerHTML = html; o.style.display = html ? '' : 'none';
     legendValues(i < 0 ? disp.length - 1 : i);
   }
+  // legend rows: every indicator of this chart – shown ones with their values, hidden ones faded (👁 brings them back)
+  let legRows = [];
   function legendRows() {
-    const rows = S.legend.studies ? units : [];
-    const toggle = rows.length ? `<div id="lgToggle">${S.legendOpen ? '⌃ skryť' : `⌄ indikátory (${rows.length})`}</div>` : '';
-    $('#studies').innerHTML = (S.legendOpen ? rows.map((u, n) => `<div class="lg-row" data-n="${n}"><span class="lg-name">${esc(u.def.label(u.s))}</span><span class="vals"></span>` +
-      (u.def.pane === true ? `<button class="lg-btn" data-a="up" title="Panel vyššie – až nad graf">↑</button><button class="lg-btn" data-a="dn" title="Panel nižšie – pod graf">↓</button>` : '') + `<button class="lg-btn" data-a="hide" title="Skryť">👁</button><button class="lg-btn" data-a="cfg" title="Nastavenia">⚙</button>` +
-      `<button class="lg-btn" data-a="del" title="Odstrániť">✕</button></div>`).join('<br>') + '<br>' : '') + toggle;
+    const all = S.legend.studies && !S.hideStudies && !hideL.studies;
+    legRows = all ? studies.filter(s => KS.STUDIES[s.type] && (!s.temp || units.some(u => u.s === s))).map(s => ({ s, def: KS.STUDIES[s.type], u: units.find(u => u.s === s) || null })) : [];
+    const rows = legRows, nOff = rows.filter(r => !r.u).length;
+    const toggle = rows.length ? `<div id="lgToggle" title="${S.legendOpen ? 'Zbaliť zoznam indikátorov' : 'Rozbaliť zoznam indikátorov'}"><b class="lg-arr">${S.legendOpen ? '▾' : '▸'}</b> ${S.legendOpen ? 'skryť' : `indikátory (${rows.length}${nOff ? `, ${nOff} skrytých` : ''})`}</div><span id="lgGrip" title="Potiahni = väčšia / menšia legenda · dvojklik = 100 %">◢</span>` : '';
+    $('#studies').innerHTML = (S.legendOpen ? rows.map((r, n) => { const off = !r.u, why = off && r.s.visible !== false ? 'skrytý na tomto timeframe' : 'skrytý';
+      return `<div class="lg-row${off ? ' off' : ''}" data-n="${n}"><span class="lg-name">${esc(r.def.label(r.s))}${off ? ` <small>(${why})</small>` : ''}</span><span class="vals"></span>` +
+      (!off && r.def.pane === true ? `<button class="lg-btn" data-a="up" title="Panel vyššie – až nad graf">↑</button><button class="lg-btn" data-a="dn" title="Panel nižšie – pod graf">↓</button>` : '') +
+      `<button class="lg-btn lg-eye" data-a="eye" title="${off ? 'Zobraziť' : 'Skryť'}">${off ? '◡' : '👁'}</button><button class="lg-btn" data-a="cfg" title="Nastavenia">⚙</button>` +
+      `<button class="lg-btn" data-a="del" title="Odstrániť">✕</button></div>`; }).join('<br>') + '<br>' : '') + toggle;
     const t = $('#lgToggle'); if (t) t.onclick = () => { S.legendOpen = !S.legendOpen; save(); legendRows(); showOHLC(); };
+    const g = $('#lgGrip'); if (g) bindLegendGrip(g);
     $$('#studies .lg-row').forEach(div => div.addEventListener('click', e => {
-      const u = rows[+div.dataset.n], b = e.target.closest('button');
-      if (!b) { if (e.detail === 2) studySettings(u.s); return; }
-      if (b.dataset.a === 'up' || b.dataset.a === 'dn') movePanel(u.s, b.dataset.a === 'up' ? -1 : 1);
-      else if (b.dataset.a === 'hide') { u.s.visible = false; studiesChanged(); }
-      else if (b.dataset.a === 'cfg') studySettings(u.s);
-      else { studies = studies.filter(x => x !== u.s); studiesChanged(); }
+      const r = rows[+div.dataset.n], b = e.target.closest('button');
+      if (!b) { if (e.detail === 2) studySettings(r.s); return; }
+      if (b.dataset.a === 'up' || b.dataset.a === 'dn') movePanel(r.s, b.dataset.a === 'up' ? -1 : 1);
+      else if (b.dataset.a === 'eye') { if (r.u) r.s.visible = false; else { r.s.visible = true; if (r.s.tfs && r.s.tfs[S.tf] === false) r.s.tfs[S.tf] = true; } studiesChanged(); }
+      else if (b.dataset.a === 'cfg') studySettings(r.s);
+      else { studies = studies.filter(x => x !== r.s); studiesChanged(); }
     }));
+  }
+  // legend size: drag the ◢ grip (right / down = bigger), double click = 100 %; very small collapses the list
+  const applyLegendScale = () => { const z = S.legend.scale || 100; $('#legend').style.fontSize = (12 * z / 100).toFixed(1) + 'px'; };
+  function bindLegendGrip(g) {
+    g.ondblclick = () => { S.legend.scale = 100; applyLegendScale(); save(); };
+    g.onpointerdown = e => {
+      e.preventDefault(); e.stopPropagation(); g.setPointerCapture(e.pointerId);
+      const z0 = S.legend.scale || 100, x0 = e.clientX, y0 = e.clientY;
+      g.onpointermove = ev => { S.legend.scale = Math.round(Math.max(50, Math.min(250, z0 + ((ev.clientX - x0) + (ev.clientY - y0)) / 2))); applyLegendScale(); };
+      g.onpointerup = () => { g.onpointermove = g.onpointerup = null; if (S.legend.scale <= 55 && S.legendOpen) { S.legend.scale = 100; S.legendOpen = false; applyLegendScale(); legendRows(); showOHLC(); toast('Zoznam indikátorov zbalený – ▸ ho otvorí'); } save(); };
+    };
   }
   function legendValues(i) {
     $$('#studies .lg-row').forEach(div => {
-      const u = units[+div.dataset.n];
+      const u = (legRows[+div.dataset.n] || {}).u;
       if (!u || !u.s.out.legendValues || !S.legend.values || u.def.pattern) { if (u && div.querySelector('.vals')) div.querySelector('.vals').innerHTML = u && u.def.pattern ? `<span class="lg-val muted">${u.marks.length}×</span>` : ''; return; }
       const keys = u.def.legend || (u.s.type === 'volume' ? ['vol'] : Object.keys(u.values).filter(k => !u.s.plots[k] || u.s.plots[k].visible));
       div.querySelector('.vals').innerHTML = keys.filter(k => u.values[k]).slice(0, 7).map(k => {
@@ -1109,6 +1127,7 @@
     });
   }
   function studiesChanged() { save(); buildChart(); }
+  applyLegendScale();
 
   // ---- drawings ----------------------------------------------------------------------------------
   const currentDrawings = () => S.drawings[S.symbol] || [];
@@ -2626,9 +2645,9 @@
     let grid = $('#paneGrid');
     if (!grid) { grid = document.createElement('div'); grid.id = 'paneGrid'; wrap.parentNode.insertBefore(grid, wrap); grid.appendChild(wrap); }
     const [cols, rows, span] = GRIDS[layoutKey(L)] || GRIDS[1];
-    const scroll = pageScroll(), A = S.addons;
+    const scroll = pageScroll(), A = SCR();
     grid.classList.toggle('scroll', scroll);
-    if (scroll) { grid.style.gridTemplateColumns = `repeat(${A.scrollCols || 1}, 1fr)`; grid.style.gridTemplateRows = ''; grid.style.gridAutoRows = (A.scrollH || 75) + 'vh'; wrap.style.gridRow = ''; }
+    if (scroll) { grid.style.gridTemplateColumns = `repeat(${A.cols || 1}, 1fr)`; grid.style.gridTemplateRows = ''; grid.style.gridAutoRows = (A.h || 75) + 'vh'; wrap.style.gridRow = ''; }
     else { grid.style.gridTemplateColumns = cols; grid.style.gridTemplateRows = rows; grid.style.gridAutoRows = ''; wrap.style.gridRow = span ? 'span 2' : ''; }
     if (chart) chart.applyOptions({ handleScale: { mouseWheel: !scroll } });
     eachPane(w => w.NX_pageScroll && w.NX_pageScroll(scroll));
@@ -2662,7 +2681,9 @@
     document.body.appendChild(x);
   }
   // in the page of charts the mouse wheel scrolls the page; Ctrl + wheel zooms the chart under the mouse
-  function pageScroll() { if (EMBED) { try { return !!parent.NX_isPageScroll(); } catch (e) { return false; } } return !!(S.addons.scroll && S.layout.n > 1); }
+  // the page of charts: each chart of the workspace full width and SCR().h % of the window high, the wheel scrolls down to the next one
+  const SCR = (L = S.layout) => { const A = S.addons; return { on: !!(L.scroll ?? A.scroll), h: L.scrollH ?? A.scrollH ?? 75, cols: L.scrollCols ?? A.scrollCols ?? 1 }; };
+  function pageScroll() { if (EMBED) { try { return !!parent.NX_isPageScroll(); } catch (e) { return false; } } return !!(SCR().on && S.layout.n > 1); }
   window.NX_isPageScroll = () => pageScroll();
   window.NX_pageScroll = on => { if (chart) chart.applyOptions({ handleScale: { mouseWheel: !on } }); };
   $('#chartWrap').addEventListener('wheel', e => {
@@ -2670,9 +2691,10 @@
     if (!e.ctrlKey) { if (EMBED) { e.preventDefault(); try { parent.document.querySelector('#paneGrid').scrollBy({ top: e.deltaY, behavior: 'auto' }); } catch (x) {} } return; }   // a small chart passes the wheel to the page
     e.preventDefault(); const ts = chart.timeScale(); ts.applyOptions({ barSpacing: Math.max(1, Math.min(CS_LIM.spacing[1], ts.options().barSpacing * (e.deltaY < 0 ? 1.12 : 0.89))) });
   }, { passive: false, capture: true });
-  function setPageScroll(on) {
-    S.addons.scroll = on;
-    if (on && S.layout.n < 3) { S.layout.n = 4; S.layout.two = 'h'; }
+  function setPageScroll(on, L = S.layout) {
+    L.scroll = on;
+    if (on && L.n < 2) { L.n = 3; L.two = 'h'; }
+    if (L !== S.layout) { save(); return; }
     save(); applyLayout(); paintAddonsBtn();
     toast(on ? `📜 Stránka grafov: ${S.layout.n} grafov pod sebou – roluj kolieskom, Ctrl + koliesko = zoom` : 'Stránka grafov vypnutá – grafy späť v mriežke');
   }
@@ -2726,6 +2748,7 @@
         <div class="ws-it add" data-wsnew>＋ Nová plocha</div><div class="ws-it add" data-wsclean title="Bez indikátorov, auto čiar, stratégií a kresieb – čo tu zapneš, platí len pre túto plochu">◻ Čistý graf (prázdne plátno)</div>
         <div class="ws-it add" data-wslab>🧪 Nexus Lab – druhý grafový systém</div><div class="ws-it add" data-wssave>💾 Uložiť / načítať rozloženie… <small class="muted">Ctrl+S</small></div></div>
       <div class="sec">Počet grafov na tejto ploche</div>
+      <label class="it"><input type="checkbox" data-lyscr ${SCR().on ? 'checked' : ''}><span class="grow">📜 Grafy pod sebou – rolovať nadol (veľké grafy)</span></label>
       <div class="lay-pick">${['1', '2h', '2v', '3', '4', '5', '6', '7', '8', '9', '10'].map(k => `<span data-ly="${k}" class="${cur === k ? 'on' : ''}">${k === '2h' ? '2 ⇆' : k === '2v' ? '2 ⇅' : k}</span>`).join('')}</div>
       <label class="it"><input type="checkbox" data-dock ${(S.wsDock || {}).on !== false ? 'checked' : ''}><span class="grow">Prepínač plôch priamo na obrazovke (dok)</span></label>
       <div class="it" data-dockcfg><span class="ic">⚙</span><span class="grow">Prepínač plôch: veľkosť, farby, karty hore / v bočnom paneli…</span></div>
@@ -2747,6 +2770,7 @@
       $('[data-wslab]', m).onclick = () => { closeMenu(); window.open('lab', '_blank'); };
       $('[data-wssave]', m).onclick = () => { closeMenu(); NEXUS.openApp('saves'); };
       $('[data-dockcfg]', m).onclick = () => { const D = dockCfg(); D.on = true; save(); paintDock(); closeMenu(); dockMenu($('#bLayout')); };
+      const ls = $('[data-lyscr]', m); if (ls) ls.onchange = () => { setPageScroll(ls.checked); rerender(m); };
       $$('[data-ly]', m).forEach(x => x.onclick = () => { const k = x.dataset.ly; L().n = k === '2h' || k === '2v' ? 2 : +k; L().two = k === '2v' ? 'v' : 'h'; save(); applyLayout(); rerender(m); });
       $$('[data-vw]', m).forEach(x => x.onchange = () => {
         if (x.dataset.vw === 'bar') { L().hideBars = !x.checked; save(); eachPane(w => w.NX_view({ bar: x.checked })); return; }
@@ -3120,9 +3144,9 @@
       <div class="it ${tfB().on ? '' : 'dis'}" style="cursor:default"><span class="ic">⏱</span><span class="grow">Veľkosť štítka</span><select data-tfbs>${[80, 100, 125, 150, 200].map(v => `<option value="${v}" ${(tfB().size || 100) === v ? 'selected' : ''}>${v} %</option>`).join('')}</select><button class="btn sm" data-tfbr title="Späť na pôvodné miesto">↺</button></div>
       ${copHtml()}
       <div class="sec">📜 Stránka grafov</div>
-      <label class="it"><input type="checkbox" data-ad="scroll" ${A.scroll ? 'checked' : ''}><span class="grow"><b>Grafy pod sebou – rolovať ako na stránke</b><br><small class="muted">každý graf plochy má svoju výšku, kolieskom roluješ nadol na ďalšie · Ctrl + koliesko = zoom grafu</small></span></label>
-      <div class="it sc-cfg ${A.scroll ? '' : 'dis'}"><span class="ic">↕</span><span class="grow">Výška grafu</span><select data-scrh>${[40, 50, 60, 75, 90, 100].map(v => `<option value="${v}" ${(A.scrollH || 75) === v ? 'selected' : ''}>${v} % okna</option>`).join('')}</select>
-        <select data-scrc>${[1, 2, 3].map(v => `<option value="${v}" ${(A.scrollCols || 1) === v ? 'selected' : ''}>${v} ${v === 1 ? 'stĺpec' : 'stĺpce'}</option>`).join('')}</select>
+      <label class="it"><input type="checkbox" data-ad="scroll" ${SCR().on ? 'checked' : ''}><span class="grow"><b>Grafy pod sebou – rolovať ako na stránke</b><br><small class="muted">každý graf plochy má svoju výšku, kolieskom roluješ nadol na ďalšie · Ctrl + koliesko = zoom grafu</small></span></label>
+      <div class="it sc-cfg ${SCR().on ? '' : 'dis'}"><span class="ic">↕</span><span class="grow">Výška grafu</span><select data-scrh>${[40, 50, 60, 75, 90, 100, 125, 150].map(v => `<option value="${v}" ${SCR().h === v ? 'selected' : ''}>${v} % okna</option>`).join('')}</select>
+        <select data-scrc>${[1, 2, 3].map(v => `<option value="${v}" ${SCR().cols === v ? 'selected' : ''}>${v} ${v === 1 ? 'stĺpec' : 'stĺpce'}</option>`).join('')}</select>
         <select data-scrn>${[2, 3, 4, 5, 6, 7, 8, 9, 10].map(v => `<option value="${v}" ${S.layout.n === v ? 'selected' : ''}>${v} grafov</option>`).join('')}</select></div>
       <div class="sec">🪟 Plávajúce indikátory</div>
       <label class="it"><input type="checkbox" data-ad="float" ${A.float ? 'checked' : ''}><span class="grow"><b>Indikátory v plávajúcich oknách</b><br><small class="muted">MACD, RSI… nezmenšujú sviečky: okno presunieš za názov, veľkosť rohom ◢, mierku ťahaním po jeho cenovej osi (dvojklik = späť)</small></span></label>
@@ -3140,8 +3164,8 @@
       $('[data-tfbs]', m).onchange = e => { tfB().size = +e.target.value; save(); paintTfBadge(); };
       $('[data-tfbr]', m).onclick = () => { const B = tfB(); B.x = B.y = null; save(); placeTfBadge(); };
       const sh = $('[data-scrh]', m), sc = $('[data-scrc]', m), sn = $('[data-scrn]', m);
-      sh.onchange = () => { A.scrollH = +sh.value; save(); applyLayout(); };
-      sc.onchange = () => { A.scrollCols = +sc.value; save(); applyLayout(); };
+      sh.onchange = () => { S.layout.scrollH = +sh.value; save(); applyLayout(); };
+      sc.onchange = () => { S.layout.scrollCols = +sc.value; save(); applyLayout(); };
       sn.onchange = () => { S.layout.n = +sn.value; save(); applyLayout(); };
       $$('[data-fls]', m).forEach(x => x.onchange = () => { const s = studies.find(y => y.uid === x.dataset.fls); if (s) { s.float = x.checked; studiesChanged(); } m.innerHTML = html(); bind(m); });
       const fb = $('[data-flbg]', m); if (fb) fb.oninput = () => { A.floatBg = +fb.value; fb.nextElementSibling.textContent = A.floatBg + ' %'; $('#chartWrap').style.setProperty('--fl-bg', (A.floatBg / 100).toFixed(2)); clearTimeout(fb.t); fb.t = setTimeout(save, 300); };
@@ -3213,7 +3237,7 @@
     return [
       R('Indikátory', 'float', '🪟 Indikátory v plávajúcich oknách', S.addons.float, v => { S.addons.float = v; buildChart(); }, 0, `${units.filter(u => u.fc).length} v oknách`, () => addonsMenu($('#bAddons'))),
       R('Graf', 'cop', `🔆 Jas sviečok ${S.look.cop ?? 100} %`, (S.look.cop ?? 100) < 100, v => applyAll('cop', { cop: v ? 70 : 100 }), 0, 'vypnuté = plné farby; presety v 🕯 Sviečky / 🧩 Add-ons', () => candlesMenu($('#bCandles'))),
-      R('Graf', 'scroll', '📜 Stránka grafov (rolovať nadol)', S.addons.scroll, v => setPageScroll(v), 0, S.addons.scroll ? `${S.layout.n} grafov · ${S.addons.scrollH || 75} % výšky` : '', () => addonsMenu($('#bAddons'))),
+      R('Graf', 'scroll', '📜 Stránka grafov (rolovať nadol)', SCR().on, v => setPageScroll(v), 0, SCR().on ? `${S.layout.n} grafov · ${SCR().h} % výšky` : '', () => addonsMenu($('#bAddons'))),
       R('Graf', 'tfb', '⏱ Timeframe a odpočet sviečky', tfB().on, v => setTfBadge(v), 0, '', () => addonsMenu($('#bAddons'))),
       R('Graf', 'follow', '📡 Sledovať cenu (graf ide s cenou)', S.addons.follow, v => setFollow(v), 0, S.addons.follow ? (S.addons.always ? 'vráti sa aj po odscrollovaní' : 'pri odscrollovaní sa pozastaví') : '', () => addonsMenu($('#bAddons'))),
       R('Graf', 'live', 'Živá cenová čiara', S.look.lastLine, v => { S.look.lastLine = v; buildChart(); }, 0, `hrúbka ${S.look.liveW || 2} px`, () => settings('scale')),
@@ -3451,6 +3475,8 @@
         <div class="sec">Počet grafov</div>
         <div class="ws-chips nums">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(k => `<span data-wn="${k}" class="${n === k ? 'on' : ''}">${k}</span>`).join('')}</div>
         ${n > 1 ? `<label class="it"><input type="checkbox" data-wsync ${w.layout.sync ? 'checked' : ''}><span class="grow">Rovnaký trh vo všetkých grafoch</span></label>` : ''}
+        <label class="it"><input type="checkbox" data-wscr ${SCR(w.layout).on ? 'checked' : ''}><span class="grow">📜 Grafy pod sebou – rolovať nadol<br><small class="muted">veľké grafy, napr. 1m · 15m · 1h · 4h pod sebou na jednej ploche</small></span></label>
+        ${SCR(w.layout).on ? `<div class="ws-chips">${[50, 75, 100, 125].map(v => `<span data-wsh="${v}" class="${SCR(w.layout).h === v ? 'on' : ''}">${v} %</span>`).join('')}<span class="muted" style="background:none;cursor:default">výška grafu</span></div>` : ''}
         <div class="sep"></div>
         <div class="it" data-wdup><span class="ic">⧉</span><span class="grow">Duplikovať plochu</span></div>
         ${i > 0 ? '<div class="it" data-wmv="-1"><span class="ic">↑</span><span class="grow">Posunúť vyššie</span></div>' : ''}
@@ -3472,6 +3498,8 @@
       });
       on('[data-wtf]', x => { const tf = x.dataset.wtf; if (cur()) setAndReload({ tf }); else { w.main = { ...(w.main || {}), tf }; save(); } redo(m); });
       on('[data-wn]', x => { w.layout.n = +x.dataset.wn; if (w.layout.n === 2 && !w.layout.two) w.layout.two = 'h'; save(); if (cur()) applyLayout(); redo(m); });
+      const sc = $('[data-wscr]', m); sc.onchange = () => { setPageScroll(sc.checked, w.layout); redo(m); };
+      on('[data-wsh]', x => { w.layout.scrollH = +x.dataset.wsh; save(); if (cur()) applyLayout(); redo(m); });
       const sy = $('[data-wsync]', m); if (sy) sy.onchange = () => { w.layout.sync = sy.checked; save(); if (cur() && sy.checked) eachPane(f => f.NX_setSymbol && f.NX_setSymbol(S.symbol)); };
       on('[data-wdup]', () => {
         const nid = 'w' + Date.now().toString(36), c = JSON.parse(JSON.stringify(w));

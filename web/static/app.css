@@ -1194,3 +1194,11 @@ body:hover #paneX { opacity: .7; } #paneX:hover { opacity: 1; background: #e5393
 .cs-n { width: 58px; margin-left: 6px; background: var(--panel2); color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 1px 4px; }
 .cs-quick { flex-wrap: wrap; gap: 6px; align-items: center; }
 .tb-menu { min-width: 250px; }
+
+/* legend: hidden indicators faded, arrow + size grip */
+.lg-row.off { opacity: .45; } .lg-row.off:hover { opacity: .85; } .lg-row.off .lg-name small { font-size: .85em; }
+.lg-row.off .lg-eye { display: inline; }
+.lg-arr { display: inline-block; width: 1em; color: var(--text); }
+#lgToggle { padding: 1px 6px; border-radius: 4px; } #lgToggle:hover { background: color-mix(in srgb, var(--legend) 55%, transparent); }
+#lgGrip { pointer-events: auto; display: inline-block; margin-left: 4px; cursor: nwse-resize; color: var(--muted); font-size: 10px; opacity: .5; user-select: none; touch-action: none; }
+#lgGrip:hover { opacity: 1; color: var(--accent); }
