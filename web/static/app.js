@@ -304,7 +304,13 @@
           const up = p.close >= p.open, yo = toY(p.open), yc = toY(p.close), yh = toY(p.high), yl = toY(p.low);
           if (yo === null || yc === null || yh === null || yl === null) continue;
           const x = Math.round(b.x * hr), top = Math.round(Math.min(yo, yc) * vr), h = Math.max(1, Math.round(Math.abs(yo - yc) * vr)), left = x - Math.floor(bw / 2);
-          if (o.wicks) { ctx.fillStyle = p.wickColor || (up ? o.wickUp : o.wickDown); ctx.fillRect(x - Math.floor(ww / 2), Math.round(yh * vr), ww, Math.max(1, Math.round((yl - yh) * vr))); }
+          // wick above and below the body only, so it never shows through a see-through (dimmed / hollow) body
+          if (o.wicks) {
+            ctx.fillStyle = p.wickColor || (up ? o.wickUp : o.wickDown);
+            const wx = x - Math.floor(ww / 2), hi = Math.round(yh * vr), lo = Math.round(yl * vr);
+            if (top > hi) ctx.fillRect(wx, hi, ww, top - hi);
+            if (lo > top + h) ctx.fillRect(wx, top + h, ww, lo - top - h);
+          }
           const r = Math.min(bw / 2, h / 2, o.radius >= 50 ? bw : o.radius * hr);
           ctx.beginPath();
           if (r > 0.5 && ctx.roundRect) ctx.roundRect(left, top, bw, h, r); else ctx.rect(left, top, bw, h);
