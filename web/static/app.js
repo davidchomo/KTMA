@@ -1933,7 +1933,7 @@
   function toggleAuto(on) {
     S.auto.on = on ?? !S.auto.on; save(); $('#bAuto').classList.toggle('on', S.auto.on);
     tlKey = ''; computeTL(); autoLayer && autoLayer.update(); updateMarkers();
-    syncAll('auto.on'); toast(S.auto.on ? '📐 Auto čiary zapnuté (všetky grafy)' : 'Auto čiary vypnuté (všetky grafy)');
+    toast(S.auto.on ? '📐 Auto čiary zapnuté (tento graf)' : 'Auto čiary vypnuté (tento graf)');
   }
   // the same controls as a trendline you draw yourself (drawings.js settings): colour, width, style, extend, labels
   function autoStyle(tab0) {
@@ -2716,15 +2716,23 @@
     for (const k of OWN_KEYS) if (k in st) S[k] = DEF[k] && typeof DEF[k] === 'object' && !Array.isArray(DEF[k]) ? merge(DEF[k], st[k]) : st[k];
     studies = (S.studies || []).map(KS.normalize).filter(Boolean);
   }
+  // v44: no more shared set – each workspace gets its own copy (old ◻ clean ones keep the ◻ mark)
+  if (!EMBED && !S.wsOwnAll) {
+    const curW = workspaces(), shared = S.wsShared || snapOwn();
+    S.workspaces.forEach(w => { if (w.own) w.clean = true; else if (w !== curW) w.own = JSON.parse(JSON.stringify(shared)); });
+    if (!curW.own) curW.own = snapOwn();
+    delete S.wsShared; S.wsOwnAll = 1; LS.set(KEY, S);
+  }
   function switchWorkspace(id) {
     if (pageOn) openPage(null);
     const cur = workspaces();
     cur.main = { symbol: S.symbol, tf: S.tf };
-    if (cur.own) cur.own = snapOwn(); else S.wsShared = snapOwn();
+    cur.own = snapOwn();
     S.wsId = id;
     const ws = workspaces();
-    const swap = !!(ws.own || cur.own);
-    if (ws.own) applyOwn(ws.own); else if (cur.own && S.wsShared) applyOwn(S.wsShared);
+    if (!ws.own) ws.own = snapOwn();
+    const swap = true;
+    applyOwn(ws.own);
     save(); applyLayout();
     if (ws.main && (ws.main.symbol !== S.symbol || ws.main.tf !== S.tf)) setAndReload({ symbol: ws.main.symbol || S.symbol, tf: ws.main.tf || S.tf });
     else if (swap) { applyToolbar(); tlKey = ''; buildChart(); }
@@ -2749,7 +2757,7 @@
     const L = () => S.layout;
     const html = () => { const ws = workspaces(), cur = layoutKey(L());
       return `<div class="sec">Plochy <small class="muted">(Alt+1…9)</small></div>
-      <div class="ws-list">${S.workspaces.map((w, k) => `<div class="ws-it ${w === ws ? 'on' : ''}" data-ws="${w.id}"><b>${k + 1}</b><span class="grow">${w.own ? '◻ ' : ''}${esc(w.name)}</span><small>${w.layout.n} ${w.layout.n === 1 ? 'graf' : 'gr.'}</small>
+      <div class="ws-list">${S.workspaces.map((w, k) => `<div class="ws-it ${w === ws ? 'on' : ''}" data-ws="${w.id}"><b>${k + 1}</b><span class="grow">${w.clean ? '◻ ' : ''}${esc(w.name)}</span><small>${w.layout.n} ${w.layout.n === 1 ? 'graf' : 'gr.'}</small>
         <button class="ib" data-wsr="${w.id}" title="Premenovať">✎</button>${S.workspaces.length > 1 ? `<button class="ib" data-wsd="${w.id}" title="Zmazať plochu">🗑</button>` : ''}</div>`).join('')}
         <div class="ws-it add" data-wsnew>＋ Nová plocha</div><div class="ws-it add" data-wsclean title="Bez indikátorov, auto čiar, stratégií a kresieb – čo tu zapneš, platí len pre túto plochu">◻ Čistý graf (prázdne plátno)</div>
         <div class="ws-it add" data-wslab>🧪 Nexus Lab – druhý grafový systém</div><div class="ws-it add" data-wssave>💾 Uložiť / načítať rozloženie… <small class="muted">Ctrl+S</small></div></div>
@@ -2796,7 +2804,7 @@
   const SAVE_SKIP = ['alerts', 'scripts', 'accounts', 'accountId', 'account', 'chat', 'news', 'board', 'robot', 'labeler', 'savedAt', 'idea', 'folders', 'nexus', 'algo', 'mirrorOf', 'flow'];
   const saveName = () => `Uloženie ${new Date().toLocaleString('sk-SK', { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' })}`;
   function snapSave() {
-    const cur = workspaces(); cur.main = { symbol: S.symbol, tf: S.tf }; if (cur.own) cur.own = snapOwn();
+    const cur = workspaces(); cur.main = { symbol: S.symbol, tf: S.tf }; cur.own = snapOwn();
     save();
     const state = JSON.parse(JSON.stringify(persisted(), (k, v) => (k[0] === '_' ? undefined : v))); SAVE_SKIP.forEach(k => delete state[k]);
     const ids = S.workspaces.map(w => `nx2:pane${w.id}-`), panes = {};    // the small charts of every workspace keep their own settings
@@ -2906,13 +2914,12 @@
     if (what === 'look' || what === 'cop') { const keep = clone(S.look); patch(S); VIEW_KEYS.forEach(k => { S.look[k] = keep[k]; }); }
     else {
       const me = { studies }; patch(me); studies = me.studies.map(KS.normalize).filter(Boolean);
-      (S.workspaces || []).forEach(w => { if (w.own) patch(w.own); }); if (S.wsShared) patch(S.wsShared);
     }
     save(); applyPanel(); applyBg(); applyBright(); applyToolbar(); applyView(); buildChart();
-    const keys = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('nx2:pane')) keys.push(k); }
+    const keys = wsPaneKeys();
     for (const k of keys) { const st = LS.get(k, null); if (st && typeof st === 'object') { patch(st); LS.set(k, st); } }
     eachPane(w => w.NX_reloadState && w.NX_reloadState());
-    toast(`🔁 ${what === 'look' ? 'Vzhľad, sviečky a pozadie' : what === 'cop' ? `🔆 Jas sviečok ${src.cop} %` : KS.STUDIES[src.type].name} – použité na všetky grafy (${keys.length + 1})`);
+    toast(`🔁 ${what === 'look' ? 'Vzhľad, sviečky a pozadie' : what === 'cop' ? `🔆 Jas sviečok ${src.cop} %` : KS.STUDIES[src.type].name} – použité na grafy tejto plochy (${keys.length + 1})`);
   }
   window.NX_applyAll = applyAll;
   // on / off in 🧩 Funkcie and 🎛 goes to every chart of every workspace (open panes now, the others from their saved state)
@@ -2927,11 +2934,17 @@
     buildChart(); applyTint(true); const b = $('#bAuto'); if (b) b.classList.toggle('on', !!S.auto.on);
   }
   window.NX_setPath = setPathLive;
+  // saved settings of the extra charts of the open workspace (other workspaces are never touched)
+  const wsPaneKeys = () => { const p = 'nx2:pane' + S.wsId + '-', a = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith(p)) a.push(k); } return a; };
   function patchEvery(patch) {
-    (S.workspaces || []).forEach(w => { if (w.own) patch(w.own); }); if (S.wsShared) patch(S.wsShared); save();
-    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('nx2:pane')) { const st = LS.get(k, null); if (st && typeof st === 'object') { patch(st); LS.set(k, st); } } }
+    save();
+    for (const k of wsPaneKeys()) { const st = LS.get(k, null); if (st && typeof st === 'object') { patch(st); LS.set(k, st); } }
   }
+  // on / off of indicators and functions stays on the chart where it was changed; only the timeframe badge and the
+  // "bars for all charts" choice go to the other charts – and only of this workspace
+  const SYNC_WS = ['bars', 'tfBadge.on'];
   function syncAll(path, v) {
+    if (!SYNC_WS.includes(path)) return;
     if (v === undefined) v = getPath(S, path);
     if (EMBED) { try { parent.NX_syncAll(path, clone(v)); } catch (e) {} return; }
     setPathLive(path, v); patchEvery(st => setPath(st, path, v));
@@ -2939,6 +2952,7 @@
   }
   window.NX_syncAll = syncAll;
   function syncStudyVis(type, on) {
+    return;                               // an indicator's eye belongs to its chart only
     if (EMBED) { try { parent.NX_syncStudyVis(type, on); } catch (e) {} return; }
     const patch = st => (st.studies || []).forEach(x => { if (x && x.type === type) x.visible = on; });
     if (studies.some(x => x.type === type && (x.visible !== false) !== on)) { patch({ studies }); studiesChanged(); }
@@ -2998,7 +3012,7 @@
   }
   window.NX_hideStudies = on => setHideStudies(on, false);
   function paintHideBtn() { const b = $('#bHideInd'); if (!b) return; b.classList.toggle('on', !!S.hideStudies); $('.tx', b).textContent = S.hideStudies ? 'Zobraziť ind.' : 'Skryť ind.'; $('.ic', b).textContent = S.hideStudies ? '🙈' : '👁'; }
-  $('#bHideInd').onclick = () => { setHideStudies(!S.hideStudies, true); toast(S.hideStudies ? '🙈 Všetky indikátory skryté (vo všetkých grafoch) · Alt+H' : '👁 Indikátory znova zobrazené'); };
+  $('#bHideInd').onclick = () => { setHideStudies(!S.hideStudies, false); toast(S.hideStudies ? '🙈 Indikátory skryté (tento graf) · Alt+H' : '👁 Indikátory znova zobrazené'); };
   $('#bAll2').onclick = e => $('#bAll').onclick({ currentTarget: e.currentTarget });
   const COP_PRE = [[100, 'Plné'], [85, 'Jemne tlmené'], [70, 'Tlmené'], [55, 'Matné'], [40, 'Jemné'], [25, 'Duch']];
   const copHtml = () => { const L = S.look, o = L.cop ?? 100;
@@ -3252,9 +3266,9 @@
       R('Graf', 'video', 'Video pozadie', !!S.bgImg.video, v => { if (v) return stylesDialog(); S.bgImg.video = ''; applyBg(); applyVideo && applyVideo(); buildChart(); }, 3, '', () => stylesDialog()),
       R('Graf', 'anim', 'Animácia pozadia', S.bgImg.anim && S.bgImg.anim !== 'none', v => { if (v) return stylesDialog(); S.bgImg.anim = 'none'; applyAnim(); }, 2, S.bgImg.anim && S.bgImg.anim !== 'none' ? S.bgImg.anim : '', () => stylesDialog()),
       R('Graf', 'tint', 'Podfarbenie podľa Technicals', S.tint.on, v => { S.tint.on = v; applyTint(true); }, 1),
-      R('Indikátory', 'allind', 'Všetky indikátory', !S.hideStudies, v => setHideStudies(!v, true), 0, `${studies.filter(s => !s.temp).length} v grafe`),
+      R('Indikátory', 'allind', 'Všetky indikátory', !S.hideStudies, v => setHideStudies(!v, false), 0, `${studies.filter(s => !s.temp).length} v grafe`),
       ...studies.filter(s => !s.temp).map(s => { const u = unitOf(s), def = KS.STUDIES[s.type];
-        return R('Indikátory', 'st:' + s.uid, def.label(s), s.visible !== false && !S.hideStudies, v => { s.visible = v; if (v && S.hideStudies) setHideStudies(false, true); studiesChanged(); },
+        return R('Indikátory', 'st:' + s.uid, def.label(s), s.visible !== false && !S.hideStudies, v => { s.visible = v; if (v && S.hideStudies) setHideStudies(false, false); studiesChanged(); },
           def.custom ? 3 : def.pattern ? 1 : 1 + (u && u.ms > 12 ? 2 : u && u.ms > 4 ? 1 : 0),
           `${u && Number.isFinite(u.ms) ? u.ms.toFixed(1) + ' ms' : 'vypnutý'}${(s.alpha ?? 100) < 100 ? ` · priehľadnosť ${s.alpha} %` : ''}${s.overlay ? ' · prekrýva graf' : def.pane === true ? ' · vlastný panel' : ' · v grafe'}`, () => studySettings(s)); }),
       R('Analýza', 'auto', 'Auto trendové čiary a úrovne', S.auto.on, v => toggleAuto(v), 2, S.auto.on && tlR ? `${(tlR.lines || []).filter(x => x.ended == null).length} čiar` : '', () => autoMenu($('#bFunc'))),
@@ -3301,7 +3315,7 @@
   // ---- ⊞ every function in one place, by category; choose which buttons stay on the toolbar -------------------
   const FUNCS = [
     ['Graf', [['bSymbol', '◆', 'Symbol', 'Vyber trh'], ['bType', '🕯', 'Typ grafu', 'Sviečky, Heikin Ashi, Renko…'], ['bTf', '⏱', 'Timeframe', '1 s až 1 mesiac'], ['bLayout', '▦', 'Rozloženie a plochy', '1–10 grafov, prepínanie plôch'], ['bAddons', '🧩', 'Toolbar Add-ons', 'Sledovať cenu a ďalšie doplnky · Alt+F'], ['saves', '💾', 'Uloženia', 'Ulož rozloženie pod názvom (s dátumom a časom), načítaj neskôr · Ctrl+S']]],
-    ['Kreslenie a text', [['bTools', '🧰', 'Tools', 'Kreslenie + text + indikátory v jednom menu · Alt+T'], ['bHideInd', '👁', 'Skryť indikátory', 'Skryje / zobrazí všetky indikátory vo všetkých grafoch · Alt+H'], ['bCandles', '🕯', 'Sviečky', 'Typ grafu, tvar a farby sviečok'], ['bDraw', '✎', 'Kreslenie', 'Čiary, Fibonacci, vzory, tvary'], ['bText', 'T', 'Text', 'Poznámky, pin, tabuľka, obrázok, nápad']]],
+    ['Kreslenie a text', [['bTools', '🧰', 'Tools', 'Kreslenie + text + indikátory v jednom menu · Alt+T'], ['bHideInd', '👁', 'Skryť indikátory', 'Skryje / zobrazí indikátory v tomto grafe · Alt+H'], ['bCandles', '🕯', 'Sviečky', 'Typ grafu, tvar a farby sviečok'], ['bDraw', '✎', 'Kreslenie', 'Čiary, Fibonacci, vzory, tvary'], ['bText', 'T', 'Text', 'Poznámky, pin, tabuľka, obrázok, nápad']]],
     ['Analýza', [['bInd', 'ƒx', 'Indikátory', 'RSI, MACD, kĺzavé priemery, vzory'], ['bFunc', '🧩', 'Funkcie', 'Čiary, objem, stratégie, pozadie podľa Technicals'], ['lines', '📐', 'Čiary', 'Auto trendové čiary a úrovne'], ['volume', '🫧', 'Objem', 'Bubliny, delta, tok obchodov'], ['strats', '⚡', 'Stratégie nápadov', 'Zapnúť / vypnúť, R:R, stop'], ['bAlgo', '🧠', 'Algo', 'Overené stratégie, test, živé signály'], ['area', '✂', 'Oblasť do učenia', 'Označ sviečky, ktoré už prebehli: štatistika + indikátory v číslach do Nexus Lab'],
       ['tech', '📊', 'Technicals', 'Súhrn pre všetky timeframy (v Knižnici)'], ['bScan', '🔍', 'Skenovať', 'Hľadá vstupy na trhoch'], ['bSig', '🎯', 'Buy / Sell skener', 'Nákup alebo predaj? Verdikt pre každý trh a timeframe'], ['bFeat', '🎛', 'Prehľad funkcií', 'Všetko, čo je zapnuté – vypni / zapni a pozri, ako zaťažuje graf'], ['alerts', '🔔', 'RSI upozornenia', 'Napr. RSI 80 / 20 na 1 minúte'],
       ['og', '🌱', 'NOL', 'Nexus Overgrown Lab – tretí grafový systém: trend na všetkých TF, kde sa začína pohyb'], ['script', '📜', 'Script', 'Roboty: Director skenuje, dáva signály, kladie príkazy'], ['bReplay', '⏯', 'Replay', 'Tréning na histórii'],
@@ -3356,9 +3370,9 @@
   function newWorkspace(clean) {
     const id = 'w' + Date.now().toString(36), n = S.workspaces.length + 1;
     S.workspaces.push({ id, name: clean ? `Čistý graf ${n}` : `Plocha ${n}`, layout: clean ? { n: 1, two: 'h', sync: true, panes: [] } : { n: 4, two: 'h', sync: true, panes: [] },
-      main: { symbol: S.symbol, tf: S.tf }, ...(clean ? { own: cleanState() } : {}) });
+      main: { symbol: S.symbol, tf: S.tf }, own: clean ? cleanState() : snapOwn(), ...(clean ? { clean: true } : {}) });
     switchWorkspace(id);
-    if (clean) toast('◻ Čistý graf: bez indikátorov, čiar a stratégií – čo tu zapneš, platí len pre túto plochu');
+    toast(clean ? '◻ Čistý graf: bez indikátorov, čiar a stratégií – čo tu zapneš, platí len pre túto plochu' : '▦ Nová plocha – začína s kópiou indikátorov, zmeny platia len pre ňu');
   }
   function openPage(k) {
     if (EMBED) { try { return parent.NX_page(k); } catch (e) { return window.open(PAGES[k][2], '_blank'); } }
@@ -3438,7 +3452,7 @@
     [['--wd-bg', 1], ['--wd-acc', 2], ['--wd-on', 3], ['--wd-tx', 4]].forEach(([v, i]) => d.style.setProperty(v, T[i]));
     d.style.zoom = D.size / 100;
     d.className = `no-chart dock-${D.mode}${!docked && D.vertical ? ' vert' : ''}${D.min ? ' mini' : ''}${dockNames(D) ? '' : ' nonames'}${D.theme === 'light' ? ' light' : ''}`;
-    d.innerHTML = `${docked ? '' : '<span class="ws-grip" data-grip title="Potiahni a presuň · pravý klik = nastavenia">⋮⋮</span>'}${S.workspaces.map((w, i) => `<button data-dws="${w.id}" class="${w.id === S.wsId && !pageOn ? 'on' : ''}" title="${esc(w.name)} · Alt+${i + 1}${w.own ? ' · vlastné nastavenia' : ''} · potiahni = zmeniť poradie · pravý klik = možnosti plochy"><b>${i + 1}</b><span>${w.own ? '◻ ' : ''}${esc(w.name)}</span><small>${w.layout.n}▦</small></button>`).join('')}
+    d.innerHTML = `${docked ? '' : '<span class="ws-grip" data-grip title="Potiahni a presuň · pravý klik = nastavenia">⋮⋮</span>'}${S.workspaces.map((w, i) => `<button data-dws="${w.id}" class="${w.id === S.wsId && !pageOn ? 'on' : ''}" title="${esc(w.name)} · Alt+${i + 1}${w.clean ? ' · čistý graf' : ''} · potiahni = zmeniť poradie · pravý klik = možnosti plochy"><b>${i + 1}</b><span>${w.clean ? '◻ ' : ''}${esc(w.name)}</span><small>${w.layout.n}▦</small></button>`).join('')}
       <button data-dadd title="Nová plocha">＋</button><button data-dclean title="Čistý graf – nová plocha bez indikátorov, čiar a stratégií (prázdne plátno)">◻</button>${Object.entries(PAGES).map(([k, p]) => `<button data-dpg="${k}" class="${pageOn === k ? 'on' : ''}" title="${p[1]} – otvorí sa tu ako karta · stredné tlačidlo myši = nová karta prehliadača"><b>${p[0]}</b><span>${p[1]}</span></button>`).join('')}
       <button data-dcfg title="Veľkosť, farby, umiestnenie (karty hore / v bočnom paneli)">⚙</button>${docked ? '' : `<button data-drot title="Otočiť (vodorovne / zvislo)">⤾</button><button data-dmin title="Zbaliť / rozbaliť">${D.min ? '▸' : '–'}</button>`}<button data-dhide title="Skryť prepínač plôch (vrátiš ho v ▦ menu)">✕</button>${D.mode === 'side' ? '<span class="ws-rz" data-dwrz title="Potiahni = šírka panela (text ostáva rovnaký) · dvojklik = automatická šírka"></span>' : ''}`;
     placeDock();
@@ -3510,7 +3524,7 @@
       on('[data-wdup]', () => {
         const nid = 'w' + Date.now().toString(36), c = JSON.parse(JSON.stringify(w));
         Object.assign(c, { id: nid, name: (w.name + ' (kópia)').slice(0, 30) });
-        if (cur()) { c.main = { symbol: S.symbol, tf: S.tf }; if (w.own) c.own = snapOwn(); }
+        if (cur()) { c.main = { symbol: S.symbol, tf: S.tf }; c.own = snapOwn(); }
         for (let k = 2; k <= 10; k++) { const v = localStorage.getItem(paneKey(id, k)); if (v !== null) localStorage.setItem(paneKey(nid, k), v); }
         S.workspaces.splice(S.workspaces.indexOf(w) + 1, 0, c); save(); toast(`⧉ ${c.name}`); redo(m);
       });
