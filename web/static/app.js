@@ -85,7 +85,7 @@
   window.NX_getColors = () => colorsOf(S);
   window.NX_colors = (c, src) => {
     takeColors(JSON.parse(JSON.stringify(c))); save();
-    clearTimeout(colorsT); colorsT = setTimeout(() => { applyBg(); applyBright(); buildChart(true); }, 120);
+    clearTimeout(colorsT); colorsT = setTimeout(() => { applyBg(); applyBright(); buildChart(); }, 120);
     if (!EMBED) eachPane(w => { if (w !== src && w.NX_colors) w.NX_colors(c); });
   };
   function pushColors() {
@@ -1575,8 +1575,8 @@
       $$('[data-tab]', d).forEach(x => x.onclick = () => { if (x.dataset.tab === 'styles') { closeDialog(); stylesDialog(); return; } tab = x.dataset.tab; paint(); });
       $('[data-live]', d).forEach(x => x.onchange = () => { L[x.dataset.live] = +x.value; save(); buildChart(); });
       const lcS = $('[data-livec]', d), lcC = $('[data-livecc]', d);
-      if (lcS) lcS.onchange = () => { L.liveColor = lcS.value; liveLc = ''; save(); buildChart(true); };
-      if (lcC) lcC.onchange = () => { L.liveColor = lcC.value; liveLc = ''; save(); buildChart(true); paint(); };
+      if (lcS) lcS.onchange = () => { L.liveColor = lcS.value; liveLc = ''; save(); buildChart(); };
+      if (lcC) lcC.onchange = () => { L.liveColor = lcC.value; liveLc = ''; save(); buildChart(); paint(); };
       const br = $('[data-bright]', d); if (br) br.oninput = () => { L.bright = +br.value; br.nextElementSibling.textContent = L.bright + ' %'; applyBright(); save(); };
       const CS = L.candle;
       $$('[data-cs]', d).forEach(x => x.oninput = () => { candleSize(x.dataset.cs, +x.value); x.nextElementSibling.value = CS[x.dataset.cs]; });
