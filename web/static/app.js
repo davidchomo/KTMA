@@ -74,7 +74,30 @@
   let studies = S.studies.map(KS.normalize).filter(Boolean);
   let syncT = null;
   let hist = [], hpos = -1, histT = null, restoring = false;
+  // colours (candle colours, brightness, background, grid, crosshair, live price) are the same on every chart of a workspace
+  const LOOK_OWN = ['candle', 'hideScale', 'hideTime', 'hideLegend', 'rightOffset', 'scale', 'invert', 'marginTop', 'marginBottom'];
+  function colorsOf(st) { const l = {}; for (const k in st.look || {}) if (!LOOK_OWN.includes(k)) l[k] = st.look[k]; return JSON.parse(JSON.stringify({ look: l, bgImg: st.bgImg || null, crosshair: st.crosshair || null })); }
+  let colorsSent = '', colorsT = null;
+  function takeColors(c) {
+    S.look = { ...S.look, ...c.look }; if (c.bgImg) S.bgImg = c.bgImg; if (c.crosshair) S.crosshair = c.crosshair;
+    colorsSent = JSON.stringify(colorsOf(S));
+  }
+  window.NX_getColors = () => colorsOf(S);
+  window.NX_colors = (c, src) => {
+    takeColors(JSON.parse(JSON.stringify(c))); save();
+    clearTimeout(colorsT); colorsT = setTimeout(() => { applyBg(); applyBright(); buildChart(true); }, 120);
+    if (!EMBED) eachPane(w => { if (w !== src && w.NX_colors) w.NX_colors(c); });
+  };
+  function pushColors() {
+    const j = JSON.stringify(colorsOf(S)); if (j === colorsSent) return;
+    const first = !colorsSent; colorsSent = j; if (first) return;
+    const c = JSON.parse(j);
+    if (EMBED) { try { parent.NX_colors(c, window); } catch (e) {} return; }
+    eachPane(w => w.NX_colors && w.NX_colors(c));
+  }
+  if (EMBED) { try { const c = parent.NX_getColors && parent.NX_getColors(); if (c) takeColors(c); } catch (e) {} }
   function save() {
+    try { pushColors(); } catch (e) {}
     S.studies = studies.filter(s => !s.temp).map(({ temp, ...s }) => s);
     S.savedAt = Date.now();
     LS.set(KEY, persisted());
@@ -202,10 +225,18 @@
     return { t: bars.map(b => b.time), o: bars.map(b => b.open), h: bars.map(b => b.high), l: bars.map(b => b.low), c: bars.map(b => b.close),
              v: bars.map(b => b.volume || 0), bv: bars.map(b => b.buy ?? NaN), s: bars.map(b => sessionId(b.time)) };
   }
+  // colour of the live price line + its label on the scale: '' = by direction (solid green / red), else a fixed colour
+  const LIVE_COLORS = [['', 'Podľa smeru (zelená / červená)'], ['#ffd600', 'Žltá'], ['#2979ff', 'Modrá'], ['#ffffff', 'Biela'], ['#00e5ff', 'Tyrkysová'], ['#ff9100', 'Oranžová'], ['#d500f9', 'Fialová']];
+  let liveLc = '';
+  function liveCol() {
+    const L = S.look; if (L.liveColor) return L.liveColor;
+    const b = disp && disp.length ? disp[disp.length - 1] : null;
+    return b && b.close < b.open ? (L.liveDown || '#ff3b4e') : (L.liveUp || '#00c896');
+  }
   const cOp = c => { const o = S.look.cop ?? 100; return o >= 100 || !c || c.startsWith('rgba') ? c : rgba(c, o); };
   function mainSeries(chart) {
     const L = S.look, t = S.type;
-    const fmtP = { priceFormat: { type: 'price', precision: sym().digits ?? 2, minMove: 1 / 10 ** (sym().digits ?? 2) }, priceLineVisible: L.lastLine, priceLineWidth: L.liveW || 2, priceLineStyle: L.liveStyle ?? 0 };
+    const fmtP = { priceFormat: { type: 'price', precision: sym().digits ?? 2, minMove: 1 / 10 ** (sym().digits ?? 2) }, priceLineVisible: L.lastLine, priceLineWidth: L.liveW || 2, priceLineStyle: L.liveStyle ?? 0, priceLineColor: liveCol() };
     if (['candles', 'ha', 'renko', 'hollow'].includes(t)) {
       const C = L.candle;
       return chart.addCustomSeries(new CandleView(), { ...fmtP, body: C.body, wick: C.wick, radius: C.radius, fill: L.body, borders: L.borders, wicks: L.wicks,
@@ -794,8 +825,8 @@
     const ts = chart.timeScale();
     if (range) ts.setVisibleLogicalRange(range);
     else if (view.focus !== undefined) focusOn(view.focus);
-    else { ts.applyOptions({ barSpacing: S.look.candle.spacing }); ts.scrollToRealTime(); }
-    ts.subscribeVisibleLogicalRangeChange(r => { if (r && r.from < 30) loadOlder(); syncFloats(r); });
+    else { const z = S.zoom; ts.applyOptions({ barSpacing: (z && z.bs) || S.look.candle.spacing }); if (z && Number.isFinite(z.ro) && z.ro < 0) ts.scrollToPosition(z.ro, false); else ts.scrollToRealTime(); }
+    ts.subscribeVisibleLogicalRangeChange(r => { if (r && r.from < 30) loadOlder(); syncFloats(r); zoomSave(); });
     if (units.some(u => u.fc)) requestAnimationFrame(() => { if (chart) { syncFloats(chart.timeScale().getVisibleLogicalRange()); floatCross(null); } });
     if (S.addons.follow && !range) followTick(true);
     paintAddonsBtn();
@@ -806,6 +837,17 @@
     if (i < 0) return;
     chart.timeScale().setVisibleLogicalRange({ from: i - 90, to: i + 50 });
   }
+  // zoom (candle spacing) and how far back the chart is scrolled – saved per chart, back after reload / workspace switch
+  let zoomT = null;
+  function zoomSave() {
+    clearTimeout(zoomT);
+    zoomT = setTimeout(() => {
+      if (!chart || view.replay || view.focus !== undefined) return;
+      const ts = chart.timeScale(), z = { bs: Math.round(ts.options().barSpacing * 100) / 100, ro: Math.round(ts.scrollPosition() * 10) / 10 };
+      if (S.zoom && S.zoom.bs === z.bs && S.zoom.ro === z.ro) return;
+      S.zoom = z; LS.set(KEY, persisted());
+    }, 600);
+  }
   let heavyAt = 0, heavyT = null;
   function liveTick() {
     if (!chart) return;
@@ -814,6 +856,7 @@
       const i = n - 1, b = raw[i];
       D.o[i] = b.open; D.h[i] = b.high; D.l[i] = b.low; D.c[i] = b.close; D.v[i] = b.volume || 0; D.bv[i] = b.buy ?? NaN;
       main.update(pointOf(b, i));
+      const lc = liveCol(); if (lc !== liveLc) { liveLc = lc; main.applyOptions({ priceLineColor: lc }); }
       if (window.NEXUS && NEXUS.tick) NEXUS.tick();
       if (crossTime === null || crossTime === undefined) showOHLC();
       followTick();
@@ -1240,7 +1283,7 @@
     fitToolbar();
   }
   // ---- undo / redo: drawings, indicators, symbol, timeframe, chart type, look… (not window positions) ----
-  const HIST_SKIP = ['tfBadge', 'addons', 'alerts', 'scripts', 'wsShared', 'wsDock', 'algo', 'board', 'accounts', 'accountId', 'workspaces', 'wsId', 'layout', 'savedAt', 'chat', 'news', 'idea', 'labeler', 'legendOpen', 'lastToolbar', 'flow', 'folders', 'nexus', 'account', 'robot'];
+  const HIST_SKIP = ['zoom', 'tfBadge', 'addons', 'alerts', 'scripts', 'wsShared', 'wsDock', 'algo', 'board', 'accounts', 'accountId', 'workspaces', 'wsId', 'layout', 'savedAt', 'chat', 'news', 'idea', 'labeler', 'legendOpen', 'lastToolbar', 'flow', 'folders', 'nexus', 'account', 'robot'];
   function snap() { const o = { ...S }; HIST_SKIP.forEach(k => delete o[k]); return JSON.stringify(o, (k, v) => (k[0] === '_' ? undefined : v)); }
   function pushHist() {
     clearTimeout(histT); histT = null;
@@ -1468,6 +1511,7 @@
         <div class="muted" style="font-size:11px">Do políčka môžeš napísať aj viac (šírka až ${CS_LIM.spacing[1]} px). Platí pre sviečky, duté sviečky, Heikin Ashi a Renko. Šírku mení aj koliesko myši a ➖ / ➕ v menu sviečok.</div>`,
       scale: `<div class="fld"><span>Mierka</span><select data-k="look.scale">${opts([['Normálna', 0], ['Logaritmická', 1], ['Percentá', 2], ['Indexovaná na 100', 3]], L.scale)}</select></div>
         <div class="fld">${cb('look.invert', L.invert, 'Obrátiť mierku')}</div><div class="fld">${cb('look.lastLine', L.lastLine, 'Živá cenová čiara (posledná cena)')}<span class="ctl"><select data-live="liveW">${[1, 2, 3, 4].map(w => `<option value="${w}" ${(L.liveW || 2) === w ? 'selected' : ''}>${w} px</option>`).join('')}</select><select data-live="liveStyle">${[['plná', 0], ['bodkovaná', 1], ['čiarkovaná', 2], ['dlhé čiarky', 3]].map(([n, v]) => `<option value="${v}" ${(L.liveStyle ?? 0) === v ? 'selected' : ''}>${n}</option>`).join('')}</select></span></div>
+        <div class="fld"><span>🎯 Farba aktuálnej ceny</span><span class="ctl"><select data-livec>${LIVE_COLORS.map(([v, n]) => `<option value="${v}" ${(L.liveColor || '') === v ? 'selected' : ''}>${n}</option>`).join('')}${L.liveColor && !LIVE_COLORS.some(x => x[0] === L.liveColor) ? `<option value="${L.liveColor}" selected>Vlastná</option>` : ''}</select><input type="color" data-livecc value="${L.liveColor || '#ffd600'}" title="Vlastná farba"></span></div>
         <div class="fld"><span>Voľné miesto vpravo (sviečky)</span>${num('look.rightOffset', L.rightOffset, 0, 200)}</div>
         <div class="fld"><span>Okraj hore / dole (%)</span><span class="ctl">${num('look.marginTop', L.marginTop, 0, 40)}${num('look.marginBottom', L.marginBottom, 0, 40)}</span></div>`,
       canvas: `<div class="sec2">Jas celej stránky</div>
@@ -1529,7 +1573,10 @@
         <div class="tabs">${[['bars', 'Sviečky'], ['canvas', 'Plátno'], ['legend', 'Legenda'], ['scale', 'Mierka'], ['cross', 'Kurzor'], ['time', 'Čas'], ['renko', 'Renko'], ['panel', 'Panel'], ['styles', '🖼 Štýly a pozadia'], ['lang', '🌐 Jazyk / Language'], ['data', 'Dáta']].map(([k, n]) => `<span class="tab ${tab === k ? 'on' : ''}" data-tab="${k}">${n}</span>`).join('')}</div>${body()}</div>
         <div class="dlg-f"><button class="btn" data-reset>Predvolené</button><button class="btn" data-allc title="Sviečky, farby, pozadie, mriežka, kurzor, legenda a typ grafu aj vo všetkých ostatných grafoch a plochách">🔁 Na všetky grafy</button><span class="grow"></span><button class="btn pri" data-x>Hotovo</button></div>`, null, 'wide');
       $$('[data-tab]', d).forEach(x => x.onclick = () => { if (x.dataset.tab === 'styles') { closeDialog(); stylesDialog(); return; } tab = x.dataset.tab; paint(); });
-      $$('[data-live]', d).forEach(x => x.onchange = () => { L[x.dataset.live] = +x.value; save(); buildChart(); });
+      $('[data-live]', d).forEach(x => x.onchange = () => { L[x.dataset.live] = +x.value; save(); buildChart(); });
+      const lcS = $('[data-livec]', d), lcC = $('[data-livecc]', d);
+      if (lcS) lcS.onchange = () => { L.liveColor = lcS.value; liveLc = ''; save(); buildChart(true); };
+      if (lcC) lcC.onchange = () => { L.liveColor = lcC.value; liveLc = ''; save(); buildChart(true); paint(); };
       const br = $('[data-bright]', d); if (br) br.oninput = () => { L.bright = +br.value; br.nextElementSibling.textContent = L.bright + ' %'; applyBright(); save(); };
       const CS = L.candle;
       $$('[data-cs]', d).forEach(x => x.oninput = () => { candleSize(x.dataset.cs, +x.value); x.nextElementSibling.value = CS[x.dataset.cs]; });
@@ -2708,7 +2755,7 @@
   window.NX_paneChanged = (i, x) => { const p = S.layout.panes[i]; if (p) { Object.assign(p, x); save(); } };
   // a workspace with `own` keeps its own indicators, functions and drawings (◻ Čistý graf starts with nothing on);
   // the other workspaces share one set, parked in S.wsShared while an own one is open
-  const OWN_KEYS = ['studies', 'auto', 'range', 'fork', 'ideas', 'bubbles', 'tint', 'drawings', 'tradeMarks'];
+  const OWN_KEYS = ['studies', 'auto', 'range', 'fork', 'ideas', 'bubbles', 'tint', 'drawings', 'tradeMarks', 'look', 'bgImg', 'type', 'renko', 'crosshair', 'legend', 'hideStudies', 'zoom'];
   const snapOwn = () => JSON.parse(JSON.stringify(Object.fromEntries(OWN_KEYS.map(k => [k, k === 'studies' ? studies.filter(x => !x.temp) : S[k]]))));
   const cleanState = () => ({ studies: [], auto: { ...S.auto, on: false }, range: { ...S.range, on: false }, fork: { ...S.fork, on: false }, ideas: { ...S.ideas, on: false },
     bubbles: { ...S.bubbles, on: false }, tint: { ...S.tint, on: false }, drawings: {}, tradeMarks: false });
@@ -2732,10 +2779,11 @@
     const ws = workspaces();
     if (!ws.own) ws.own = snapOwn();
     const swap = true;
-    applyOwn(ws.own);
+    applyOwn(ws.own); colorsSent = JSON.stringify(colorsOf(S));   // the new workspace's colours are not pushed to the old one's charts
     save(); applyLayout();
     if (ws.main && (ws.main.symbol !== S.symbol || ws.main.tf !== S.tf)) setAndReload({ symbol: ws.main.symbol || S.symbol, tf: ws.main.tf || S.tf });
     else if (swap) { applyToolbar(); tlKey = ''; buildChart(); }
+    applyBg(); applyBright(); applyView(); colorsSent = JSON.stringify(colorsOf(S));
     paintDock();
     toast(`▦ ${ws.name} · ${S.layout.n} ${S.layout.n === 1 ? 'graf' : S.layout.n < 5 ? 'grafy' : 'grafov'}`);
   }
@@ -3751,7 +3799,7 @@
   }
   document.addEventListener('visibilitychange', () => { const v = $('#bgVideo'); if (v) { if (document.hidden) v.pause(); else v.play().catch(() => {}); } });
 
-  function applyBright() { const b = S.look.bright || 100; document.documentElement.style.filter = b !== 100 ? `brightness(${b / 100})` : ''; }
+  function applyBright() { if (EMBED) return; const b = S.look.bright || 100; document.documentElement.style.filter = b !== 100 ? `brightness(${b / 100})` : ''; }
   function applyBg() {
     const url = bgUrl(), B = S.bgImg;
     bgLayer.style.backgroundImage = url ? `url("${url.replace(/"/g, '%22')}")` : 'none';
