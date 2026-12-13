@@ -71,6 +71,8 @@
   const QS = new URLSearchParams(location.search), EMBED = QS.get('embed'), KEY = EMBED ? NSK + ':pane' + EMBED : NSK;
   let S = merge(DEF, LS.get(KEY, null) || LS.get(NSK, {}));
   // less clutter (v47): every chart starts with the indicator list folded and its tool panel hidden (☰ opens it)
+  // every start of the app: the tool panel of every chart is hidden (☰ Panel nástrojov / Alt+P opens it); off in the panel's right-click menu
+  if (((EMBED ? (LS.get(NSK, {}) || {}).panel : S.panel) || {}).startHidden !== false && S.toolbar !== 'hidden') { S.lastToolbar = S.toolbar; S.toolbar = 'hidden'; }
   if (!S.tidyV47) { S.tidyV47 = 1; S.legendOpen = false; if (S.toolbar !== 'hidden') { S.lastToolbar = S.toolbar; S.toolbar = 'hidden'; } }
   if (EMBED) {
     if (QS.get('symbol')) S.symbol = QS.get('symbol');
@@ -3638,11 +3640,13 @@
       <div class="it" style="cursor:default"><span class="grow">Šírka</span><span class="op" style="width:150px"><input type="range" min="20" max="64" data-tbs="sideW" value="${P.sideW || 30}"><b>${P.sideW || 30} px</b></span></div>
       <div class="it" style="cursor:default"><span class="grow">Krytie</span><span class="op" style="width:150px"><input type="range" min="0" max="100" data-tbs="sideOpacity" value="${P.sideOpacity ?? 100}"><b>${P.sideOpacity ?? 100} %</b></span></div>
       <label class="it"><input type="checkbox" data-tbf ${P.sideFloat ? 'checked' : ''}><span class="grow">Plávať nad grafom (graf sa nezúži)</span></label>` : ''}
+      <label class="it"><input type="checkbox" data-tbstart ${P.startHidden !== false ? 'checked' : ''}><span class="grow">Pri štarte aplikácie panel skryť (všetky grafy)</span></label>
       <div class="sep"></div><div class="it" data-tbset><span class="ic">⚙</span><span class="grow">Ďalšie nastavenia panela…</span></div>
       ${dockCfg().on ? '' : '<div class="it" data-tbdock><span class="ic">▦</span><span class="grow">Zobraziť prepínač plôch</span></div>'}`;
     const bind = m => {
       $$('[data-tbp]', m).forEach(x => x.onclick = () => { const k = x.dataset.tbp; if (k === 'hidden') { S.lastToolbar = S.toolbar; closeMenu(); } S.toolbar = k; save(); applyToolbar(); applySide(); if (k !== 'hidden') { m.innerHTML = html(); bind(m); } });
       $$('[data-tbs]', m).forEach(x => x.oninput = () => { P[x.dataset.tbs] = +x.value; x.nextElementSibling.textContent = x.value + (x.dataset.tbs === 'sideW' ? ' px' : ' %'); applySide(); clearTimeout(x._t); x._t = setTimeout(save, 300); });
+      const st = $('[data-tbstart]', m); if (st) st.onchange = () => { P.startHidden = st.checked; save(); toast(st.checked ? 'Panel nástrojov bude pri štarte skrytý na všetkých grafoch' : 'Panel nástrojov zostane pri štarte tak, ako ho necháš'); };
       const fl = $('[data-tbf]', m); if (fl) fl.onchange = () => { P.sideFloat = fl.checked; save(); applySide(); };
       $('[data-tbset]', m).onclick = () => { closeMenu(); settings('panel'); };
       const dk = $('[data-tbdock]', m); if (dk) dk.onclick = () => { dockCfg().on = true; save(); paintDock(); closeMenu(); };
