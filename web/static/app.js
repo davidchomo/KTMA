@@ -1599,7 +1599,7 @@
         <div class="tabs">${[['bars', 'Sviečky'], ['canvas', 'Plátno'], ['legend', 'Legenda'], ['scale', 'Mierka'], ['cross', 'Kurzor'], ['time', 'Čas'], ['renko', 'Renko'], ['panel', 'Panel'], ['styles', '🖼 Štýly a pozadia'], ['lang', '🌐 Jazyk / Language'], ['data', 'Dáta']].map(([k, n]) => `<span class="tab ${tab === k ? 'on' : ''}" data-tab="${k}">${n}</span>`).join('')}</div>${body()}</div>
         <div class="dlg-f"><button class="btn" data-reset>Predvolené</button><button class="btn" data-allc title="Sviečky, farby, pozadie, mriežka, kurzor, legenda a typ grafu aj vo všetkých ostatných grafoch a plochách">🔁 Na všetky grafy</button><span class="grow"></span><button class="btn pri" data-x>Hotovo</button></div>`, null, 'wide');
       $$('[data-tab]', d).forEach(x => x.onclick = () => { if (x.dataset.tab === 'styles') { closeDialog(); stylesDialog(); return; } tab = x.dataset.tab; paint(); });
-      $('[data-live]', d).forEach(x => x.onchange = () => { L[x.dataset.live] = +x.value; save(); buildChart(); });
+      $$('[data-live]', d).forEach(x => x.onchange = () => { L[x.dataset.live] = +x.value; save(); buildChart(); });
       const lcS = $('[data-livec]', d), lcC = $('[data-livecc]', d);
       if (lcS) lcS.onchange = () => { L.liveColor = lcS.value; liveLc = ''; save(); buildChart(); };
       if (lcC) lcC.onchange = () => { L.liveColor = lcC.value; liveLc = ''; save(); buildChart(); paint(); };
