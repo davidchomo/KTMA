@@ -9,7 +9,7 @@
                 show: { event: true, tl: false, range: true, case: true, match: true, lines: true }, el: { kind: 'event' }, scanned: {} };
   const S = Object.assign(JSON.parse(JSON.stringify(DEF)), load() || {});
   const save = () => { try { localStorage.setItem(LSK, JSON.stringify(S)); } catch (e) {} };
-  const author = (() => { try { return JSON.parse(localStorage.getItem('nx2') || '{}').labeler || ''; } catch (e) { return ''; } })();
+  const author = (() => { try { return JSON.parse(localStorage.getItem(/^v[0-9]+$/.test(location.pathname.split('/')[1] || '') ? 'nx2' + location.pathname.split('/')[1] : 'nx2') || '{}').labeler || ''; } catch (e) { return ''; } })();
   const TFS = s => { const m = /^(\d+)([smhdwM])$/.exec(s); return m ? +m[1] * { s: 1, m: 60, h: 3600, d: 86400, w: 604800, M: 2592000 }[m[2]] : 3600; };
   const tab = () => S.tabs.find(t => t.id === S.active) || S.tabs[0];
   const status = t => { $('#labStatus').textContent = t || ''; };

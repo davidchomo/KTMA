@@ -50,7 +50,7 @@
     crosshair: { mode: 0, color: '#9598a1', opacity: 100, width: 1, style: 2, labels: true, labelBg: '#363c4e' },
     renko: { method: 'atr', atr: 14, box: 1, pct: 0.1, wicks: true },
     studies: null, templates: {}, favorites: ['ema', 'sma', 'vwap', 'bb', 'rsi', 'macd', 'volume'],
-    magnet: 'off', drawings: {}, toolDefaults: {}, legendOpen: true, labeler: '',
+    magnet: 'off', drawings: {}, toolDefaults: {}, legendOpen: false, labeler: '',
     idea: { open: false, x: null, y: null, tab: 'alerts', blind: false, tfs: ['1m', '5m', '15m'], notified: true, unlabeled: true, order: 'new' },
     flow: { open: false, x: null, y: null }, folders: [],
     layout: { n: 1, two: 'h', sync: true, panes: [{ tf: '15m' }, { tf: '1h' }, { tf: '4h' }] },
@@ -62,12 +62,20 @@
   };
   const merge = (a, b) => { const o = { ...a }; for (const k in b || {}) o[k] = a && a[k] && typeof a[k] === 'object' && !Array.isArray(a[k]) && b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) ? merge(a[k], b[k]) : b[k]; return o; };
   // ?embed=2..4 = one of the extra charts of the multi-chart layout: its own settings key, no chat / robot / server sync
-  const QS = new URLSearchParams(location.search), EMBED = QS.get('embed'), KEY = EMBED ? 'nx2:pane' + EMBED : 'nx2';
-  let S = merge(DEF, LS.get(KEY, null) || LS.get('nx2', {}));
+  // prod (/), /v2/ and /v3/ share one browser storage (same site) – each version keeps its settings under its own name,
+  // otherwise opening an older version brings its old save back here. First start: take over the old shared one once.
+  const NSK = /^v[0-9]+$/.test((location.pathname.split('/')[1] || '')) ? 'nx2' + (location.pathname.split('/')[1] || '') : 'nx2';
+  if (NSK !== 'nx2' && localStorage.getItem(NSK) === null) {
+    try { for (const k of Object.keys(localStorage)) if (k === 'nx2' || k.startsWith('nx2:pane')) localStorage.setItem(NSK + k.slice(3), localStorage.getItem(k)); } catch (e) {}
+  }
+  const QS = new URLSearchParams(location.search), EMBED = QS.get('embed'), KEY = EMBED ? NSK + ':pane' + EMBED : NSK;
+  let S = merge(DEF, LS.get(KEY, null) || LS.get(NSK, {}));
+  // less clutter (v47): every chart starts with the indicator list folded and its tool panel hidden (☰ opens it)
+  if (!S.tidyV47) { S.tidyV47 = 1; S.legendOpen = false; if (S.toolbar !== 'hidden') { S.lastToolbar = S.toolbar; S.toolbar = 'hidden'; } }
   if (EMBED) {
     if (QS.get('symbol')) S.symbol = QS.get('symbol');
     if (QS.get('tf')) S.tf = QS.get('tf');
-    S.toolbar = QS.get('bar') === '0' ? 'hidden' : 'top'; S.chat.open = S.news.open = S.idea.open = S.flow.open = false; S.robot = { ...S.robot, on: false };
+    if (QS.get('bar') === '0' || S.toolbar !== 'top') S.toolbar = 'hidden'; S.chat.open = S.news.open = S.idea.open = S.flow.open = false; S.robot = { ...S.robot, on: false };
     document.body.classList.add('embed');
   }
   if (!Array.isArray(S.studies)) S.studies = [{ type: 'volume' }];
@@ -108,7 +116,7 @@
     if (EMBED) return false;
     try {
       const r = await (await fetch(`api/prefs/${encodeURIComponent(name)}`)).json();
-      if (r && r.savedAt && r.savedAt > S.savedAt) { S = merge(DEF, { ...r, labeler: name }); studies = S.studies.map(KS.normalize).filter(Boolean); LS.set('nx2', S); return true; }
+      if (r && r.savedAt && r.savedAt > S.savedAt) { S = merge(DEF, { ...r, labeler: name }); studies = S.studies.map(KS.normalize).filter(Boolean); LS.set(NSK, S); return true; }
     } catch (e) {}
     return false;
   }
@@ -1343,7 +1351,8 @@
       });
     }, { side: side(), cls: 'draw' });
   };
-  $('#showToolbar').onclick = () => { S.toolbar = S.lastToolbar && S.lastToolbar !== 'hidden' ? S.lastToolbar : 'top'; save(); applyToolbar(); };
+  $('#bHideBar').onclick = () => { S.lastToolbar = S.toolbar; S.toolbar = 'hidden'; save(); applyToolbar(); };
+  $('#showToolbar').onclick = () => { S.toolbar = !EMBED && S.lastToolbar && S.lastToolbar !== 'hidden' ? S.lastToolbar : 'top'; save(); applyToolbar(); };
   $('#bFull').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}));
   document.addEventListener('fullscreenchange', () => { $('#fullIcon').textContent = document.fullscreenElement ? '🗗' : '⛶'; $('#bFull').title = document.fullscreenElement ? 'Ukončiť celú obrazovku' : 'Celá obrazovka (F11)'; });
   $('#backLive').onclick = () => { exitReplay(); view = { mode: 'live' }; alertMark = null; load(); };
@@ -2721,7 +2730,7 @@
   window.NX_closePane = i => {
     const ws = workspaces(), L = S.layout; if (EMBED || !(L.n > 1) || i < 0 || i >= L.n - 1) return;
     $$('#paneGrid iframe.pane').forEach(fr => fr.remove());
-    const key = k => 'nx2:pane' + ws.id + '-' + (k + 2);
+    const key = k => NSK + ':pane' + ws.id + '-' + (k + 2);
     for (let k = i; k < L.n - 2; k++) { const v = localStorage.getItem(key(k + 1)); if (v === null) localStorage.removeItem(key(k)); else localStorage.setItem(key(k), v); }
     localStorage.removeItem(key(L.n - 2));
     L.panes.splice(i, 1); L.n--; if (L.n === 2 && !L.two) L.two = 'h';
@@ -2855,7 +2864,7 @@
     const cur = workspaces(); cur.main = { symbol: S.symbol, tf: S.tf }; cur.own = snapOwn();
     save();
     const state = JSON.parse(JSON.stringify(persisted(), (k, v) => (k[0] === '_' ? undefined : v))); SAVE_SKIP.forEach(k => delete state[k]);
-    const ids = S.workspaces.map(w => `nx2:pane${w.id}-`), panes = {};    // the small charts of every workspace keep their own settings
+    const ids = S.workspaces.map(w => `${NSK}:pane${w.id}-`), panes = {};    // the small charts of every workspace keep their own settings
     for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (ids.some(p => k.startsWith(p))) panes[k] = localStorage.getItem(k); }
     const info = { symbol: S.symbol, tf: S.tf, ws: S.workspaces.length, charts: S.workspaces.reduce((n, w) => n + (w.layout.n || 1), 0),
       studies: studies.filter(s => !s.temp).length, drawings: Object.values(S.drawings || {}).reduce((n, a) => n + (Array.isArray(a) ? a.length : 0), 0) };
@@ -2895,8 +2904,8 @@
       const keep = Object.fromEntries(SAVE_SKIP.filter(k => k in S).map(k => [k, S[k]]));
       S = merge(DEF, { ...x.data.state, ...keep, mirrorOf: '', savedAt: Date.now() });
       studies = (S.studies || []).map(KS.normalize).filter(Boolean);
-      Object.keys(localStorage).filter(k => k.startsWith('nx2:pane')).forEach(k => localStorage.removeItem(k));
-      Object.entries(x.data.panes || {}).forEach(([k, v]) => { try { localStorage.setItem(k, v); } catch (e) {} });
+      Object.keys(localStorage).filter(k => k.startsWith(NSK + ':pane')).forEach(k => localStorage.removeItem(k));
+      Object.entries(x.data.panes || {}).forEach(([k, v]) => { try { localStorage.setItem(k.replace(/^nx2(v[0-9]+)?:pane/, NSK + ':pane'), v); } catch (e) {} });
       LS.set(KEY, S);
       if (S.labeler) await fetch(`api/prefs/${encodeURIComponent(S.labeler)}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(S) }).catch(() => {});
       toast(`↺ Načítavam: ${x.name}…`); setTimeout(() => location.reload(), 300);
@@ -2983,7 +2992,7 @@
   }
   window.NX_setPath = setPathLive;
   // saved settings of the extra charts of the open workspace (other workspaces are never touched)
-  const wsPaneKeys = () => { const p = 'nx2:pane' + S.wsId + '-', a = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith(p)) a.push(k); } return a; };
+  const wsPaneKeys = () => { const p = NSK + ':pane' + S.wsId + '-', a = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith(p)) a.push(k); } return a; };
   function patchEvery(patch) {
     save();
     for (const k of wsPaneKeys()) { const st = LS.get(k, null); if (st && typeof st === 'object') { patch(st); LS.set(k, st); } }
@@ -3527,7 +3536,7 @@
   window.addEventListener('resize', () => { placeDock(); placePage(); });
   // right click on a workspace in the dock: rename, market, timeframe, chart count, duplicate, order, delete – for that one workspace
   const WS_TFS = ['1m', '5m', '15m', '30m', '1h', '4h', '1d'];
-  const paneKey = (id, k) => 'nx2:pane' + id + '-' + k;            // settings of the extra chart k (2…10) of a workspace
+  const paneKey = (id, k) => NSK + ':pane' + id + '-' + k;            // settings of the extra chart k (2…10) of a workspace
   function wsMenu(anchor, id) {
     const W = () => S.workspaces.find(x => x.id === id), cur = () => S.wsId === id;
     const html = () => {
@@ -4317,7 +4326,7 @@
     if (S.labeler) await pullPrefs(S.labeler);
     applyPanel(); applyBg(); applyBright(); applyToolbar(); applyView(); applyAnim();
     applyLayout(); paintDock(); applyHiddenButtons(); paintHideBtn(); scheduleAlerts();
-    { let lg = S.lang; if (EMBED) try { lg = JSON.parse(localStorage.getItem('nx2')).lang; } catch (e) {} if (lg === 'en') I18N.set('en'); }
+    { let lg = S.lang; if (EMBED) try { lg = JSON.parse(localStorage.getItem(NSK)).lang; } catch (e) {} if (lg === 'en') I18N.set('en'); }
     await load();
     if (EMBED) { hist = [snap()]; hpos = 0; paintHist(); return; }
     if (S.idea.open) toggleIdea(true);

@@ -20,7 +20,7 @@
   const save = () => LS.set('nxog', S);
   const WS = () => S.ws.find(w => w.id === S.wsId) || S.ws[(S.wsId = S.ws[0].id, 0)];
   const sym = () => WS().symbol;
-  const tz = (LS.get('nx2', {}) || {}).tz || 'Europe/Bratislava';
+  const tz = (LS.get(/^v[0-9]+$/.test(location.pathname.split('/')[1] || '') ? 'nx2' + location.pathname.split('/')[1] : 'nx2', {}) || {}).tz || 'Europe/Bratislava';
   const fmtT = new Intl.DateTimeFormat('sk-SK', { timeZone: tz, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
   const when = t => fmtT.format(new Date(t * 1000));
   let SYM = {}, META = { symbols: [] }, data = {}, charts = {}, autoT = null, seen = new Set(), scanTok = 0, plan = null, planKey = '', planLK = '';
