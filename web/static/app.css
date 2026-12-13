@@ -1204,9 +1204,5 @@ body:hover #paneX { opacity: .7; } #paneX:hover { opacity: 1; background: #e5393
 #lgGrip:hover { opacity: 1; color: var(--accent); }
 
 
-/* v53: the timeframe + countdown badge sits in the top right corner of each chart, inside the price scale */
-#tfBadge.tfb-def { top: 0; right: 0; }
-#tfBadge.tfb-def.tfb-scale { flex-direction: column; gap: 0; padding: 2px 0; border-radius: 0 0 0 6px; border-top: 0; border-right: 0; text-align: center; line-height: 1.25;
-  font-size: 11px; background: rgba(18,21,30,.85); }
-#tfBadge.tfb-def.tfb-scale .tfb-x { display: none !important; }
-#paneX { top: 40px; }   /* below the timeframe badge in the price-scale corner */
+/* the timeframe + countdown badge: same small grey label as when dragged, by default in the bottom right corner of each chart */
+#tfBadge.tfb-def { top: auto; right: 3px; bottom: 3px; }
