@@ -3090,6 +3090,7 @@
 
   // ---- ⏱ floating timeframe badge with the countdown to the bar close (each chart has its own; drag = move, click = timeframe menu)
   const tfB = () => S.tfBadge = { on: true, x: null, y: null, size: 100, ...(S.tfBadge || {}) };
+  if (!S.tfbV53) { S.tfbV53 = 1; tfB().x = tfB().y = null; }     // v53: every chart's badge back to its corner in the price scale
   const fmtLeft = sec => { const d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600), m = Math.floor(sec % 3600 / 60), x = sec % 60, p = v => String(v).padStart(2, '0');
     return d ? `${d}d ${p(h)}:${p(m)}` : h ? `${h}:${p(m)}:${p(x)}` : `${p(m)}:${p(x)}`; };
   function paintTfBadge() {
@@ -3106,11 +3107,19 @@
       b.addEventListener('pointerup', () => { if (!d) return; const moved = d.moved; d = null; if (moved) save(); else { const t = $('#bTf'); if (t) t.click(); } });
       $('.tfb-x', b).onclick = e => { e.stopPropagation(); setTfBadge(false); };
     }
-    b.style.zoom = (B.size || 100) / 100; placeTfBadge(); tickTfBadge();
+    b.style.zoom = (B.size || 100) / 100; placeTfBadge(); tickTfBadge(); requestAnimationFrame(() => placeTfBadge());
   }
-  function placeTfBadge() { const b = $('#tfBadge'), B = tfB(); if (!b) return; if (B.x == null) { b.style.left = ''; b.style.top = ''; b.classList.add('tfb-def'); } else { b.classList.remove('tfb-def'); b.style.left = B.x + '%'; b.style.top = B.y + '%'; } }
+  // default place: the top right corner of the chart, inside the price scale (as wide as the scale); dragged = where you put it
+  function placeTfBadge() { const b = $('#tfBadge'), B = tfB(); if (!b) return; if (B.x == null) { b.style.left = ''; b.style.top = ''; b.classList.add('tfb-def'); fitTfBadge(b); } else { b.classList.remove('tfb-def'); b.style.left = B.x + '%'; b.style.top = B.y + '%'; } }
+  function fitTfBadge(b) {
+    let w = 0; try { w = chart && !S.look.hideScale ? chart.priceScale('right').width() : 0; } catch (e) {}
+    const z = (tfB().size || 100) / 100, px = w ? Math.round(w / z) + 'px' : '';
+    if (b.style.width !== px) b.style.width = px;
+    b.classList.toggle('tfb-scale', !!w);
+  }
   function tickTfBadge() {
     const b = $('#tfBadge'); if (!b || document.hidden) return;
+    if (b.classList.contains('tfb-def')) fitTfBadge(b);
     const sec = TF_SEC[S.tf], last = disp && disp.length ? disp[disp.length - 1].time : null;
     $('.tfb-tf', b).textContent = S.tf;
     let txt = '', cls = '';
