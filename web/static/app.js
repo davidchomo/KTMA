@@ -855,15 +855,14 @@
   }
   // zoom (candle spacing) and how far back the chart is scrolled – saved per chart, back after reload / workspace switch
   let zoomT = null;
-  function zoomSave() {
-    clearTimeout(zoomT);
-    zoomT = setTimeout(() => {
-      if (!chart || view.replay || view.focus !== undefined) return;
-      const ts = chart.timeScale(), z = { bs: Math.round(ts.options().barSpacing * 100) / 100, ro: Math.round(ts.scrollPosition() * 10) / 10 };
-      if (S.zoom && S.zoom.bs === z.bs && S.zoom.ro === z.ro) return;
-      S.zoom = z; LS.set(KEY, persisted());
-    }, 600);
+  function zoomNow() {
+    clearTimeout(zoomT); zoomT = null;
+    if (!chart || view.replay || view.focus !== undefined) return;
+    const ts = chart.timeScale(), z = { bs: Math.round(ts.options().barSpacing * 100) / 100, ro: Math.round(ts.scrollPosition() * 10) / 10 };
+    if (S.zoom && S.zoom.bs === z.bs && S.zoom.ro === z.ro) return;
+    S.zoom = z; LS.set(KEY, persisted());
   }
+  function zoomSave() { clearTimeout(zoomT); zoomT = setTimeout(zoomNow, 400); }
   let heavyAt = 0, heavyT = null;
   function liveTick() {
     if (!chart) return;
@@ -1892,6 +1891,36 @@
   const tlCfg = () => { const n = S.auto.maxLines || 3, [lb, age, dist] = REACH[S.auto.reach ?? 1] || REACH[1];
     return { maxLines: n, lvMax: S.auto.maxLevels || 8, lookback: Math.max(lb, Math.ceil(n * 1.5)), maxAge: Math.max(age, n > 6 ? 1200 : 600), maxDist: dist }; };
   let tlMajor = null;
+  // ---- short charts (under 5m): support / resistance from a longer, higher-timeframe history drawn on the chart ----
+  // 1 s … 30 s → lines and levels of ~1500 1m bars (a day); 1m … 3m → of 15m bars (two weeks). A 1 s chart holds only
+  // minutes of data, its own lines join swings a few candles apart – these come from the swings that really matter.
+  let tlHtf = null, htfKey = '';
+  const htfOf = tf => { const s = TF_SEC[tf]; return s < 60 ? '1m' : s < 300 ? '15m' : null; };
+  async function loadHtfLines() {
+    const htf = S.auto.on && S.auto.htf !== false ? htfOf(S.tf) : null, key = htf ? S.symbol + '|' + htf : '';
+    if (!htf) { if (tlHtf) { tlHtf = null; autoLayer && autoLayer.update(); } htfKey = ''; return; }
+    if (htfKey === key && (!tlHtf || tlHtf.key !== key || Date.now() - tlHtf.at < 60000)) return;   // loading, or fresh enough
+    htfKey = key;
+    try {
+      const bars = await fetchBars(S.symbol, htf, null, 1500);
+      if (htfKey !== key || bars.length < 80) return;
+      const H = toD(bars.slice(0, -1));                                     // closed bars only
+      const R = TL.run(H, { k: TL.zigK(htf, TF_SEC[htf]), cfg: { ...tlCfg(), lookback: 25, maxAge: 3000, maxDist: 30, lvAge: 3000, lvDist: 30 } });
+      tlHtf = { at: Date.now(), key, tf: htf, sec: TF_SEC[htf], H, R };
+      autoLayer && autoLayer.update();
+    } catch (e) { htfKey = ''; }
+  }
+  // the higher-timeframe lines in this chart's bar positions (time → logical index; before the first bar: extrapolated)
+  function htfShapes() {
+    const n = disp.length; if (!tlHtf || !n || tlHtf.key !== S.symbol + '|' + htfOf(S.tf)) return null;
+    const { H, R, sec: hs, tf } = tlHtf, ls = TF_SEC[S.tf], t0 = disp[0].time, tn = disp[n - 1].time;
+    const idx = t => { if (t <= t0) return (t - t0) / ls; if (t >= tn) return n - 1 + (t - tn) / ls;
+      let a = 0, b = n - 1; while (b - a > 1) { const m = (a + b) >> 1; if (disp[m].time <= t) a = m; else b = m; } return a + Math.min(1, (t - disp[a].time) / ls); };
+    const lines = R.lines.filter(x => x.ended === null).map(x => ({ kind: x.kind, htf: tf, touches: x.touches, i1: idx(H.t[x.i1]), p1: x.p1, slope: x.slope * ls / hs,
+      touchIdx: x.touchIdx.map(i => idx(H.t[i])) }));
+    const levels = R.levels.filter(x => x.ended === null && x.touchConf.length >= R.minLevel).map(x => ({ price: x.price, touches: x.touchConf.length, htf: tf, i0: idx(H.t[x.touchIdx[0]]) }));
+    return { lines, levels };
+  }
   const sliceD = (X, n) => Object.fromEntries(Object.entries(X).map(([k, v]) => [k, v.slice(0, n)]));
   function computeTL() {
     const n = closedCount();
@@ -1908,6 +1937,7 @@
       if (tlMajor) tlMajor.lines.forEach(x => { x.major = true; });
     }
     tlSnap = TL.snapshot(tlR, n - 1, disp[disp.length - 1].close);
+    loadHtfLines();
     return changed;
   }
   function checkNewIdeas() {
@@ -1966,6 +1996,23 @@
           const endPt = seg(from(A.lvl, lv.touchIdx[0]), lv.price, alive ? till(A.lvl) : lv.ended, lv.price);
           if (alive && endPt) label(`S/R ${touches}×`, endPt[0], endPt[1], rgba(A.lvl.color, A.lvl.opacity), true, A.lvl);
         }
+        // lines / levels of the higher timeframe (short charts): thicker, labelled with their timeframe
+        const HS = htfShapes();
+        if (HS) {
+          const hv = (ln, i) => ln.p1 + ln.slope * (i - ln.i1);
+          if (A.lines) for (const ln of HS.lines) {
+            const st = ln.kind === 'sup' ? A.sup : A.res, i0 = from(st, ln.i1), to = till(st);
+            pen(st, false); ctx.lineWidth = st.width + 1;
+            const endPt = seg(i0, hv(ln, i0), to, hv(ln, to));
+            if (A.touches) { ctx.fillStyle = rgba(st.color, st.opacity); for (const ti of ln.touchIdx) { const x = X(ti), y = Y(hv(ln, ti)); if (x !== null && y !== null) { ctx.beginPath(); ctx.arc(x, y, 3, 0, 7); ctx.fill(); } } }
+            if (endPt) label(`${ln.htf} ${ln.kind === 'sup' ? 'podpora' : 'rezistencia'} ${ln.touches}×`, endPt[0], endPt[1], rgba(st.color, st.opacity), ln.kind === 'res', st);
+          }
+          if (A.levels) for (const lv of HS.levels) {
+            pen(A.lvl, false); ctx.lineWidth = A.lvl.width + 1;
+            const endPt = seg(from(A.lvl, lv.i0), lv.price, till(A.lvl), lv.price);
+            if (endPt) label(`${lv.htf} S/R ${lv.touches}×`, endPt[0], endPt[1], rgba(A.lvl.color, A.lvl.opacity), true, A.lvl);
+          }
+        }
         if (A.pivots) for (const p of tlR.pivots) {
           if (p.conf > n - 1) continue;
           const x = X(p.idx), y = Y(p.price); if (x === null || y === null) continue;
@@ -1985,7 +2032,7 @@
       <div class="it" style="cursor:default"><span class="grow">Max. horizontálnych úrovní</span><span class="op" style="width:150px"><input type="range" min="1" max="50" data-a="auto.maxLevels" value="${A.maxLevels || 8}"><b>${A.maxLevels || 8}</b></span></div>
       <div class="it" data-a-strat><span class="ic">⚡</span><span class="grow">Stratégie živých nápadov…</span></div>
       <div class="it" style="cursor:default"><span class="grow">Dosah dozadu</span><select data-a="auto.reach">${opts([['Krátky', 0], ['Stredný', 1], ['Ďaleký (napr. 2h → týždeň)', 2], ['Veľmi ďaleký', 3]], A.reach ?? 1)}</select></div>
-      ${cb('auto.major', A.major, 'Aj hlavné čiary z veľkých swingov (dni – týždne)')}
+      ${cb('auto.major', A.major, 'Aj hlavné čiary z veľkých swingov (dni – týždne)')}${cb('auto.htf', A.htf !== false, 'Na krátkych grafoch (1s – 3m) aj čiary z dlhšej histórie (1m / 15m)')}
       <div class="it" style="cursor:default"><span class="grow">Citlivosť ZigZag (× ATR)</span><select data-a="auto.k">${opts([['Ako skener', 0], ['1.0 · veľa čiar', 1], ['1.5', 1.5], ['2.0', 2], ['2.5', 2.5], ['3.0', 3], ['4.0 · málo čiar', 4]], A.k)}</select></div>
       <div class="it" data-a-style><span class="ic">🎨</span><span class="grow">Farby, hrúbka a štýl čiar…</span></div>
       <div class="sep"></div><div class="sec">⚡ Živé nápady (aj na sekundových grafoch)</div>
@@ -4340,7 +4387,8 @@
     if (e.altKey && e.code === 'KeyP') { e.preventDefault(); if (S.toolbar === 'hidden') $('#showToolbar').click(); else { S.lastToolbar = S.toolbar; S.toolbar = 'hidden'; save(); applyToolbar(); } return; }
     if (draw.key(e)) e.preventDefault();
   });
-  window.addEventListener('beforeunload', save);
+  window.addEventListener('beforeunload', () => { try { zoomNow(); } catch (e) {} save(); });
+  window.addEventListener('pagehide', () => { try { zoomNow(); } catch (e) {} save(); });
 
   // ---- start ------------------------------------------------------------------------------------
   (async () => {

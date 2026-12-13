@@ -8,7 +8,8 @@ const TL = (() => {
   const CFG = { lookback: 6, touch: 0.25, brk: 0.10, maxSlope: 0.2, maxAge: 600, maxDist: 12, maxLines: 3, cooldown: 5,
                 lvMerge: 0.4, lvMin: 2, lvBreak: 0.15, lvTouch: 0.25, lvDist: 15, lvAge: 1500, lvMax: 8 };
   const ZIGZAG = { '1m': 2.5, '5m': 1.5, '15m': 1.5, '1h': 1.5, '4h': 1.5 };
-  const zigK = (tf, sec) => ZIGZAG[tf] ?? (sec < 60 ? (ZIGZAG['1m'] ?? 2.5) : 2.0);
+  // second charts: ATR(14) of 1 s bars is tiny, so a low k turns every wiggle into a swing – only real swings count
+  const zigK = (tf, sec) => ZIGZAG[tf] ?? (sec < 60 ? 4 : 2.0);
   // The scanner's own config.yaml → structure (sent by /api/meta), so the lines are exactly the scanner's.
   function configure(st) {
     if (!st) return;
