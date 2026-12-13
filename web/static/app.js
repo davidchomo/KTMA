@@ -1288,6 +1288,7 @@
     const t = TYPES.find(x => x[0] === S.type) || TYPES[0];
     $('#typeLabel').textContent = t[1]; $('#typeIcon').textContent = t[2];
     $('#tfLabel').textContent = S.tf;
+    const pill = $('#showToolbar'); pill.textContent = S.toolbar === 'hidden' ? '☰ Panel nástrojov' : '▴ Skryť panel'; pill.title = S.toolbar === 'hidden' ? 'Zobraziť panel nástrojov tohto grafu (Alt+P)' : 'Skryť panel nástrojov – väčší graf (Alt+P)';
     fitToolbar();
   }
   // ---- undo / redo: drawings, indicators, symbol, timeframe, chart type, look… (not window positions) ----
@@ -1352,7 +1353,8 @@
     }, { side: side(), cls: 'draw' });
   };
   $('#bHideBar').onclick = () => { S.lastToolbar = S.toolbar; S.toolbar = 'hidden'; save(); applyToolbar(); };
-  $('#showToolbar').onclick = () => { S.toolbar = !EMBED && S.lastToolbar && S.lastToolbar !== 'hidden' ? S.lastToolbar : 'top'; save(); applyToolbar(); };
+  // the pill at the top of every chart: always there, shows or hides this chart's tool panel
+  $('#showToolbar').onclick = () => { if (S.toolbar !== 'hidden') return $('#bHideBar').onclick(); S.toolbar = !EMBED && S.lastToolbar && S.lastToolbar !== 'hidden' ? S.lastToolbar : 'top'; save(); applyToolbar(); };
   $('#bFull').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}));
   document.addEventListener('fullscreenchange', () => { $('#fullIcon').textContent = document.fullscreenElement ? '🗗' : '⛶'; $('#bFull').title = document.fullscreenElement ? 'Ukončiť celú obrazovku' : 'Celá obrazovka (F11)'; });
   $('#backLive').onclick = () => { exitReplay(); view = { mode: 'live' }; alertMark = null; load(); };
