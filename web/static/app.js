@@ -72,7 +72,13 @@
   let S = merge(DEF, LS.get(KEY, null) || LS.get(NSK, {}));
   // less clutter (v47): every chart starts with the indicator list folded and its tool panel hidden (☰ opens it)
   // every start of the app: the tool panel of every chart is hidden (☰ Panel nástrojov / Alt+P opens it); off in the panel's right-click menu
-  if (((EMBED ? (LS.get(NSK, {}) || {}).panel : S.panel) || {}).startHidden !== false && S.toolbar !== 'hidden') { S.lastToolbar = S.toolbar; S.toolbar = 'hidden'; }
+  // every start of the app, on every chart: tool panel hidden (unless switched off in its right-click menu) and the
+  // indicator list under the symbol folded – shown only after a click on ▸ indikátory / ☰ Panel nástrojov
+  function startRules() {
+    if (((EMBED ? (LS.get(NSK, {}) || {}).panel : S.panel) || {}).startHidden !== false && S.toolbar !== 'hidden') { S.lastToolbar = S.toolbar; S.toolbar = 'hidden'; }
+    S.legendOpen = false;
+  }
+  startRules();
   if (!S.tidyV47) { S.tidyV47 = 1; S.legendOpen = false; if (S.toolbar !== 'hidden') { S.lastToolbar = S.toolbar; S.toolbar = 'hidden'; } }
   if (EMBED) {
     if (QS.get('symbol')) S.symbol = QS.get('symbol');
@@ -2765,7 +2771,11 @@
     toast(on ? `📜 Stránka grafov: ${S.layout.n} grafov pod sebou – roluj kolieskom, Ctrl + koliesko = zoom` : 'Stránka grafov vypnutá – grafy späť v mriežke');
   }
   const eachPane = fn => panes().forEach(f => { try { fn(f.contentWindow); } catch (e) {} });
-  window.NX_paneChanged = (i, x) => { const p = S.layout.panes[i]; if (p) { Object.assign(p, x); save(); } };
+  window.NX_paneChanged = (i, x) => {
+    const p = S.layout.panes[i]; if (!p) return;
+    if (x.symbol && x.symbol !== S.symbol && S.layout.sync) { S.layout.sync = false; toast('🔗 Synchronizácia symbolu vypnutá pre túto plochu – každý graf si drží svoj symbol'); }
+    Object.assign(p, x); save();
+  };
   // a workspace with `own` keeps its own indicators, functions and drawings (◻ Čistý graf starts with nothing on);
   // the other workspaces share one set, parked in S.wsShared while an own one is open
   const OWN_KEYS = ['studies', 'auto', 'range', 'fork', 'ideas', 'bubbles', 'tint', 'drawings', 'tradeMarks', 'look', 'bgImg', 'type', 'renko', 'crosshair', 'legend', 'hideStudies', 'zoom'];
@@ -3814,7 +3824,7 @@
   }
   document.addEventListener('visibilitychange', () => { const v = $('#bgVideo'); if (v) { if (document.hidden) v.pause(); else v.play().catch(() => {}); } });
 
-  function applyBright() { if (EMBED) return; const b = S.look.bright || 100; document.documentElement.style.filter = b !== 100 ? `brightness(${b / 100})` : ''; }
+  function applyBright() { const b = S.look.bright || 100, f = b !== 100 ? `brightness(${b / 100})` : ''; document.documentElement.style.filter = ''; $('#chart').style.filter = f; $('#bgLayer').style.filter = f; }
   function applyBg() {
     const url = bgUrl(), B = S.bgImg;
     bgLayer.style.backgroundImage = url ? `url("${url.replace(/"/g, '%22')}")` : 'none';
@@ -4329,7 +4339,7 @@
     try { PHOTOS = await (await fetch('static/photos/photos.json')).json(); } catch (e) { PHOTOS = []; }
     try { VIDEOS = await (await fetch('static/videos/videos.json')).json(); } catch (e) { VIDEOS = []; }
     if (!SYM[S.symbol]) S.symbol = 'XAUUSD';
-    if (S.labeler) await pullPrefs(S.labeler);
+    if (S.labeler && !S.savedAt) { await pullPrefs(S.labeler); startRules(); }   // only a fresh browser takes the server copy – your own last state always wins
     applyPanel(); applyBg(); applyBright(); applyToolbar(); applyView(); applyAnim();
     applyLayout(); paintDock(); applyHiddenButtons(); paintHideBtn(); scheduleAlerts();
     { let lg = S.lang; if (EMBED) try { lg = JSON.parse(localStorage.getItem(NSK)).lang; } catch (e) {} if (lg === 'en') I18N.set('en'); }
@@ -4365,6 +4375,6 @@
       onTrades: markers => { refreshTrades(markers); $$('#paneGrid iframe.pane').forEach(f => { try { f.contentWindow.NX_refreshTrades(markers); } catch (e) {} }); },
     });
     if (S.chat.tab === 'board') NEXUS.renderBoard(socBoard);
-    if (S.mirrorOf) setMirror(S.mirrorOf);
+    if (S.mirrorOf) { S.mirrorOf = ''; save(); }   // watching someone's chart never comes back by itself after a restart
   })();
 })();
