@@ -77,6 +77,7 @@
   function startRules() {
     if (((EMBED ? (LS.get(NSK, {}) || {}).panel : S.panel) || {}).startHidden !== false && S.toolbar !== 'hidden') { S.lastToolbar = S.toolbar; S.toolbar = 'hidden'; }
     S.legendOpen = false;
+    if (S.tfBadge) S.tfBadge.x = S.tfBadge.y = null;     // the timeframe + countdown label back in the bottom right corner
   }
   startRules();
   if (EMBED) {
@@ -2802,11 +2803,6 @@
     save(); applyLayout(); paintDock();
     toast(`✕ Graf zavretý · ${L.n} ${L.n === 1 ? 'graf' : L.n < 5 ? 'grafy' : 'grafov'} na ploche`);
   };
-  if (EMBED && QS.get('i') !== null) {
-    const x = document.createElement('button'); x.id = 'paneX'; x.textContent = '✕'; x.title = 'Zavrieť tento graf';
-    x.onclick = () => { try { parent.NX_closePane(+QS.get('i')); } catch (e) {} };
-    document.body.appendChild(x);
-  }
   // in the page of charts the mouse wheel scrolls the page; Ctrl + wheel zooms the chart under the mouse
   // the page of charts: each chart of the workspace full width and SCR().h % of the window high, the wheel scrolls down to the next one
   const SCR = (L = S.layout) => { const A = S.addons; return { on: !!(L.scroll ?? A.scroll), h: L.scrollH ?? A.scrollH ?? 75, cols: L.scrollCols ?? A.scrollCols ?? 1 }; };
@@ -3097,14 +3093,13 @@
     if (!B.on) { if (b) b.remove(); return; }
     if (!b) {
       b = document.createElement('div'); b.id = 'tfBadge'; b.className = 'no-chart';
-      b.innerHTML = '<b class="tfb-tf"></b><span class="tfb-cd"></span><button class="tfb-x" title="Skryť (zapneš v 🧩 Add-ons)">✕</button>';
+      b.innerHTML = '<b class="tfb-tf"></b><span class="tfb-cd"></span>';
       wrap.appendChild(b);
       let d = null;
-      b.addEventListener('pointerdown', e => { if (e.button !== 0 || e.target.closest('.tfb-x')) return; const r = b.getBoundingClientRect(), W = wrap.getBoundingClientRect(); d = { x: e.clientX, y: e.clientY, ox: r.left - W.left, oy: r.top - W.top, W, moved: false }; b.setPointerCapture(e.pointerId); e.preventDefault(); e.stopPropagation(); });
+      b.addEventListener('pointerdown', e => { if (e.button !== 0) return; const r = b.getBoundingClientRect(), W = wrap.getBoundingClientRect(); d = { x: e.clientX, y: e.clientY, ox: r.left - W.left, oy: r.top - W.top, W, moved: false }; b.setPointerCapture(e.pointerId); e.preventDefault(); e.stopPropagation(); });
       b.addEventListener('pointermove', e => { if (!d) return; const dx = e.clientX - d.x, dy = e.clientY - d.y; if (!d.moved && Math.hypot(dx, dy) < 4) return; d.moved = true;
         const B = tfB(); B.x = clampN(0, 100 * (d.ox + dx) / d.W.width, 100 - 100 * b.offsetWidth / d.W.width); B.y = clampN(0, 100 * (d.oy + dy) / d.W.height, 100 - 100 * b.offsetHeight / d.W.height); placeTfBadge(); });
       b.addEventListener('pointerup', () => { if (!d) return; const moved = d.moved; d = null; if (moved) save(); else { const t = $('#bTf'); if (t) t.click(); } });
-      $('.tfb-x', b).onclick = e => { e.stopPropagation(); setTfBadge(false); };
     }
     b.style.zoom = (B.size || 100) / 100; placeTfBadge(); tickTfBadge(); requestAnimationFrame(() => placeTfBadge());
   }
