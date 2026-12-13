@@ -883,12 +883,23 @@
     }
     refreshAll();          // a new bar (or Heikin Ashi / Renko / replay): everything at once
   }
+  // put new data into a series: when only the last point changed (a live tick) or one bar was added, update just that
+  // point – a full setData of thousands of points every second on every chart and indicator was the main live load
+  const samePt = (a, b) => { for (const k in b) if (a[k] !== b[k]) return false; return true; };
+  function put(se, d) {
+    const p = se._d, n = d.length;
+    if (p && n && (p.length === n || p.length === n - 1)) {
+      let ok = true; for (let i = 0; i < n - 1; i++) if (!samePt(p[i], d[i])) { ok = false; break; }
+      if (ok) { if (p.length !== n || !samePt(p[n - 1], d[n - 1])) se.update(d[n - 1]); se._d = d; return; }
+    }
+    se.setData(d); se._d = d;
+  }
   // Re-run the indicators and push new data into the existing series (new bars, older history, every second while live).
   function refreshAll() {
     if (!chart) return;
     heavyAt = Date.now(); clearTimeout(heavyT); heavyT = null;
     disp = transform(src()); D = toD(disp);
-    main.setData(mainData());
+    put(main, mainData());
     const tT = performance.now();
     units.forEach(u => { const t1 = performance.now(); refreshUnit(u); u.ms = performance.now() - t1; });
     perf.tick = performance.now() - tT;
@@ -1026,13 +1037,13 @@
       const v = ser('vol', LW.HistogramSeries, { priceFormat: { type: 'volume' }, priceScaleId: 'vol', priceLineVisible: false, lastValueVisible: s.out.priceLabels });
       v.priceScale().applyOptions({ scaleMargins: u.fc ? { top: 0.1, bottom: 0 } : { top: 0.82, bottom: 0 } });
       const up = rgba(s.plots.up.color, s.plots.up.opacity), dn = rgba(s.plots.down.color, s.plots.down.opacity);
-      v.setData(D.t.map((t, i) => ({ time: t, value: D.v[i], color: D.c[i] >= D.o[i] ? up : dn })));
+      put(v, D.t.map((t, i) => ({ time: t, value: D.v[i], color: D.c[i] >= D.o[i] ? up : dn })));
       u.values.vol = D.v;
     }
     if (def.histogram4) {                     // MACD: 4 colours (growing / falling above and below zero)
       const h = r[def.histogram4], c = ['h1', 'h2', 'h3', 'h4'].map(k => rgba(s.plots[k].color, s.plots[k].opacity));
-      ser('h4', LW.HistogramSeries, { priceLineVisible: false, lastValueVisible: s.out.priceLabels })
-        .setData(D.t.map((t, i) => [t, h[i], h[i - 1]]).filter(([, v]) => Number.isFinite(v))
+      put(ser('h4', LW.HistogramSeries, { priceLineVisible: false, lastValueVisible: s.out.priceLabels }),
+        D.t.map((t, i) => [t, h[i], h[i - 1]]).filter(([, v]) => Number.isFinite(v))
           .map(([time, v, p]) => ({ time, value: v, color: v >= 0 ? (Number.isFinite(p) && v < p ? c[1] : c[0]) : (Number.isFinite(p) && v > p ? c[2] : c[3]) })));
       u.values.hist = h;
     }
@@ -1041,7 +1052,7 @@
       if (p.kind === 'hist' && r[p.k]) {
         const h = r[p.k], c1 = rgba(st.color, st.opacity), c2 = rgba(st.color2 || st.color, st.opacity);
         const hs = ser(p.k, LW.HistogramSeries, { priceLineVisible: false, lastValueVisible: s.out.priceLabels, visible: st.visible });
-        hs.setData(D.t.map((t, i) => ({ time: t, value: h[i], color: h[i] >= 0 ? c1 : c2 })).filter(x => Number.isFinite(x.value)));
+        put(hs, D.t.map((t, i) => ({ time: t, value: h[i], color: h[i] >= 0 ? c1 : c2 })).filter(x => Number.isFinite(x.value)));
         u.values[p.k] = h; u.host = u.host || hs;
       }
       if (p.kind !== 'line' || !r[p.k]) continue;
@@ -1068,7 +1079,7 @@
       while (list.length > groups.length) (u.fc || chart).removeSeries(list.pop());
       groups.forEach((g, gi) => {
         if (!list[gi]) list[gi] = mk(LW.LineSeries, { ...lineOptions(u, st), lastValueVisible: s.out.priceLabels && gi === groups.length - 1 });
-        list[gi].setData(g.d);
+        put(list[gi], g.d);
       });
       u.host = u.host || list[0];
     }
