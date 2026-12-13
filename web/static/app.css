@@ -1203,9 +1203,3 @@ body:hover #paneX { opacity: .7; } #paneX:hover { opacity: 1; background: #e5393
 #lgGrip { pointer-events: auto; display: inline-block; margin-left: 4px; cursor: nwse-resize; color: var(--muted); font-size: 10px; opacity: .5; user-select: none; touch-action: none; }
 #lgGrip:hover { opacity: 1; color: var(--accent); }
 
-/* v48: the tool-panel pill – always visible on every chart (main and extra), toggles that chart's tool panel */
-#showToolbar, body.embed #showToolbar, body.embed.tb-hidden #showToolbar, body.tb-float.tb-left #showToolbar, body.tb-float.tb-right #showToolbar {
-  display: block !important; position: absolute; top: 0; left: 50%; transform: translateX(-50%); z-index: 30; opacity: .8;
-  background: var(--panel); color: var(--text); border: 1px solid var(--accent); border-top: 0; border-radius: 0 0 8px 8px;
-  padding: 2px 12px; font: 600 11px/1.4 system-ui, sans-serif; white-space: nowrap; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.4); }
-#showToolbar:hover, body.embed #showToolbar:hover { opacity: 1; }
