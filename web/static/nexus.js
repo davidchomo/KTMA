@@ -233,7 +233,7 @@ const NEXUS = (() => {
       <path d="M4 31 L27 7 L73 7 L96 31 L50 86 Z" stroke-width="2.4"/>
       <g stroke-width="1" opacity=".72"><path d="M4 31 H96"/><path d="M27 7 L19 31 M27 7 L38 31 L50 7 L62 31 L73 7 L81 31"/>
         <path d="M19 31 L50 86 M38 31 L50 86 M62 31 L50 86 M81 31 L50 86"/><path d="M4 31 L30 55 M96 31 L70 55" opacity=".6"/></g>
-    </g></svg><span class="nx-hud-t">REVOLT</span>`;
+    </g></svg>`;
   function hud() {
     const b = $('#nexusHud'), N = S().nexus;
     b.innerHTML = DIAMOND;

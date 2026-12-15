@@ -1291,3 +1291,7 @@ body.dock-on #bHideBar2, body.dock-on #showTop { display: none !important; }
 .ov-grip span { position: absolute; left: 8px; top: -7px; font-size: 10px; color: rgba(160,170,190,.55); pointer-events: none; opacity: 0; transition: opacity .15s; }
 .ov-grip:hover, .ov-grip.drag { background: linear-gradient(transparent 3px, rgba(91,141,239,.55) 3px, rgba(91,141,239,.55) 6px, transparent 6px); }
 .ov-grip:hover span, .ov-grip.drag span { opacity: 1; }
+
+/* v70: plain hammer icon for Nástroje */
+#bKit .kit-ic { display: block; opacity: .85; }
+#bKit:hover .kit-ic { opacity: 1; }

@@ -2559,7 +2559,7 @@
   }
   $('#bFunc').onclick = e => funcMenu(e.currentTarget);
   { const kit = $('#bKit');
-    if (kit) kit.onclick = () => openMenu(kit, `<div class="sec">🧰 Nástroje</div>
+    if (kit) kit.onclick = () => openMenu(kit, `<div class="sec">Nástroje</div>
       <div class="it" data-kit="rp"><span class="ic">⏯</span><span class="grow"><b>Replay</b><br><small>zastaviť trh, skryť budúcnosť · Alt+R</small></span></div>
       <div class="it" data-kit="fn"><span class="ic">🧩</span><span class="grow"><b>Funkcie</b><br><small>auto čiary, range a BOS, vidly</small></span></div>
       <div class="it" data-kit="lib"><span class="ic">📚</span><span class="grow"><b>Knižnica</b><br><small>formácie, stratégie, tipy</small></span></div>`, m => {
