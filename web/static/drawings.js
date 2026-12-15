@@ -768,7 +768,7 @@ const DR = (() => {
       const paint = () => {
         const el = openDialog(`<div class="dlg-h"><span>${esc(t.name)}</span><button class="ib" data-cancel>✕</button></div>
           <div class="dlg-b"><div class="tabs">${tabs.map(([k, n]) => `<span class="tab ${tab === k ? 'on' : ''}" data-tab="${k}">${n}</span>`).join('')}</div>${body()}</div>
-          <div class="dlg-f"><button class="btn" data-def>Uložiť ako predvolené</button>${UI.presetHtml('draw:' + d.type)}<span class="grow"></span><button class="btn" data-cancel>Zrušiť</button><button class="btn pri" data-ok>OK</button></div>`, cancel);
+          <div class="dlg-f"><button class="btn" data-defmenu>Predvolené ▾</button><span class="grow"></span><button class="btn" data-cancel>Zrušiť</button><button class="btn pri" data-ok>OK</button></div>`, cancel);
         $$('[data-tab]', el).forEach(x => x.onclick = () => { tab = x.dataset.tab; paint(); });
         $$('[data-k]', el).forEach(x => x.addEventListener(x.tagName === 'TEXTAREA' ? 'input' : 'change', () => {
           const k = x.dataset.k; d[k] = x.type === 'checkbox' ? x.checked : x.tagName === 'TEXTAREA' ? x.value : +x.value; changed();
@@ -793,11 +793,10 @@ const DR = (() => {
         $$('[data-lvv]', el).forEach(x => x.onchange = () => { d.levels[+x.dataset.lvv].v = +x.value; changed(); });
         $$('[data-pt]', el).forEach(x => x.onchange = () => { d.pts[+x.dataset.pt].p = +x.value; changed(); });
         const al = $('[data-addlv]', el); if (al) al.onclick = () => { d.levels.push({ v: 1.272, color: '#2962ff', on: true }); changed(); paint(); };
-        $('[data-def]', el).onclick = () => {
-          const st = {}; for (const k of Object.keys(BASE).concat(['levels', 'profitColor', 'lossColor', 'dev'])) if (k in d && k !== 'text') st[k] = JSON.parse(JSON.stringify(d[k]));
-          env.saveToolDefaults(d.type, st); UI.toast(`Uložené ako predvolené pre „${t.name}“`);
-        };
-        UI.bindPreset(el, 'draw:' + d.type, () => { const st = {}; for (const k of Object.keys(BASE).concat(['levels', 'profitColor', 'lossColor', 'dev'])) if (k in d && k !== 'text') st[k] = d[k]; return st; }, v => { Object.assign(d, v); changed(); paint(); }, paint);
+        const styleKeys = () => { const st = {}; for (const k of Object.keys(BASE).concat(['levels', 'profitColor', 'lossColor', 'dev'])) if (k in d && k !== 'text') st[k] = JSON.parse(JSON.stringify(d[k])); return st; };
+        $('[data-defmenu]', el).onclick = e => UI.presetPanel(e.currentTarget, 'draw:' + d.type, { get: styleKeys, set: v => { Object.assign(d, v); changed(); paint(); },
+          reset: () => { const s0 = styleOf(d.type); for (const k of Object.keys(styleKeys())) if (k in s0) d[k] = JSON.parse(JSON.stringify(s0[k])); changed(); paint(); }, defLabel: 'tvoje predvolené pre tento nástroj',
+          saveDef: () => env.saveToolDefaults(d.type, styleKeys()) });
         $$('[data-cancel]', el).forEach(x => x.onclick = cancel);
         $('[data-ok]', el).onclick = closeDialog;
         const ta = $('textarea', el); if (ta && tab === 'text') { ta.focus(); ta.select(); }

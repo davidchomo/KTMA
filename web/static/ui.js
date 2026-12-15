@@ -183,33 +183,42 @@ const UI = (() => {
     t.textContent = text; t.classList.add('show');
     clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms);
   }
-  // ⭐ presets: named sets of settings (indicators, auto lines, drawings, chart look) – one list for every chart and workspace
+  // ⭐ "Predvolené ▾" panel: default settings + my presets (named, saved, one click to use) – one list for every chart and workspace
   const PRE_KEY = (/^v[0-9]+$/.test(location.pathname.split('/')[1] || '') ? 'nx2' + location.pathname.split('/')[1] : 'nx2') + ':presets';
   const preAll = () => { try { return JSON.parse(localStorage.getItem(PRE_KEY)) || {}; } catch (e) { return {}; } };
-  function presetHtml(sc) {
+  function presetBlock(sc, o = {}) {
     const l = preAll()[sc] || [];
-    return `<select class="sm pre-sel" data-preset title="Presety – uložené nastavenia, rovnaké vo všetkých grafoch a plochách"><option value="">⭐ Presety${l.length ? ' (' + l.length + ')' : ''}</option>${l.map((p, i) => `<option value="${i}">▸ ${esc(p.name)}</option>`).join('')}<option value="+">＋ Uložiť aktuálne ako preset…</option>${l.length ? '<option value="-">🗑 Zmazať preset…</option>' : ''}</select>`;
+    return `<div class="pp">${o.reset ? `<div class="pp-it pp-def" data-ppdef><span class="pp-ic">↺</span><span class="pp-n"><b>Predvolené</b><small>${esc(o.defLabel || 'pôvodné nastavenia')}</small></span></div>` : ''}
+      ${o.saveDef ? '<div class="pp-it" data-ppsdef><span class="pp-ic">☆</span><span class="pp-n">Uložiť aktuálne ako predvolené pre nové</span></div>' : ''}
+      <div class="pp-sec">Moje presety</div>
+      ${l.length ? l.map((p, i) => `<div class="pp-it" data-pp="${i}" title="Použiť preset"><span class="pp-ic">⭐</span><span class="pp-n"><b>${esc(p.name)}</b></span><button class="pp-x" data-ppx="${i}" title="Zmazať preset">✕</button></div>`).join('')
+        : '<div class="pp-none">Zatiaľ žiadne – pomenuj a ulož aktuálne nastavenia nižšie.</div>'}
+      <div class="pp-save"><input type="text" data-ppname placeholder="Názov nového presetu" maxlength="40"><button class="btn sm pri" data-ppsave>💾 Uložiť</button></div></div>`;
   }
-  function bindPreset(root, sc, get, set, repaint) {
-    const s = $('[data-preset]', root); if (!s) return;
-    s.onclick = e => e.stopPropagation();
-    s.onchange = () => {
-      const v = s.value; s.value = '';
-      const all = preAll(), l = all[sc] || (all[sc] = []), put = () => localStorage.setItem(PRE_KEY, JSON.stringify(all));
-      if (v === '+') {
-        const name = (prompt('Názov presetu:', `Preset ${l.length + 1}`) || '').trim(); if (!name) return;
-        const p = { name, data: JSON.parse(JSON.stringify(get())) }, i = l.findIndex(x => x.name === name);
-        if (i >= 0) l[i] = p; else l.push(p); put(); toast(`⭐ Preset „${name}“ uložený`); if (repaint) repaint(); return;
-      }
-      if (v === '-') {
-        const name = (prompt('Ktorý preset zmazať? Napíš jeho názov:\n' + l.map(p => '• ' + p.name).join('\n'), l.length === 1 ? l[0].name : '') || '').trim();
-        const i = l.findIndex(x => x.name === name); if (i < 0) return;
-        l.splice(i, 1); put(); toast(`🗑 Preset „${name}“ zmazaný`); if (repaint) repaint(); return;
-      }
-      const p = v === '' ? null : l[+v];
-      if (p) { set(JSON.parse(JSON.stringify(p.data))); toast(`⭐ ${p.name}`); }
+  function bindPresetBlock(root, sc, o, repaint) {
+    const all = preAll(), l = all[sc] || (all[sc] = []), put = () => localStorage.setItem(PRE_KEY, JSON.stringify(all));
+    const q = s => root.querySelector(s), qa = s => [...root.querySelectorAll(s)], done = () => { if (o.done) o.done(); };
+    const d = q('[data-ppdef]'); if (d) d.onclick = () => { o.reset(); toast('↺ Predvolené nastavenia'); done(); };
+    const sd = q('[data-ppsdef]'); if (sd) sd.onclick = () => { o.saveDef(); toast('☆ Uložené ako predvolené pre nové'); done(); };
+    qa('[data-pp]').forEach(x => x.onclick = e => { if (e.target.closest('[data-ppx]')) return; const p = l[+x.dataset.pp]; if (!p) return; o.set(JSON.parse(JSON.stringify(p.data))); toast(`⭐ ${p.name}`); done(); });
+    qa('[data-ppx]').forEach(x => x.onclick = e => { e.stopPropagation(); const i = +x.dataset.ppx, p = l[i]; if (!p || !confirm(`Zmazať preset „${p.name}“?`)) return; l.splice(i, 1); put(); if (repaint) repaint(); });
+    const nm = q('[data-ppname]'), sv = q('[data-ppsave]');
+    const doSave = () => {
+      const name = nm.value.trim(); if (!name) { nm.focus(); toast('Najprv napíš názov presetu'); return; }
+      const p = { name, data: JSON.parse(JSON.stringify(o.get())) }, i = l.findIndex(x => x.name === name);
+      if (i >= 0) l[i] = p; else l.push(p); put(); toast(`⭐ Preset „${name}“ uložený`); if (repaint) repaint();
     };
+    if (sv) sv.onclick = e => { e.stopPropagation(); doSave(); };
+    if (nm) { nm.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') doSave(); }; nm.onclick = e => e.stopPropagation(); }
   }
-  return { presetHtml, bindPreset, $, $$, esc, LS, PALETTE, openMenu, closeMenu, place, openDialog, closeDialog, cancelDialog, dialogOpen, edges,
+  // the panel opened by a dialog's "Predvolené ▾" button (inside the dialog footer, above the buttons)
+  function presetPanel(btn, sc, o) {
+    const f = btn.parentElement, old = f.querySelector('.pp-menu'); if (old) { old.remove(); return; }
+    const m = document.createElement('div'); m.className = 'menu pp-menu';
+    const paint = () => { m.innerHTML = '<div class="pp-title">Predvolené a presety</div>' + presetBlock(sc, o); bindPresetBlock(m, sc, { ...o, done: () => m.remove() }, paint); };
+    f.appendChild(m); paint();
+    const nm = m.querySelector('[data-ppname]'); if (nm && !(preAll()[sc] || []).length) setTimeout(() => nm.focus(), 30);
+  }
+  return { presetBlock, bindPresetBlock, presetPanel, $, $$, esc, LS, PALETTE, openMenu, closeMenu, place, openDialog, closeDialog, cancelDialog, dialogOpen, edges,
            colorPopover, closePop, swatch, opts, toast, rgba };
 })();

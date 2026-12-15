@@ -1311,8 +1311,10 @@
     wrap.parentNode.insertBefore(cell, wrap); cell.appendChild(bar); cell.appendChild(wrap);
     bar.appendChild($('#tbLeft'));
     const div = $('.tb-div', tb); if (div) div.remove();
-    const hb = document.createElement('button'); hb.className = 'tbtn sq'; hb.id = 'bHideBar2'; hb.innerHTML = '<span class="ic">▾</span>';
-    tb.insertBefore(hb, tb.firstChild); hb.onclick = () => toggleBar();
+    const hb = document.createElement('button'); hb.className = 'tbtn sq'; hb.id = 'bHideBar2'; hb.innerHTML = '<span class="ic">▾</span>'; hb.title = 'Skryť horný panel (▴ hore ho vráti)';
+    tb.insertBefore(hb, tb.firstChild); hb.onclick = () => { S.topOff = true; save(); applyToolbar(); };
+    const st = document.createElement('button'); st.id = 'showTop'; st.className = 'no-chart'; st.title = 'Zobraziť horný panel'; st.textContent = '▴';
+    document.body.appendChild(st); st.onclick = () => { S.topOff = false; save(); applyToolbar(); };
     if (S.cbar === undefined) S.cbar = false;
   }
   function toggleBar(on) {
@@ -1320,7 +1322,7 @@
     setTimeout(fitToolbar, 30);
   }
   function applyToolbar() {
-    if (!EMBED) { if (S.toolbar === 'hidden') S.toolbar = 'top'; document.body.classList.toggle('cb-off', !S.cbar); const h = $('#bHideBar2'); if (h) { $('.ic', h).textContent = S.cbar ? '▾' : '▴'; h.title = S.cbar ? 'Skryť panel nástrojov grafu 1 (Alt+P)' : 'Zobraziť panel nástrojov grafu 1 (Alt+P)'; } }
+    if (!EMBED) { if (S.toolbar === 'hidden') S.toolbar = 'top'; document.body.classList.toggle('cb-off', !S.cbar); document.body.classList.toggle('top-off', !!S.topOff); }
     document.body.classList.remove('tb-top', 'tb-bottom', 'tb-left', 'tb-right', 'tb-hidden'); document.body.classList.add(`tb-${S.toolbar}`); applySide();
     $('#bAuto').classList.toggle('on', S.auto.on);
     $('#symLabel').textContent = sym().name || S.symbol;
@@ -1498,7 +1500,7 @@
       const d = openDialog(`<div class="dlg-h"><span>${esc(def.name)} <small class="muted" style="font-weight:400">${esc(def.title)}</small></span><button class="ib" data-cancel>✕</button></div>
         <div class="dlg-b"><div class="tabs">${def.inputs.length ? `<span class="tab ${tab === 'in' ? 'on' : ''}" data-tab="in">Vstupy</span>` : ''}<span class="tab ${tab === 'st' ? 'on' : ''}" data-tab="st">Štýl</span>
         <span class="tab ${tab === 'vis' ? 'on' : ''}" data-tab="vis">Viditeľnosť</span></div>${body()}</div>
-        <div class="dlg-f"><button class="btn" data-defmenu>Predvolené ▾</button><button class="btn" data-sall title="Tieto nastavenia (farby, dĺžky, priehľadnosť…) dostane ${esc(def.name)} vo všetkých grafoch a plochách">🔁 Na všetky grafy</button>${UI.presetHtml('study:' + s.type)}<span class="grow"></span><button class="btn" data-cancel>Zrušiť</button><button class="btn pri" data-ok>OK</button></div>`, cancel);
+        <div class="dlg-f"><button class="btn" data-defmenu>Predvolené ▾</button><button class="btn" data-sall title="Tieto nastavenia (farby, dĺžky, priehľadnosť…) dostane ${esc(def.name)} vo všetkých grafoch a plochách">🔁 Na všetky grafy</button><span class="grow"></span><button class="btn" data-cancel>Zrušiť</button><button class="btn pri" data-ok>OK</button></div>`, cancel);
       $$('[data-tab]', d).forEach(x => x.onclick = () => { tab = x.dataset.tab; paint(); });
       $$('[data-in]', d).forEach(x => x.onchange = () => { const i = def.inputs.find(y => y.k === x.dataset.in);
         if (i.type === 'source') s.inputs[i.k] = x.value; else { const v = Math.min(i.max, Math.max(i.min, +x.value)); if (Number.isFinite(v)) s.inputs[i.k] = v; x.value = s.inputs[i.k]; } live(); });
@@ -1517,16 +1519,11 @@
       const flt = $('[data-flt]', d); if (flt) flt.onchange = () => { s.float = flt.value === '' ? undefined : flt.value === '1'; live(); };
       const oh = $('[data-ovh]', d); if (oh) oh.oninput = () => { s.ovH = +oh.value; oh.nextElementSibling.textContent = s.ovH + ' %'; live(); };
       $('[data-sall]', d).onclick = () => { closeDialog(); applyStudyAll(s); };
-      UI.bindPreset(d, 'study:' + s.type, () => studyStyle(s).set, v => { Object.assign(s, v); live(); paint(); }, paint);
       $$('[data-sw]', d).forEach(b => b.onclick = () => { const [k, two] = b.dataset.sw.split(':'), p = def.plots.find(x => x.k === k);
         const lineish = p.kind === 'line' || p.kind === 'level'; colorPopover(b, s.plots[k], { width: lineish, style: lineish }, live, two ? { color: 'color2' } : null); });
-      $('[data-defmenu]', d).onclick = e => {
-        const f = e.currentTarget.parentElement;
-        if ($('.menu', f)) { $('.menu', f).remove(); return; }
-        f.insertAdjacentHTML('beforeend', `<div class="menu"><div data-m="reset">Obnoviť pôvodné nastavenia</div><div data-m="save">Uložiť ako predvolené pre nové ${esc(def.name)}</div></div>`);
-        $('[data-m=reset]', f).onclick = () => { const n = KS.normalize({ type: s.type }); Object.assign(s, { inputs: n.inputs, plots: n.plots, tfs: n.tfs, out: n.out }); live(); paint(); };
-        $('[data-m=save]', f).onclick = () => { S.toolDefaults['study:' + s.type] = { inputs: s.inputs, plots: s.plots, tfs: s.tfs, out: s.out }; save(); $('.menu', f).remove(); toast('Uložené ako predvolené'); };
-      };
+      $('[data-defmenu]', d).onclick = e => UI.presetPanel(e.currentTarget, 'study:' + s.type, { get: () => studyStyle(s).set, set: v => { Object.assign(s, v); live(); paint(); },
+        reset: () => { const n = KS.normalize({ type: s.type }); Object.assign(s, { inputs: n.inputs, plots: n.plots, tfs: n.tfs, out: n.out }); live(); paint(); },
+        saveDef: () => { S.toolDefaults['study:' + s.type] = clone({ inputs: s.inputs, plots: s.plots, tfs: s.tfs, out: s.out }); save(); } });
       $$('[data-cancel]', d).forEach(x => x.onclick = cancel);
       $('[data-ok]', d).onclick = closeDialog;
     };
@@ -1614,7 +1611,7 @@
     const paint = () => {
       const d = openDialog(`<div class="dlg-h"><span>Nastavenia grafu</span><button class="ib" data-x>✕</button></div><div class="dlg-b">
         <div class="tabs">${[['bars', 'Sviečky'], ['canvas', 'Plátno'], ['legend', 'Legenda'], ['scale', 'Mierka'], ['cross', 'Kurzor'], ['time', 'Čas'], ['renko', 'Renko'], ['panel', 'Panel'], ['styles', '🖼 Štýly a pozadia'], ['lang', '🌐 Jazyk / Language'], ['data', 'Dáta']].map(([k, n]) => `<span class="tab ${tab === k ? 'on' : ''}" data-tab="${k}">${n}</span>`).join('')}</div>${body()}</div>
-        <div class="dlg-f"><button class="btn" data-reset>Predvolené</button><button class="btn" data-allc title="Sviečky, farby, pozadie, mriežka, kurzor, legenda a typ grafu aj vo všetkých ostatných grafoch a plochách">🔁 Na všetky grafy</button>${UI.presetHtml('look')}<span class="grow"></span><button class="btn pri" data-x>Hotovo</button></div>`, null, 'wide');
+        <div class="dlg-f"><button class="btn" data-defmenu>Predvolené ▾</button><button class="btn" data-allc title="Sviečky, farby, pozadie, mriežka, kurzor, legenda a typ grafu aj vo všetkých ostatných grafoch a plochách">🔁 Na všetky grafy</button><span class="grow"></span><button class="btn pri" data-x>Hotovo</button></div>`, null, 'wide');
       $$('[data-tab]', d).forEach(x => x.onclick = () => { if (x.dataset.tab === 'styles') { closeDialog(); stylesDialog(); return; } tab = x.dataset.tab; paint(); });
       $$('[data-live]', d).forEach(x => x.onchange = () => { L[x.dataset.live] = +x.value; save(); buildChart(); });
       const lcS = $('[data-livec]', d), lcC = $('[data-livecc]', d);
@@ -1648,8 +1645,8 @@
       const gs = $('[data-gsync]', d); if (gs) gs.onclick = () => { L.gridH = { ...L.gridV }; save(); buildChart(); paint(); };
       sw('cross', C, null, { width: true, style: true }); sw('labelBg', C, { color: 'labelBg', opacity: '_ol' });
       const sy = $('[data-sync]', d); if (sy) sy.onclick = () => { Object.assign(L, { borderUp: L.up, wickUp: L.up, borderDown: L.down, wickDown: L.down }); save(); buildChart(); paint(); };
-      UI.bindPreset(d, 'look', lookNow, v => { lookPatch(v)(S); save(); applyBg(); applyBright(); applyToolbar(); applyView(); buildChart(); paint(); }, paint);
-      $('[data-reset]', d).onclick = () => { S.look = JSON.parse(JSON.stringify(DEF.look)); S.crosshair = { ...DEF.crosshair }; S.renko = { ...DEF.renko }; save(); applyBg(); buildChart(); paint(); };
+      $('[data-defmenu]', d).onclick = e => UI.presetPanel(e.currentTarget, 'look', { get: lookNow, set: v => { lookPatch(v)(S); save(); applyBg(); applyBright(); applyToolbar(); applyView(); buildChart(); paint(); }, reset: () => resetLook() });
+      const resetLook = () => { S.look = JSON.parse(JSON.stringify(DEF.look)); S.crosshair = { ...DEF.crosshair }; S.renko = { ...DEF.renko }; save(); applyBg(); buildChart(); paint(); };
       $$('[data-x]', d).forEach(x => x.onclick = closeDialog);
     };
     for (const k of ['up', 'down', 'borderUp', 'borderDown', 'wickUp', 'wickDown', 'line', 'bg', 'bg2', 'text', 'sepColor', 'scaleLine']) if (L['_o' + k] === undefined) L['_o' + k] = 100;
@@ -2113,9 +2110,8 @@
     const paint = () => {
       const d = openDialog(`<div class="dlg-h"><span>Auto trendové čiary · nastavenia</span><button class="ib" data-cancel>✕</button></div>
         <div class="dlg-b"><div class="tabs">${TABS.map(([k, n]) => `<span class="tab ${tab === k ? 'on' : ''}" data-tab="${k}">${n}</span>`).join('')}</div>${body()}</div>
-        <div class="dlg-f"><button class="btn" data-def>Uložiť ako predvolené</button><button class="btn" data-reset>Predvolené</button><button class="btn" data-aall title="Všetky nastavenia auto čiar (aj podpora, rezistencia, úrovne a hlavné čiary) na každý graf vo všetkých plochách">🔁 Na všetky grafy</button>${UI.presetHtml('auto')}<span class="grow"></span><button class="btn" data-cancel>Zrušiť</button><button class="btn pri" data-ok>OK</button></div>`, cancel);
+        <div class="dlg-f"><button class="btn" data-defmenu>Predvolené ▾</button><button class="btn" data-aall title="Všetky nastavenia auto čiar (aj podpora, rezistencia, úrovne a hlavné čiary) na každý graf vo všetkých plochách">🔁 Na všetky grafy</button><span class="grow"></span><button class="btn" data-cancel>Zrušiť</button><button class="btn pri" data-ok>OK</button></div>`, cancel);
       const K = x => A[x.dataset.kind];
-      UI.bindPreset(d, 'auto', () => { const { on, ...r } = A; return r; }, v => { delete v.on; Object.assign(A, v); recalc(); paint(); }, paint);
       $$('[data-tab]', d).forEach(x => x.onclick = () => { tab = x.dataset.tab; paint(); });
       $$('[data-k]', d).forEach(x => x.onchange = () => { K(x)[x.dataset.k] = +x.value; redraw(); });
       $$('[data-kc]', d).forEach(x => x.onchange = () => { K(x)[x.dataset.kc] = x.checked; redraw(); });
@@ -2132,8 +2128,9 @@
       $$('[data-mj]', d).forEach(x => x.onchange = () => mjSet(x.dataset.mj, +x.value));
       const own = $('[data-mjown]', d); if (own) own.onchange = () => { mjSet('own', own.checked); paint(); };
       $$('[data-mjc]', d).forEach(x => x.oninput = () => mjSet(x.dataset.mjc, x.value));
-      $('[data-def]', d).onclick = () => { S.toolDefaults.auto = JSON.parse(JSON.stringify({ sup: A.sup, res: A.res, lvl: A.lvl, ext: A.ext, maj: A.maj || null })); save(); toast('Uložené ako predvolené pre auto čiary'); };
-      $('[data-reset]', d).onclick = () => { const D0 = S.toolDefaults.auto || DEF.auto; for (const k of ['sup', 'res', 'lvl']) A[k] = { ...D0[k] }; A.ext = D0.ext ?? DEF.auto.ext; if (D0.maj) A.maj = { ...D0.maj }; else delete A.maj; recalc(); paint(); };
+      $('[data-defmenu]', d).onclick = e => UI.presetPanel(e.currentTarget, 'auto', { get: () => { const { on, ...r } = A; return r; }, set: v => { delete v.on; Object.assign(A, v); recalc(); paint(); },
+        reset: () => { const D0 = S.toolDefaults.auto || DEF.auto; for (const k of ['sup', 'res', 'lvl']) A[k] = { ...D0[k] }; A.ext = D0.ext ?? DEF.auto.ext; if (D0.maj) A.maj = { ...D0.maj }; else delete A.maj; recalc(); paint(); },
+        saveDef: () => { S.toolDefaults.auto = JSON.parse(JSON.stringify({ sup: A.sup, res: A.res, lvl: A.lvl, ext: A.ext, maj: A.maj || null })); save(); } });
       $('[data-aall]', d).onclick = () => { closeDialog(); applyAll('auto', S.auto); };
       $$('[data-cancel]', d).forEach(x => x.onclick = cancel);
       $('[data-ok]', d).onclick = closeDialog;
@@ -2988,8 +2985,8 @@
       return `<div class="sec">Plochy <small class="muted">(Alt+1…9)</small></div>
       <div class="ws-list">${S.workspaces.map((w, k) => `<div class="ws-it ${w === ws ? 'on' : ''}" data-ws="${w.id}"><b>${k + 1}</b><span class="grow">${w.clean ? '◻ ' : ''}${esc(w.name)}</span><small>${w.layout.n} ${w.layout.n === 1 ? 'graf' : 'gr.'}</small>
         <button class="ib" data-wsr="${w.id}" title="Premenovať">✎</button>${S.workspaces.length > 1 ? `<button class="ib" data-wsd="${w.id}" title="Zmazať plochu">🗑</button>` : ''}</div>`).join('')}
-        <div class="ws-it add" data-wsnew>＋ Nová plocha</div><div class="ws-it add" data-wsclean title="Bez indikátorov, auto čiar, stratégií a kresieb – čo tu zapneš, platí len pre túto plochu">◻ Čistý graf (prázdne plátno)</div>
-        <div class="ws-it add" data-wslab>🧪 Nexus Lab – druhý grafový systém</div><div class="ws-it add" data-wssave>💾 Uložiť / načítať rozloženie… <small class="muted">Ctrl+S</small></div></div>
+        <div class="ws-it add" data-wsnew>＋ Nová plocha</div>
+        <div class="ws-it add" data-wssave>💾 Uložiť / načítať rozloženie… <small class="muted">Ctrl+S</small></div></div>
       <div class="sec">Počet grafov na tejto ploche</div>
       <label class="it"><input type="checkbox" data-lyscr ${SCR().on ? 'checked' : ''}><span class="grow">📜 Grafy pod sebou – rolovať nadol (veľké grafy)</span></label>
       <div class="lay-pick">${['1', '2h', '2v', '3', '4', '5', '6', '7', '8', '9', '10'].map(k => `<span data-ly="${k}" class="${cur === k ? 'on' : ''}">${k === '2h' ? '2 ⇆' : k === '2v' ? '2 ⇅' : k}</span>`).join('')}</div>
@@ -3009,8 +3006,6 @@
       $$('[data-wsd]', m).forEach(x => x.onclick = () => { const w = S.workspaces.find(y => y.id === x.dataset.wsd); if (!confirm(`Zmazať plochu „${w.name}“?`)) return;
         S.workspaces = S.workspaces.filter(y => y !== w); if (S.wsId === w.id) switchWorkspace(S.workspaces[0].id); else save(); rerender(m); });
       $('[data-wsnew]', m).onclick = () => { newWorkspace(false); rerender(m); };
-      $('[data-wsclean]', m).onclick = () => { newWorkspace(true); rerender(m); };
-      $('[data-wslab]', m).onclick = () => { closeMenu(); window.open('lab', '_blank'); };
       $('[data-wssave]', m).onclick = () => { closeMenu(); NEXUS.openApp('saves'); };
       $('[data-dockcfg]', m).onclick = () => { const D = dockCfg(); D.on = true; save(); paintDock(); closeMenu(); dockMenu($('#bLayout')); };
       const ls = $('[data-lyscr]', m); if (ls) ls.onchange = () => { setPageScroll(ls.checked); rerender(m); };
@@ -3140,7 +3135,7 @@
     if (EMBED) { try { parent.NX_applyAll(what, clone(src), add); } catch (e) {} return; }
     const patch = what === 'func' ? (st => { for (const k in src) st[k] = clone(src[k]); }) : what === 'auto' ? (st => { st.auto = clone(src); }) : what === 'look' ? lookPatch(src) : what === 'cop' ? (st => { st.look = { ...(st.look || {}), cop: src.cop }; }) : studyPatch(src, add);
     if (what === 'look' || what === 'cop') { const keep = clone(S.look); patch(S); VIEW_KEYS.forEach(k => { S.look[k] = keep[k]; }); }
-    else if (what === 'auto' || what === 'func') { tlKey = ''; stKey = ''; }
+    else if (what === 'auto' || what === 'func') { patch(S); tlKey = ''; stKey = ''; const b = $('#bAuto'); if (b) b.classList.toggle('on', !!S.auto.on); }
     else {
       const me = { studies }; patch(me); studies = me.studies.map(KS.normalize).filter(Boolean);
     }
@@ -3278,7 +3273,7 @@
       <div class="cm-row"><label>Vlastný počet <input type="number" min="50" max="${BARS_MAX}" step="50" data-bnum value="${S.bars}" style="width:80px"></label>
         <label><input type="checkbox" data-ball ${barsAll ? 'checked' : ''}> vo všetkých grafoch</label></div>
       ${S.bars > 5000 ? '<div class="muted" style="padding:0 12px 6px;font-size:11px">⚠ Nad 5 000 sviečok sa indikátory a auto čiary počítajú dlhšie – pri viacerých grafoch môže graf zaostávať.</div>' : ''}
-      <div class="sec">⭐ Presety vzhľadu</div><div class="cm-row">${UI.presetHtml('look')}<small class="muted">sviečky, farby, pozadie – rovnaké vo všetkých grafoch</small></div>
+      <div class="sec">⭐ Predvolené a presety vzhľadu</div>${UI.presetBlock('look', { reset: true, defLabel: 'pôvodné sviečky, farby a pozadie' })}
       <div class="sec">⏱ Timeframe a odpočet do konca sviečky</div>
       <label class="it"><input type="checkbox" data-cadd="tfb" ${tfB().on ? 'checked' : ''}><span class="grow">Štítok s timeframe a odpočtom na grafe <small class="muted">(všetky grafy)</small></span></label>
       <div class="it ${tfB().on ? '' : 'dis'}" style="cursor:default"><span class="ic">⏱</span><span class="grow">Veľkosť štítka</span><select data-tfbs>${[80, 100, 125, 150, 200].map(v => `<option value="${v}" ${(tfB().size || 100) === v ? 'selected' : ''}>${v} %</option>`).join('')}</select><button class="btn sm" data-tfbr title="Späť do pravého dolného rohu">↺</button></div>
@@ -3310,7 +3305,8 @@
       const bn = $('[data-bnum]', m); bn.onchange = () => { setBars(+bn.value); re(m); };
       $('[data-ball]', m).onchange = e => { barsAll = e.target.checked; if (barsAll) syncAll('bars'); };
       bindCop(m, re);
-      UI.bindPreset(m, 'look', lookNow, v => { lookPatch(v)(S); save(); applyBg(); applyBright(); applyToolbar(); applyView(); buildChart(); re(m); }, () => re(m));
+      UI.bindPresetBlock(m, 'look', { get: lookNow, set: v => { lookPatch(v)(S); save(); applyBg(); applyBright(); applyToolbar(); applyView(); buildChart(); re(m); },
+        reset: () => { S.look = JSON.parse(JSON.stringify(DEF.look)); S.crosshair = { ...DEF.crosshair }; save(); applyBg(); applyBright(); buildChart(); re(m); } }, () => re(m));
       $$('[data-cadd]', m).forEach(x => x.onchange = () => { const k = x.dataset.cadd; if (k === 'tfb') setTfBadge(x.checked); else if (k === 'follow') setFollow(x.checked); else setScroll(x.checked); re(m); });
       const tbs = $('[data-tfbs]', m); if (tbs) tbs.onchange = () => { tfB().size = +tbs.value; save(); paintTfBadge(); };
       const tbr = $('[data-tfbr]', m); if (tbr) tbr.onclick = () => { const B = tfB(); B.x = B.y = null; save(); placeTfBadge(); };

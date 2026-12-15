@@ -1231,8 +1231,6 @@ body.cb-fit #chartBar .tbtn { width: calc(var(--tb-h) + 6px); flex: 0 0 auto; ju
 body.tb-fit3 #chartBar .tbtn .tx { display: block; } body:not(.cb-fit).tb-fit3 #chartBar .tbtn { width: var(--tb-w); flex: 0 1 var(--tb-w); justify-content: flex-start; padding: 0 5px; }
 
 /* ---- v63: presets, scroll "＋ graf", calmer workspace dock ---- */
-.pre-sel { max-width: 190px; }
-.dlg-f .pre-sel { margin-left: 2px; }
 #gAdd { position: fixed; right: 74px; bottom: 54px; z-index: 31; display: flex; gap: 2px; background: rgba(20,23,32,.85); border: 1px solid var(--border); border-radius: 8px; padding: 3px; backdrop-filter: blur(6px); }
 #gAdd button { background: transparent; border: 0; color: #c9ccd4; padding: 4px 10px; border-radius: 6px; cursor: pointer; font-size: 12px; }
 #gAdd button:hover { background: rgba(255,255,255,.08); color: #fff; }
@@ -1249,3 +1247,20 @@ body.tb-fit3 #chartBar .tbtn .tx { display: block; } body:not(.cb-fit).tb-fit3 #
 #wsDock.light button { color: #555a66; } #wsDock.light button b { background: transparent; color: #8a8e99; }
 #wsDock.light button.on { background: rgba(0,0,0,.05); color: #1b1d22; } #wsDock.light button.on b { color: #444; }
 #wsDock.light.dock-side button.on { box-shadow: inset 2px 0 0 rgba(0,0,0,.25); } #wsDock.light.dock-top button.on { box-shadow: inset 0 -2px 0 rgba(0,0,0,.25); }
+
+/* ---- v64: Predvolené ▾ panel (default + my presets), hidden top panel ---- */
+.pp-menu { width: 300px; max-height: 380px; overflow: auto; padding: 6px 0 8px; bottom: 50px; }
+.pp-title { padding: 4px 12px 6px; font-weight: 600; font-size: 12px; color: var(--muted); }
+.pp-it { display: flex; align-items: center; gap: 8px; padding: 6px 12px; cursor: pointer; }
+.pp-it:hover { background: var(--panel2); }
+.pp-ic { width: 18px; text-align: center; flex: 0 0 auto; opacity: .85; }
+.pp-n { flex: 1; min-width: 0; display: flex; flex-direction: column; } .pp-n b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pp-n small { color: var(--muted); font-size: 11px; }
+.pp-sec { padding: 8px 12px 3px; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); border-top: 1px solid var(--border); margin-top: 4px; }
+.pp-none { padding: 4px 12px 6px; color: var(--muted); font-size: 12px; }
+.pp-x { background: transparent; border: 0; color: var(--muted); cursor: pointer; padding: 2px 6px; border-radius: 4px; visibility: hidden; } .pp-it:hover .pp-x { visibility: visible; } .pp-x:hover { color: var(--down); background: rgba(255,255,255,.06); }
+.pp-save { display: flex; gap: 6px; padding: 8px 12px 2px; border-top: 1px solid var(--border); margin-top: 6px; } .pp-save input { flex: 1; min-width: 0; }
+.tools-menu .pp { padding-bottom: 4px; }
+body.top-off #toolbar { display: none !important; }
+#showTop { display: none; position: fixed; top: 0; left: 50%; transform: translateX(-50%); z-index: 40; background: var(--panel); border: 1px solid var(--border); border-top: 0; border-radius: 0 0 8px 8px; color: var(--muted); padding: 0 18px; font-size: 12px; line-height: 16px; cursor: pointer; opacity: .55; }
+#showTop:hover { opacity: 1; color: var(--text); }
+body.top-off #showTop { display: block; }
