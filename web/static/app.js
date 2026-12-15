@@ -75,7 +75,8 @@
   // every start of the app, on every chart: tool panel hidden (unless switched off in its right-click menu) and the
   // indicator list under the symbol folded – shown only after a click on ▸ indikátory / ☰ Panel nástrojov
   function startRules() {
-    if (((EMBED ? (LS.get(NSK, {}) || {}).panel : S.panel) || {}).startHidden !== false && S.toolbar !== 'hidden') { S.lastToolbar = S.toolbar; S.toolbar = 'hidden'; }
+    if (!EMBED) { if ((S.panel || {}).startHidden !== false) S.cbar = false; if (S.toolbar === 'hidden') S.toolbar = S.lastToolbar && S.lastToolbar !== 'hidden' ? S.lastToolbar : 'top'; }
+    else if (((EMBED ? (LS.get(NSK, {}) || {}).panel : S.panel) || {}).startHidden !== false && S.toolbar !== 'hidden') { S.lastToolbar = S.toolbar; S.toolbar = 'hidden'; }
     S.legendOpen = false;
     if (S.tfBadge) S.tfBadge.x = S.tfBadge.y = null;     // the timeframe + countdown label back in the bottom right corner
   }
@@ -117,7 +118,6 @@
     S.studies = studies.filter(s => !s.temp).map(({ temp, ...s }) => s);
     S.savedAt = Date.now();
     LS.set(KEY, persisted());
-    if (!EMBED) try { ch1Note(); } catch (e) {}
     record();
     if (S.labeler && !EMBED) { clearTimeout(syncT); syncT = setTimeout(() => fetch(`api/prefs/${encodeURIComponent(S.labeler)}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(persisted()) }).catch(() => {}), 1500); }
   }
@@ -1297,11 +1297,27 @@
     const b = document.body;
     b.classList.remove('tb-fit1', 'tb-fit2', 'tb-fit3');
     if (!['top', 'bottom'].includes(S.toolbar)) return;
-    const over = () => $$('#toolbar .tbtn .tx').some(t => t.offsetParent && t.scrollWidth > t.clientWidth + 1);
+    const over = () => $$('#toolbar .tbtn .tx, #chartBar .tbtn .tx').some(t => t.offsetParent && t.scrollWidth > t.clientWidth + 1);
     for (const c of ['tb-fit1', 'tb-fit2', 'tb-fit3']) { if (!over()) return; b.classList.add(c); }
   }
   window.addEventListener('resize', () => { clearTimeout(fitToolbar.t); fitToolbar.t = setTimeout(fitToolbar, 150); });
+  // v62: chart 1 has its tools in its own bar right above the chart, like every other chart; the top panel keeps the
+  // rest (from ▴ onwards: scan, replay, functions, algo, library, undo, layout, social, settings). ▴ / ☰ / Alt+P = S.cbar.
+  if (!EMBED) {
+    const wrap = $('#chartWrap'), cell = document.createElement('div'), bar = document.createElement('nav'), tb = $('#toolbar');
+    cell.id = 'mainCell'; bar.id = 'chartBar';
+    wrap.parentNode.insertBefore(cell, wrap); cell.appendChild(bar); cell.appendChild(wrap);
+    bar.appendChild($('#tbLeft'));
+    const div = $('.tb-div', tb); if (div) div.remove();
+    tb.insertBefore($('#bHideBar'), tb.firstChild);
+    if (S.cbar === undefined) S.cbar = false;
+  }
+  function toggleBar(on) {
+    S.cbar = on ?? !S.cbar; save(); applyToolbar();
+    setTimeout(fitToolbar, 30);
+  }
   function applyToolbar() {
+    if (!EMBED) { if (S.toolbar === 'hidden') S.toolbar = 'top'; document.body.classList.toggle('cb-off', !S.cbar); const h = $('#bHideBar'); if (h) { $('.ic', h).textContent = S.cbar ? '▴' : '▾'; h.title = S.cbar ? 'Skryť nástroje grafu 1 (Alt+P)' : 'Zobraziť nástroje grafu 1 (Alt+P)'; h.classList.toggle('on', !S.cbar); } }
     document.body.classList.remove('tb-top', 'tb-bottom', 'tb-left', 'tb-right', 'tb-hidden'); document.body.classList.add(`tb-${S.toolbar}`); applySide();
     $('#bAuto').classList.toggle('on', S.auto.on);
     $('#symLabel').textContent = sym().name || S.symbol;
@@ -1366,8 +1382,8 @@
       });
     }, { side: side(), cls: 'draw' });
   };
-  $('#bHideBar').onclick = () => { S.lastToolbar = S.toolbar; S.toolbar = 'hidden'; save(); applyToolbar(); };
-  $('#showToolbar').onclick = () => { S.toolbar = !EMBED && S.lastToolbar && S.lastToolbar !== 'hidden' ? S.lastToolbar : 'top'; save(); applyToolbar(); };
+  $('#bHideBar').onclick = () => { if (!EMBED) return toggleBar(); S.lastToolbar = S.toolbar; S.toolbar = 'hidden'; save(); applyToolbar(); };
+  $('#showToolbar').onclick = () => { if (!EMBED) return toggleBar(true); S.toolbar = 'top'; save(); applyToolbar(); };
   $('#bFull').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}));
   document.addEventListener('fullscreenchange', () => { $('#fullIcon').textContent = document.fullscreenElement ? '🗗' : '⛶'; $('#bFull').title = document.fullscreenElement ? 'Ukončiť celú obrazovku' : 'Celá obrazovka (F11)'; });
   $('#backLive').onclick = () => { exitReplay(); view = { mode: 'live' }; alertMark = null; load(); };
@@ -1566,7 +1582,7 @@
         <div class="fld"><span>Percento</span>${num('renko.pct', R.pct, 0.001, 50, 'any')}</div><div class="fld">${cb('renko.wicks', R.wicks, 'Knôty')}</div>`,
       panel: (() => { const P = S.panel, rng = (k, min, max) => `<span class="op" style="width:250px"><input type="range" min="${min}" max="${max}" data-pl="${k}" value="${P[k]}"><b>${P[k]} px</b></span>`;
         return `<div class="sec2">Poloha panelu</div>
-        <div class="fld"><span class="ctl" style="flex-wrap:wrap">${[['top', '⬆ Hore'], ['bottom', '⬇ Dole'], ['left', '⬅ Vľavo'], ['right', '➡ Vpravo'], ['hidden', '🙈 Skryť']].map(([k, n]) => `<button class="btn sm ${S.toolbar === k ? 'pri' : ''}" data-pos="${k}">${n}</button>`).join('')}</span></div>
+        <div class="fld"><span class="ctl" style="flex-wrap:wrap">${[['top', '⬆ Hore'], ['bottom', '⬇ Dole'], ['left', '⬅ Vľavo'], ['right', '➡ Vpravo'], ['hidden', '🙈 Skryť']].filter(([k]) => EMBED || k !== 'hidden').map(([k, n]) => `<button class="btn sm ${S.toolbar === k ? 'pri' : ''}" data-pos="${k}">${n}</button>`).join('')}</span></div>
         <div class="muted" style="font-size:11px">Skrytý panel vrátiš tlačidlom ☰ v rohu grafu alebo Alt+P.</div>
         <div class="sec2">Panel na boku (vľavo / vpravo)</div>
         <div class="fld"><span>Šírka bočného panela</span><span class="op" style="width:250px"><input type="range" min="20" max="64" data-pside="sideW" value="${P.sideW || 30}"><b>${P.sideW || 30} px</b></span></div>
@@ -2470,12 +2486,14 @@
       ${it('volume', '🫧', 'Objem', 'Bubliny, delta, CVD, tok obchodov, profil objemu', S.bubbles.on || FLOW.isOpen())}
       ${it('range', '▭', 'Range a BOS', 'Bočné pásmo – vrch, spodok a prerazenie štruktúry', S.range.on)}
       ${it('fork', '⋔', 'Vidly (pitchfork)', 'Automaticky hore v uptrende, dole v downtrende', S.fork.on)}
+      <div class="it" data-fnall><span class="ic">🔁</span><span class="grow"><b>Tieto funkcie na všetky grafy</b><br><small>čiary, objem, range, vidly, stratégie a pozadie – každý graf vo všetkých plochách</small></span></div>
       ${it('strats', '⚡', 'Stratégie živých nápadov', `${onIdeas} z ${TL.STRATS.length} zapnutých · R:R, stop, potvrdenia, úspešnosť`, S.ideas.on)}
       <div class="sep"></div><div class="sec">🎨 Pozadie podľa Technicals</div>
       <label class="it"><input type="checkbox" data-tn="on" ${T.on ? 'checked' : ''}><span class="grow">Zafarbiť pozadie grafu podľa súhrnu Technicals<br><small>červená = predaj · sivomodrá = neutrál · zelená = nákup; čím istejšie, tým sýtejšie</small></span></label>
       <div class="lbl" style="padding:0 12px">Sýtosť</div><span class="op" style="padding:0 12px 8px"><input type="range" min="5" max="60" data-tn="opacity" value="${T.opacity}"><b style="min-width:40px">${T.opacity} %</b></span>
       <label class="it"><input type="checkbox" data-tn="label" ${T.label ? 'checked' : ''}><span class="grow">Ukázať nápis (napr. „Technicals 5m: Silný nákup“)</span></label>`;
     const bind = m => {
+      const fa = $('[data-fnall]', m); if (fa) fa.onclick = () => { closeMenu(); applyAll('func', { auto: S.auto, bubbles: S.bubbles, range: S.range, fork: S.fork, ideas: S.ideas, tint: S.tint }); };
       $$('[data-fn2]', m).forEach(x => x.onclick = () => {
         closeMenu();
         const k = x.dataset.fn2;
@@ -2786,7 +2804,7 @@
   }
   function applyLayout() {
     if (EMBED) return;
-    const ws = workspaces(), L = S.layout, wrap = $('#chartWrap');
+    const ws = workspaces(), L = S.layout, wrap = $('#mainCell') || $('#chartWrap');
     paneDefaults(L);
     let grid = $('#paneGrid');
     if (!grid) { grid = document.createElement('div'); grid.id = 'paneGrid'; wrap.parentNode.insertBefore(grid, wrap); grid.appendChild(wrap); }
@@ -2794,7 +2812,7 @@
     const scroll = pageScroll(), A = SCR();
     grid.classList.toggle('scroll', scroll);
     if (scroll) { grid.style.gridTemplateColumns = `repeat(${A.cols || 1}, 1fr)`; grid.style.gridTemplateRows = ''; grid.style.gridAutoRows = (A.h || 75) + 'vh'; wrap.style.gridRow = ''; }
-    else { grid.style.gridTemplateColumns = cols; grid.style.gridTemplateRows = rows; grid.style.gridAutoRows = ''; wrap.style.gridRow = span ? 'span 2' : ''; }
+    else { const g = gridSizes(L, cols, rows); grid.style.gridTemplateColumns = g.c.map(v => +v.toFixed(2) + 'fr').join(' '); grid.style.gridTemplateRows = g.r.map(v => +v.toFixed(2) + 'fr').join(' '); grid.style.gridAutoRows = ''; wrap.style.gridRow = span ? 'span 2' : ''; }
     if (chart) chart.applyOptions({ handleScale: { mouseWheel: !scroll } });
     eachPane(w => w.NX_pageScroll && w.NX_pageScroll(scroll));
     if (grid.dataset.ws !== ws.id) { $$('iframe.pane', grid).forEach(f => f.remove()); grid.dataset.ws = ws.id; }
@@ -2808,7 +2826,50 @@
     }
     $('#bLayout').classList.toggle('on', L.n > 1 || S.workspaces.length > 1);
     setTimeout(fitToolbar, 50);
+    requestAnimationFrame(paintSplits);
   }
+  // v62: drag the border between two charts to make them wider / narrower (columns) or taller / shorter (rows);
+  // saved per workspace layout in S.layout.sz {k: layout key, c: [], r: []}; double click on a border = even again
+  const expandT = t => String(t).replace(/repeat\((\d+),\s*([^)]+)\)/g, (m, n, v) => Array(+n).fill(v.trim()).join(' ')).trim().split(/\s+/).map(v => parseFloat(v) || 1);
+  function gridSizes(L, cols, rows) {
+    const z = L.sz && L.sz.k === layoutKey(L) ? L.sz : null, c = expandT(cols), r = expandT(rows);
+    return { c: z && Array.isArray(z.c) && z.c.length === c.length ? z.c : c, r: z && Array.isArray(z.r) && z.r.length === r.length ? z.r : r };
+  }
+  function paintSplits() {
+    const grid = $('#paneGrid'); if (!grid || EMBED) return;
+    $$('.gsplit', grid).forEach(x => x.remove());
+    if (grid.classList.contains('scroll') || S.layout.n < 2) return;
+    const cs = getComputedStyle(grid), cw = cs.gridTemplateColumns.split(' ').map(parseFloat), rh = cs.gridTemplateRows.split(' ').map(parseFloat), gap = parseFloat(cs.columnGap) || 3;
+    const span = (GRIDS[layoutKey(S.layout)] || [])[2];
+    const mk = (kind, i, pos, from) => {
+      const d = document.createElement('div'); d.className = 'gsplit no-chart ' + kind;
+      d.title = kind === 'col' ? 'Ťahaj = širší / užší graf · dvojklik = rovnako' : 'Ťahaj = vyšší / nižší graf · dvojklik = rovnako';
+      if (kind === 'col') d.style.left = pos + 'px'; else { d.style.top = pos + 'px'; d.style.left = from + 'px'; }
+      d.onpointerdown = e => dragSplit(e, d, kind, i, kind === 'col' ? cw : rh, pos);
+      d.ondblclick = () => { delete S.layout.sz; save(); applyLayout(); };
+      grid.appendChild(d);
+    };
+    let x = 0; for (let i = 0; i < cw.length - 1; i++) { x += cw[i]; mk('col', i, x + gap * i + gap / 2); }
+    let y = 0; for (let i = 0; i < rh.length - 1; i++) { y += rh[i]; mk('row', i, y + gap * i + gap / 2, span ? cw[0] + gap : 0); }
+  }
+  function dragSplit(e, el, kind, i, sizes, pos0) {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const grid = $('#paneGrid'), s = sizes.slice(), a = s[i], b = s[i + 1], start = kind === 'col' ? e.clientX : e.clientY, MIN = 140;
+    el.setPointerCapture(e.pointerId); el.classList.add('drag'); grid.classList.add('dragging');
+    const put = () => { const t = s.map(v => Math.round(v) + 'fr').join(' '); if (kind === 'col') grid.style.gridTemplateColumns = t; else grid.style.gridTemplateRows = t; };
+    el.onpointermove = ev => {
+      const d = Math.max(Math.min(0, MIN - a), Math.min(Math.max(0, b - MIN), (kind === 'col' ? ev.clientX : ev.clientY) - start));
+      s[i] = a + d; s[i + 1] = b - d; put(); el.style[kind === 'col' ? 'left' : 'top'] = (pos0 + d) + 'px';
+    };
+    el.onpointerup = el.onpointercancel = () => {
+      el.onpointermove = el.onpointerup = el.onpointercancel = null; grid.classList.remove('dragging');
+      const cs = getComputedStyle(grid), L = S.layout;
+      L.sz = { k: layoutKey(L), c: cs.gridTemplateColumns.split(' ').map(v => Math.round(parseFloat(v))), r: cs.gridTemplateRows.split(' ').map(v => Math.round(parseFloat(v))) };
+      save(); paintSplits();
+    };
+  }
+  if (!EMBED && window.ResizeObserver) { let rt = null; new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(paintSplits, 120); }).observe(document.body); }
   const panes = () => $$('#paneGrid iframe.pane');
   // close one extra chart: the charts after it move up and take their own settings (localStorage key per position) with them
   window.NX_closePane = i => {
@@ -2870,7 +2931,7 @@
     S.wsId = id;
     const ws = workspaces();
     if (!ws.own) ws.own = snapOwn();
-    applyOwn(ws.own); colorsSent = JSON.stringify(colorsOf(S)); ch1Base = ch1Snap();   // the new workspace's colours are not pushed to the old one's charts
+    applyOwn(ws.own); colorsSent = JSON.stringify(colorsOf(S));   // the new workspace's colours are not pushed to the old one's charts
     save(); applyLayout();
     if (ws.main && (ws.main.symbol !== S.symbol || ws.main.tf !== S.tf)) setAndReload({ symbol: ws.main.symbol || S.symbol, tf: ws.main.tf || S.tf });
     else { applyToolbar(); tlKey = ''; buildChart(); }
@@ -2887,7 +2948,8 @@
     if ('scale' in o) S.look.hideScale = !o.scale;
     if ('time' in o) S.look.hideTime = !o.time;
     if ('legend' in o) S.look.hideLegend = !o.legend;
-    if ('bar' in o && (EMBED || all === 'main')) { if (o.bar) { if (S.toolbar === 'hidden') S.toolbar = S.lastToolbar && S.lastToolbar !== 'hidden' ? S.lastToolbar : 'top'; } else if (S.toolbar !== 'hidden') { S.lastToolbar = S.toolbar; S.toolbar = 'hidden'; } applyToolbar(); }
+    if ('bar' in o && !EMBED && all === 'main') { S.cbar = !!o.bar; applyToolbar(); }
+    else if ('bar' in o && EMBED) { if (o.bar) { if (S.toolbar === 'hidden') S.toolbar = S.lastToolbar && S.lastToolbar !== 'hidden' ? S.lastToolbar : 'top'; } else if (S.toolbar !== 'hidden') { S.lastToolbar = S.toolbar; S.toolbar = 'hidden'; } applyToolbar(); }
     save(); applyView();
     if (all === true) eachPane(w => w.NX_view(o));
   }
@@ -3048,9 +3110,9 @@
   };
   function applyAll(what, src, add) {
     if (EMBED) { try { parent.NX_applyAll(what, clone(src), add); } catch (e) {} return; }
-    const patch = what === 'auto' ? (st => { st.auto = clone(src); }) : what === 'look' ? lookPatch(src) : what === 'cop' ? (st => { st.look = { ...(st.look || {}), cop: src.cop }; }) : studyPatch(src, add);
+    const patch = what === 'func' ? (st => { for (const k in src) st[k] = clone(src[k]); }) : what === 'auto' ? (st => { st.auto = clone(src); }) : what === 'look' ? lookPatch(src) : what === 'cop' ? (st => { st.look = { ...(st.look || {}), cop: src.cop }; }) : studyPatch(src, add);
     if (what === 'look' || what === 'cop') { const keep = clone(S.look); patch(S); VIEW_KEYS.forEach(k => { S.look[k] = keep[k]; }); }
-    else if (what === 'auto') { tlKey = ''; }
+    else if (what === 'auto' || what === 'func') { tlKey = ''; stKey = ''; }
     else {
       const me = { studies }; patch(me); studies = me.studies.map(KS.normalize).filter(Boolean);
     }
@@ -3060,8 +3122,7 @@
     const keys = Object.keys(localStorage).filter(k => k.startsWith(NSK + ':pane'));
     for (const k of keys) { const st = LS.get(k, null); if (st && typeof st === 'object') { patch(st); LS.set(k, st); } }
     eachPane(w => w.NX_reloadState && w.NX_reloadState());
-    if (!EMBED) { clearTimeout(ch1T); ch1Keys = new Set(); ch1Base = ch1Snap(); }
-    toast(`🔁 ${what === 'auto' ? '📐 Auto čiary' : what === 'look' ? 'Vzhľad, sviečky a pozadie' : what === 'cop' ? `🔆 Jas sviečok ${src.cop} %` : KS.STUDIES[src.type].name} – použité na všetky grafy vo všetkých plochách (${keys.length + others.length + 1})`);
+    toast(`🔁 ${what === 'func' ? '🧩 Funkcie' : what === 'auto' ? '📐 Auto čiary' : what === 'look' ? 'Vzhľad, sviečky a pozadie' : what === 'cop' ? `🔆 Jas sviečok ${src.cop} %` : KS.STUDIES[src.type].name} – použité na všetky grafy vo všetkých plochách (${keys.length + others.length + 1})`);
   }
   window.NX_applyAll = applyAll;
   // on / off in 🧩 Funkcie and 🎛 goes to every chart of every workspace (open panes now, the others from their saved state)
@@ -3093,28 +3154,8 @@
     eachPane(w => w.NX_setPath && w.NX_setPath(path, clone(v)));
   }
   window.NX_syncAll = syncAll;
-  // v61: what is set on chart 1 (the main chart with the top toolbar) goes to every chart of every workspace – indicators,
-  // candles, colours, auto lines, functions, add-ons. Drawings, symbol, timeframe and zoom stay per chart; changes made on
-  // an extra chart stay on it (until chart 1 changes the same thing). Off: toolbar right-click menu (S.panel.ch1All false).
+  // keys an extra chart re-reads from its saved state after 🔁 (NX_reloadState)
   const CH1_KEYS = ['studies', 'auto', 'range', 'fork', 'ideas', 'bubbles', 'tint', 'tradeMarks', 'look', 'bgImg', 'type', 'renko', 'crosshair', 'legend', 'hideStudies', 'addons'];
-  const ch1Snap = () => Object.fromEntries(CH1_KEYS.map(k => [k, JSON.stringify(k === 'studies' ? studies.filter(x => !x.temp).map(({ temp, ...s }) => s) : S[k])]));
-  let ch1Base = ch1Snap(), ch1T = null, ch1Keys = new Set();
-  function ch1Note() {
-    if (EMBED || S.panel.ch1All === false || view.replay) { ch1Base = ch1Snap(); return; }
-    const now = ch1Snap();
-    for (const k of CH1_KEYS) if (now[k] !== ch1Base[k]) ch1Keys.add(k);
-    ch1Base = now;
-    if (ch1Keys.size) { clearTimeout(ch1T); ch1T = setTimeout(ch1Push, 400); }
-  }
-  function ch1Push() {
-    const ks = [...ch1Keys]; ch1Keys = new Set(); if (!ks.length) return;
-    const src = Object.fromEntries(ks.map(k => [k, JSON.parse(ch1Base[k])]));
-    const patch = st => { for (const k of ks) { if (k === 'look') { const keep = Object.fromEntries(VIEW_KEYS.map(v => [v, (st.look || {})[v]])); st.look = { ...clone(src.look), ...keep }; } else st[k] = clone(src[k]); } };
-    (S.workspaces || []).filter(w => w.id !== S.wsId && w.own).forEach(w => patch(w.own));
-    LS.set(KEY, persisted());
-    for (const k of Object.keys(localStorage).filter(x => x.startsWith(NSK + ':pane'))) { const st = LS.get(k, null); if (st && typeof st === 'object') { patch(st); LS.set(k, st); } }
-    eachPane(w => w.NX_reloadState && w.NX_reloadState());
-  }
   window.NX_reloadState = () => {
     const st = LS.get(KEY, null); if (!st) return;
     for (const k of [...new Set([...LOOK_KEYS, ...CH1_KEYS])]) if (k in st) S[k] = DEF[k] && typeof DEF[k] === 'object' && !Array.isArray(DEF[k]) ? merge(DEF[k], st[k]) : st[k];
@@ -3414,12 +3455,12 @@
       ['tech', '📊', 'Technicals', 'Súhrn pre všetky timeframy (v Knižnici)'], ['bScan', '🔍', 'Skenovať', 'Hľadá vstupy na trhoch'], ['bFeat', '🎛', 'Prehľad funkcií', 'Všetko, čo je zapnuté – vypni / zapni a pozri, ako zaťažuje graf'], ['alerts', '🔔', 'RSI upozornenia', 'Napr. RSI 80 / 20 na 1 minúte'],
       ['og', '🌱', 'NOL', 'Nexus Overgrown Lab – tretí grafový systém: trend na všetkých TF, kde sa začína pohyb'], ['script', '📜', 'Script', 'Roboty: Director skenuje, dáva signály, kladie príkazy'], ['bReplay', '⏯', 'Replay', 'Tréning na histórii'],
       ['lab', '🧪', 'Nexus Lab', 'Druhý grafový systém: karty, skener objemových pohybov, učenie'], ['elec', '🔌', 'Electricals', 'Štatistiky: čo sa stalo pri akej hodnote indikátorov']]],
-    ['Obchod', [['nexus', '◆', 'Nexus', 'Účet, pozície, robot, nástenka'], ['ticket', '🐂', 'Obchodný panel', 'Býk = kúpiť, medveď = predať · SL, TP, čiastočné výstupy'], ['bIdea', '💡', 'Nápad', 'Alerty skenera a labelovanie']]],
+    ['Obchod', [['nexus', '◆', 'Nexus', 'Účet, pozície, robot, nástenka'], ['ticket', '🐂', 'Obchodný panel', 'Býk = kúpiť, medveď = predať · SL, TP, čiastočné výstupy']]],
     ['Komunikácia', [['bChat', '💬', 'Chat', 'Tím, nápady, otázky pre Clauda'], ['news', '📰', 'Správy', 'Novinky, kalendár, odkazy (v okne chatu)']]],
     ['Vzhľad', [['bSettings', '⚙', 'Nastavenia', 'Graf, panel, jas'], ['styles', '🖼', 'Štýly', 'Fotky, videá, animácie, témy (aj v Nastaveniach)'], ['bFull', '⛶', 'Celá obrazovka', 'F11'], ['bUndo', '↶', 'Späť', 'Ctrl+Z'], ['bRedo', '↷', 'Znova', 'Ctrl+Y']]],
     ['Vzdelávanie', [['bLib', '📚', 'Knižnica', 'Formácie, stratégie, tipy']]],
   ];
-  function applyHiddenButtons() { const H = S.panel.hide || []; $$('#toolbar .tbtn').forEach(b => { if (b.id !== 'bAll') b.style.display = H.includes(b.id) ? 'none' : ''; }); fitToolbar(); }
+  function applyHiddenButtons() { const H = S.panel.hide || []; $$('#toolbar .tbtn, #chartBar .tbtn').forEach(b => { if (b.id !== 'bAll' && b.id !== 'bIdea') b.style.display = H.includes(b.id) ? 'none' : ''; }); fitToolbar(); }
   $('#bAll').onclick = e => {
     const html = () => `<div class="all-head"><b>Všetky funkcie</b><span class="muted">☆ = tlačidlo je v paneli</span></div>
       ${FUNCS.map(([cat, list]) => `<div class="sec">${cat}</div><div class="all-grid">${list.map(([id, ic, n, hint]) => { const onBar = id.startsWith('b') && !(S.panel.hide || []).includes(id);
@@ -3665,14 +3706,13 @@
   if (!EMBED) $('#toolbar').addEventListener('contextmenu', e => {
     if (e.target.closest('input, textarea, select')) return;
     e.preventDefault();
-    const P = S.panel, POS = [['top', '⬆ Hore'], ['left', '⬅ Vľavo'], ['right', '➡ Vpravo'], ['bottom', '⬇ Dole'], ['hidden', '🚫 Skryť (Alt+P vráti)']];
+    const P = S.panel, POS = [['top', '⬆ Hore'], ['left', '⬅ Vľavo'], ['right', '➡ Vpravo'], ['bottom', '⬇ Dole']];
     const html = () => `<div class="sec">Panel nástrojov – umiestnenie</div>
       ${POS.map(([k, n]) => `<div class="it ${S.toolbar === k ? 'on' : ''}" data-tbp="${k}"><span class="ic">${S.toolbar === k ? '✓' : ''}</span><span class="grow">${n}</span></div>`).join('')}
       ${['left', 'right'].includes(S.toolbar) ? `<div class="sec">Bočný panel</div>
       <div class="it" style="cursor:default"><span class="grow">Šírka</span><span class="op" style="width:150px"><input type="range" min="20" max="64" data-tbs="sideW" value="${P.sideW || 30}"><b>${P.sideW || 30} px</b></span></div>
       <div class="it" style="cursor:default"><span class="grow">Krytie</span><span class="op" style="width:150px"><input type="range" min="0" max="100" data-tbs="sideOpacity" value="${P.sideOpacity ?? 100}"><b>${P.sideOpacity ?? 100} %</b></span></div>
       <label class="it"><input type="checkbox" data-tbf ${P.sideFloat ? 'checked' : ''}><span class="grow">Plávať nad grafom (graf sa nezúži)</span></label>` : ''}
-      ${EMBED ? '' : `<label class="it"><input type="checkbox" data-tbch1 ${P.ch1All !== false ? 'checked' : ''}><span class="grow">Nastavenia z grafu 1 platia pre všetky grafy (všetky plochy)</span></label>`}
       <label class="it"><input type="checkbox" data-tbstart ${P.startHidden !== false ? 'checked' : ''}><span class="grow">Pri štarte aplikácie panel skryť (všetky grafy)</span></label>
       <div class="sep"></div><div class="it" data-tbset><span class="ic">⚙</span><span class="grow">Ďalšie nastavenia panela…</span></div>
       ${dockCfg().on ? '' : '<div class="it" data-tbdock><span class="ic">▦</span><span class="grow">Zobraziť prepínač plôch</span></div>'}`;
@@ -3680,7 +3720,6 @@
       $$('[data-tbp]', m).forEach(x => x.onclick = () => { const k = x.dataset.tbp; if (k === 'hidden') { S.lastToolbar = S.toolbar; closeMenu(); } S.toolbar = k; save(); applyToolbar(); applySide(); if (k !== 'hidden') { m.innerHTML = html(); bind(m); } });
       $$('[data-tbs]', m).forEach(x => x.oninput = () => { P[x.dataset.tbs] = +x.value; x.nextElementSibling.textContent = x.value + (x.dataset.tbs === 'sideW' ? ' px' : ' %'); applySide(); clearTimeout(x._t); x._t = setTimeout(save, 300); });
       const st = $('[data-tbstart]', m); if (st) st.onchange = () => { P.startHidden = st.checked; save(); toast(st.checked ? 'Panel nástrojov bude pri štarte skrytý na všetkých grafoch' : 'Panel nástrojov zostane pri štarte tak, ako ho necháš'); };
-      const c1 = $('[data-tbch1]', m); if (c1) c1.onchange = () => { P.ch1All = c1.checked; save(); toast(c1.checked ? 'Nastavenia z grafu 1 sa použijú na všetky grafy' : 'Každý graf má svoje nastavenia'); };
       const fl = $('[data-tbf]', m); if (fl) fl.onchange = () => { P.sideFloat = fl.checked; save(); applySide(); };
       $('[data-tbset]', m).onclick = () => { closeMenu(); settings('panel'); };
       const dk = $('[data-tbdock]', m); if (dk) dk.onclick = () => { dockCfg().on = true; save(); paintDock(); closeMenu(); };
@@ -4082,7 +4121,7 @@
     ctxMenu(ev, `${item('settings', '⚙', 'Nastavenia grafu…')}${item('canvas', '▦', 'Plátno a mriežka…')}${item('legend', '🏷', 'Legenda (čo sa zobrazí vľavo hore)…')}
       ${item('styles', '🖼', 'Štýly, pozadia a farby sviečok…')}<div class="sep"></div>${item('ind', 'ƒx', 'Pridať indikátor…')}${item('auto', '📐', S.auto.on ? 'Vypnúť auto čiary' : 'Zapnúť auto čiary', 'Alt+A')}
       ${item('draw', '✎', 'Kresliť trendovú čiaru', 'Alt+T')}${item('tech', '📊', 'Technicals tohto symbolu')}<div class="sep"></div>
-      ${item('reset', '⤢', 'Resetovať zobrazenie')}${item('panel', '☰', S.toolbar === 'hidden' ? 'Zobraziť panel' : 'Skryť panel', 'Alt+P')}
+      ${item('reset', '⤢', 'Resetovať zobrazenie')}${item('panel', '☰', (EMBED ? S.toolbar === 'hidden' : !S.cbar) ? 'Zobraziť panel nástrojov' : 'Skryť panel nástrojov', 'Alt+P')}
       ${item('vscale', '↕', S.look.hideScale ? 'Zobraziť cenovú os' : 'Skryť cenovú os')}${item('vtime', '↔', S.look.hideTime ? 'Zobraziť čas a dátum' : 'Skryť čas a dátum')}${item('vleg', '🏷', S.look.hideLegend ? 'Zobraziť legendu' : 'Skryť legendu')}
       ${item('tmarks', S.tradeMarks ? '✓' : '◆', S.tradeMarks ? 'Skryť značky obchodov (BUY / SELL / ✕)' : 'Zobraziť značky obchodov (BUY / SELL / ✕)')}`, m => bindItems(m, {
       tmarks: () => { S.tradeMarks = !S.tradeMarks; save(); updateMarkers(); toast(S.tradeMarks ? 'Značky obchodov zobrazené' : 'Značky obchodov skryté'); },
@@ -4349,7 +4388,7 @@
       if (e.key === ' ') { e.preventDefault(); playReplay(!replayTimer); return; }
     }
     if (e.altKey && !EMBED && /^Digit[1-9]$/.test(e.code)) { const w = (S.workspaces || [])[+e.code.slice(5) - 1]; if (w) { e.preventDefault(); if (w.id !== S.wsId) switchWorkspace(w.id); return; } }
-    if (e.altKey && e.code === 'KeyP') { e.preventDefault(); if (S.toolbar === 'hidden') $('#showToolbar').click(); else { S.lastToolbar = S.toolbar; S.toolbar = 'hidden'; save(); applyToolbar(); } return; }
+    if (e.altKey && e.code === 'KeyP') { e.preventDefault(); if (!EMBED) { toggleBar(); return; } if (S.toolbar === 'hidden') $('#showToolbar').click(); else { S.lastToolbar = S.toolbar; S.toolbar = 'hidden'; save(); applyToolbar(); } return; }
     if (draw.key(e)) e.preventDefault();
   });
   window.addEventListener('beforeunload', () => { try { zoomNow(); } catch (e) {} save(); });

@@ -631,7 +631,7 @@ body:has(#nexusPage.open) #posLayer, body:has(#libPage.open) #posLayer, body:has
 #paneGrid.lay-1 { grid-template: 1fr / 1fr; }
 #paneGrid.lay-2h { grid-template: 1fr / 1fr 1fr; }
 #paneGrid.lay-2v { grid-template: 1fr 1fr / 1fr; }
-#paneGrid.lay-3 { grid-template: 1fr 1fr / 1.6fr 1fr; } #paneGrid.lay-3 #chartWrap { grid-row: span 2; }
+#paneGrid.lay-3 { grid-template: 1fr 1fr / 1.6fr 1fr; } #paneGrid.lay-3 #chartWrap, #paneGrid.lay-3 #mainCell { grid-row: span 2; }
 #paneGrid.lay-4 { grid-template: 1fr 1fr / 1fr 1fr; }
 .lay-pick { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; padding: 4px 10px 8px; }
 .lay-pick span { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 2px; border-radius: 6px; cursor: pointer; color: var(--muted); border: 1px solid var(--border); }
@@ -1203,3 +1203,26 @@ body.light #tfBadge, .light #tfBadge { background: rgba(255,255,255,.7); color: 
 
 /* the timeframe + countdown badge: same small grey label as when dragged, by default in the bottom right corner of each chart */
 #tfBadge.tfb-def { top: auto; right: 3px; bottom: 3px; }
+
+/* ---- v62: chart 1 tools in its own bar above the chart (like the other charts); resizable chart borders ---- */
+#mainCell { display: flex; flex-direction: column; min-width: 0; min-height: 0; position: relative; }
+#chartBar { display: flex; align-items: center; gap: 2px; padding: 1px 3px; background: var(--tb-bg); color: var(--tb-text); border-bottom: 1px solid var(--border); flex: 0 0 auto; z-index: 10;
+            font-family: var(--tb-font); font-size: var(--tb-fs); overflow: hidden; }
+#chartBar #tbLeft { display: flex; align-items: center; gap: 2px; min-width: 0; flex: 1 1 auto; }
+body.cb-off #chartBar { display: none; }
+body:not(.embed) #showToolbar { display: none !important; }
+body:not(.embed).cb-off #showToolbar { display: block !important; opacity: 0; top: 2px; transition: opacity .2s; }
+body:not(.embed).cb-off #chartWrap:hover #showToolbar { opacity: .85; }
+body.tb-left #chartBar .tbtn, body.tb-right #chartBar .tbtn, body.tb-left #chartBar .tbtn.sq, body.tb-right #chartBar .tbtn.sq { width: var(--tb-w); flex: 0 1 var(--tb-w); min-width: 34px; height: var(--tb-h); padding: 0 5px; justify-content: flex-start; }
+body.tb-left #chartBar .tbtn .tx, body.tb-right #chartBar .tbtn .tx { display: block; }
+body.tb-left #chartBar .tbtn .ic, body.tb-right #chartBar .tbtn .ic { font-size: 1.08em; width: 1.25em; }
+body.tb-left #chartBar .tb-sec, body.tb-right #chartBar .tb-sec { flex-direction: row; }
+#paneGrid { position: relative; }
+.gsplit { position: absolute; z-index: 30; touch-action: none; }
+.gsplit.col { top: 0; bottom: 0; width: 10px; margin-left: -5px; cursor: col-resize; }
+.gsplit.row { right: 0; height: 10px; margin-top: -5px; cursor: row-resize; }
+.gsplit::after { content: ""; position: absolute; inset: 0; margin: auto; background: transparent; transition: background .15s; }
+.gsplit.col::after { width: 3px; } .gsplit.row::after { height: 3px; }
+.gsplit:hover::after, .gsplit.drag::after { background: var(--accent, #2962ff); }
+#paneGrid.dragging iframe, #paneGrid.dragging #chartWrap { pointer-events: none; }
+#paneGrid.dragging { user-select: none; }
