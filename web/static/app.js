@@ -1,4 +1,4 @@
-// Revolt chart: minimal full-screen chart. Toolbar (symbol, chart type, timeframe, drawings, indicators,
+// Chamel chart: minimal full-screen chart. Toolbar (symbol, chart type, timeframe, drawings, indicators,
 // trading idea, settings, panel position, fullscreen), live Binance data, and a floating "trading idea"
 // window for labelling the scanner's alerts (entry / SL / TP, long / short) for model training.
 
@@ -6,8 +6,8 @@
   const { $, $$, esc, LS, openMenu, closeMenu, openDialog, closeDialog, cancelDialog, dialogOpen, colorPopover, closePop, swatch, opts, toast, rgba } = UI;
   const LW = LightweightCharts;
   const SECONDS = { '1s': 1, '5s': 5, '15s': 15, '30s': 30 };
-  // 🌱 NOL (Revolt Overgrown Lab) and 🧪 Revolt Lab as tabs of the workspace panel (open over the chart area, stay loaded when hidden)
-  const PAGES = { og: ['🌱', 'NOL', 'overgrown'], lab: ['🧪', 'Revolt Lab', 'lab'] };
+  // 🌱 NOL (Chamel Overgrown Lab) and 🧪 Chamel Lab as tabs of the workspace panel (open over the chart area, stay loaded when hidden)
+  const PAGES = { og: ['🌱', 'NOL', 'overgrown'], lab: ['🧪', 'Chamel Lab', 'lab'] };
   let pageOn = null;
   const TF_SEC = { ...SECONDS, '1m': 60, '3m': 180, '5m': 300, '15m': 900, '30m': 1800, '1h': 3600, '2h': 7200, '4h': 14400, '6h': 21600,
                    '8h': 28800, '12h': 43200, '1d': 86400, '3d': 259200, '1w': 604800, '1M': 2592000 };
@@ -626,7 +626,7 @@
   });
 
   // ---- ✂ learning areas: mark bars that already happened (e.g. 20 × 5 min) – statistics and every indicator in numbers ------
-  // are stored in Revolt Lab as a saved move (kind 'case'): the Lab learns from them and Claude sees them in the summary.
+  // are stored in Chamel Lab as a saved move (kind 'case'): the Lab learns from them and Claude sees them in the summary.
   const AREA_TYPES = [['brk_vol', '⚡ Prudký prieraz s veľkým objemom'], ['brk_low', '💨 Prudký prieraz bez veľkého objemu'], ['tl_wait', '📐 Čakanie na prieraz trendovej čiary'],
     ['after_vol', '🌊 Po pohybe s veľkým objemom (retracement)'], ['retest', '🎯 Pomalý retracement s malým objemom k presnej úrovni'], ['range', '▭ Konsolidácia / range'], ['other', '✎ Iné']];
   const AREA_KEYS = [['rsi.rsi', 'RSI'], ['rsi.slope', 'RSI zmena za 3 sv.'], ['macd.state', 'MACD histogram (stav −2…2)'], ['macd.cross', 'MACD nad / pod signálom'], ['stoch.k', 'Stochastic %K'],
@@ -719,7 +719,7 @@
         ${evs.length ? `<div class="sec2">Udalosti v oblasti</div><div class="ar-ev">${evs.map(e => `<span class="${e.dir > 0 ? 'up' : 'dn'}">${e.i - i0 + 1}. ${esc((TL.NAMES || {})[e.sig] || e.sig)}</span>`).join('')}</div>` : ''}
         <div class="fld"><span>Poznámka</span><textarea data-note rows="2" placeholder="Čo si tu videl, prečo vstup, čo by si nabudúce urobil inak…"></textarea></div>
       </div>
-      <div class="dlg-f"><button class="btn" data-lab title="Uložené oblasti nájdeš v Revolt Lab → ✂ Uložené">🧪 Revolt Lab</button><span class="grow"></span><button class="btn" data-x>Zrušiť</button><button class="btn pri" data-save>💾 Uložiť do učenia</button></div>`, null, 'ar-wide');
+      <div class="dlg-f"><button class="btn" data-lab title="Uložené oblasti nájdeš v Chamel Lab → ✂ Uložené">🧪 Chamel Lab</button><span class="grow"></span><button class="btn" data-x>Zrušiť</button><button class="btn pri" data-save>💾 Uložiť do učenia</button></div>`, null, 'ar-wide');
     const paint = () => {
       const fB = LAB.featuresAt(F, E.j), rows = [['MACD', m.macd], ['MACD signál', m.signal], ['MACD histogram', m.hist]].map(([n, arr]) => [n, arr[i0], arr[E.j], arr[i1]])
         .concat(AREA_KEYS.map(([k, n]) => [n, fA[k], fB[k], fC[k]]));
@@ -743,7 +743,7 @@
         entry: { t: X.t[E.j], bar: E.j - i0 + 1, dir: E.dir, price: E.price, sl: E.sl, tp: E.tp, res: E.res, rsi: r2(rs[E.j]), macd: r2(m.macd[E.j]), signal: r2(m.signal[E.j]), hist: r2(m.hist[E.j]), f: pick(LAB.featuresAt(F, E.j)) } };
       try { await LAB.api.save([rec]); } catch (e) { toast('⚠ Uloženie zlyhalo: ' + e.message); return; }
       if (LAB.forget) LAB.forget('case');
-      closeDialog(); toast(`✂ Uložené do učenia: ${AREA_TYPES.find(t => t[0] === ty)[1]} · ${st.n} sviečok${S.labeler ? '' : ' (bez mena – nastav ho v Revolt → Účet)'}`);
+      closeDialog(); toast(`✂ Uložené do učenia: ${AREA_TYPES.find(t => t[0] === ty)[1]} · ${st.n} sviečok${S.labeler ? '' : ' (bez mena – nastav ho v Chamel → Účet)'}`);
     };
   }
 
@@ -3105,7 +3105,7 @@
       let x = id && L.find(y => y.id === id);
       if (!x) { x = { id: Date.now().toString(36), created_at: now }; L.unshift(x); }
       Object.assign(x, body, { updated_at: now });
-      try { localStorage.setItem('nxsaves', JSON.stringify(L)); } catch (e) { throw new Error('v prehliadači už nie je miesto – zadaj meno v Revolt → Účet, uloženia pôjdu na server'); }
+      try { localStorage.setItem('nxsaves', JSON.stringify(L)); } catch (e) { throw new Error('v prehliadači už nie je miesto – zadaj meno v Chamel → Účet, uloženia pôjdu na server'); }
       const { data, ...pub } = x; return pub;
     },
     async del(id) { if (SV.remote()) return SV.req('DELETE', id); LS.set('nxsaves', SV.local().filter(x => x.id !== id)); },
@@ -3148,7 +3148,7 @@
         <div class="sec">T Text a obsah</div><div class="tl-grid">${T.filter(t => t.group === 'text' || t.group === 'content').map(t => tile(`data-tool="${t.id}"`, t.icon, t.name, draw.mode === t.id, 'tx-ic')).join('')}</div>
         <div class="sec">ƒx Indikátory <small class="muted">klik = pridať / odobrať</small></div><div class="tl-grid">${[...fav, ...extra].map(k => tile(`data-st="${k}"`, has(k) ? '✓' : '＋', KS.STUDIES[k].name, has(k))).join('')}${tile('data-allind', 'ƒx', 'Všetky indikátory…')}</div>
         <div class="sec">🧠 Učenie, roboty, prehľad</div><div class="tl-grid">${tile('data-area', '✂', 'Uložiť oblasť do učenia')}${tile('data-feat', '🎛', 'Prehľad funkcií (on / off)')}${tile('data-alerts', '🔔', 'RSI upozornenia')}
-          ${tile('data-og', '🌱', 'NOL')}${tile('data-lab', '🧪', 'Revolt Lab')}</div>`;
+          ${tile('data-og', '🌱', 'NOL')}${tile('data-lab', '🧪', 'Chamel Lab')}</div>`;
     };
     const bind = m => {
       $$('[data-tool]', m).forEach(x => x.onclick = () => { closeMenu(); draw.start(x.dataset.tool); });
@@ -3361,7 +3361,7 @@
   }
   $('#bCandles').onclick = e => candlesMenu(e.currentTarget);
 
-  // ---- buy / sell verdict per market and timeframe (MV.verdict) – used by Revolt ctx.signal (the 🎯 scanner window was removed in v60)
+  // ---- buy / sell verdict per market and timeframe (MV.verdict) – used by Chamel ctx.signal (the 🎯 scanner window was removed in v60)
   const sigCache = {};
   const verdict = (Dx, tf) => MV.verdict(Dx, tf, { tfSec: TF_SEC[tf], ideas: ideaOpts() });
   $('#bFeat').onclick = () => featuresDialog();
@@ -3469,7 +3469,7 @@
     const d = openDialog(`<div class="dlg-h"><span>🔔 Upozornenia RSI</span><button class="ib" data-x>✕</button></div><div class="dlg-b al-dlg">
       <div class="al-add"><button class="btn sm pri" data-apre="1m|80|20">＋ RSI 80 / 20 na 1m</button><button class="btn sm" data-apre="5m|70|30">＋ RSI 70 / 30 na 5m</button><button class="btn sm" data-apre="15m|70|30">＋ 70 / 30 na 15m</button><button class="btn sm" data-apre="1h|80|20">＋ 80 / 20 na 1h</button></div>
       <div class="al-list"></div>
-      <div class="muted" style="font-size:11px;margin-top:8px">Kontrola každých 15 s (aj keď je otvorený iný trh). Upozorní raz, keď RSI vojde nad hornú alebo pod dolnú úroveň – znova až keď z nej vyjde a vojde späť. Zvuk + správa v Revolte + systémová notifikácia (povoľ ju v prehliadači).</div></div>
+      <div class="muted" style="font-size:11px;margin-top:8px">Kontrola každých 15 s (aj keď je otvorený iný trh). Upozorní raz, keď RSI vojde nad hornú alebo pod dolnú úroveň – znova až keď z nej vyjde a vojde späť. Zvuk + správa v Chameli + systémová notifikácia (povoľ ju v prehliadači).</div></div>
       <div class="dlg-f"><span class="grow"></span><button class="btn pri" data-x>Hotovo</button></div>`, null, 'wide al-dlg');
     $$('[data-x]', d).forEach(x => x.onclick = closeDialog);
     $$('[data-apre]', d).forEach(b => b.onclick = () => { const [tf, hi, lo] = b.dataset.apre.split('|'); (S.alerts = S.alerts || []).push({ id: Date.now().toString(36), symbol: S.symbol, tf, len: 14, hi: +hi, lo: +lo, on: true }); askNotify(); save(); scheduleAlerts(); paintAlerts(d); });
@@ -3535,11 +3535,11 @@
   const FUNCS = [
     ['Graf', [['bSymbol', '◆', 'Symbol', 'Vyber trh'], ['bTf', '⏱', 'Timeframe', '1 s až 1 mesiac'], ['bLayout', '▦', 'Rozloženie a plochy', '1–10 grafov, prepínanie plôch'], ['saves', '💾', 'Uloženia', 'Ulož rozloženie pod názvom (s dátumom a časom), načítaj neskôr · Ctrl+S']]],
     ['Kreslenie a text', [['bHideInd', '👁', 'Skryť indikátory', 'Skryje / zobrazí indikátory v tomto grafe · Alt+H'], ['bCandles', '🕯', 'Sviečky', 'Typ grafu, tvar a farby sviečok'], ['bDraw', '✎', 'Kreslenie', 'Čiary, Fibonacci, vzory, tvary'], ['bText', 'T', 'Text', 'Poznámky, pin, tabuľka, obrázok, nápad']]],
-    ['Analýza', [['bInd', 'ƒx', 'Indikátory', 'RSI, MACD, kĺzavé priemery, vzory'], ['bFunc', '🧩', 'Funkcie', 'Čiary, objem, stratégie, pozadie podľa Technicals'], ['lines', '📐', 'Čiary', 'Auto trendové čiary a úrovne'], ['volume', '🫧', 'Objem', 'Bubliny, delta, tok obchodov'], ['strats', '⚡', 'Stratégie nápadov', 'Zapnúť / vypnúť, R:R, stop'], ['bAlgo', '🧠', 'Algo', 'Overené stratégie, test, živé signály'], ['area', '✂', 'Oblasť do učenia', 'Označ sviečky, ktoré už prebehli: štatistika + indikátory v číslach do Revolt Lab'],
+    ['Analýza', [['bInd', 'ƒx', 'Indikátory', 'RSI, MACD, kĺzavé priemery, vzory'], ['bFunc', '🧩', 'Funkcie', 'Čiary, objem, stratégie, pozadie podľa Technicals'], ['lines', '📐', 'Čiary', 'Auto trendové čiary a úrovne'], ['volume', '🫧', 'Objem', 'Bubliny, delta, tok obchodov'], ['strats', '⚡', 'Stratégie nápadov', 'Zapnúť / vypnúť, R:R, stop'], ['bAlgo', '🧠', 'Algo', 'Overené stratégie, test, živé signály'], ['area', '✂', 'Oblasť do učenia', 'Označ sviečky, ktoré už prebehli: štatistika + indikátory v číslach do Chamel Lab'],
       ['tech', '📊', 'Technicals', 'Súhrn pre všetky timeframy (v Knižnici)'], ['bScan', '🔍', 'Skenovať', 'Hľadá vstupy na trhoch'], ['bFeat', '🎛', 'Prehľad funkcií', 'Všetko, čo je zapnuté – vypni / zapni a pozri, ako zaťažuje graf'], ['alerts', '🔔', 'RSI upozornenia', 'Napr. RSI 80 / 20 na 1 minúte'],
-      ['og', '🌱', 'NOL', 'Revolt Overgrown Lab – tretí grafový systém: trend na všetkých TF, kde sa začína pohyb'], ['bReplay', '⏯', 'Replay', 'Tréning na histórii'],
-      ['lab', '🧪', 'Revolt Lab', 'Druhý grafový systém: karty, skener objemových pohybov, učenie'], ['elec', '🔌', 'Electricals', 'Štatistiky: čo sa stalo pri akej hodnote indikátorov']]],
-    ['Revolt', [['nexus', '◆', 'Revolt', 'Nástenka (poznámky, úlohy, nápady), uloženia, knižnica']]],
+      ['og', '🌱', 'NOL', 'Chamel Overgrown Lab – tretí grafový systém: trend na všetkých TF, kde sa začína pohyb'], ['bReplay', '⏯', 'Replay', 'Tréning na histórii'],
+      ['lab', '🧪', 'Chamel Lab', 'Druhý grafový systém: karty, skener objemových pohybov, učenie'], ['elec', '🔌', 'Electricals', 'Štatistiky: čo sa stalo pri akej hodnote indikátorov']]],
+    ['Chamel', [['nexus', '◆', 'Chamel', 'Nástenka (poznámky, úlohy, nápady), uloženia, knižnica']]],
     ['Komunikácia', [['bChat', '💬', 'Chat', 'Tím, nápady, otázky pre Clauda'], ['news', '📰', 'Správy', 'Novinky, kalendár, odkazy (v okne chatu)']]],
     ['Vzhľad', [['bSettings', '⚙', 'Nastavenia', 'Graf, panel, jas'], ['styles', '🖼', 'Štýly', 'Fotky, videá, animácie, témy (aj v Nastaveniach)'], ['bFull', '⛶', 'Celá obrazovka', 'F11'], ['bUndo', '↶', 'Späť', 'Ctrl+Z'], ['bRedo', '↷', 'Znova', 'Ctrl+Y']]],
     ['Vzdelávanie', [['bLib', '📚', 'Knižnica', 'Formácie, stratégie, tipy']]],
@@ -3772,8 +3772,8 @@
       <div class="it" data-dswa><span class="ic">↺</span><span class="grow">Automatická šírka <small class="muted">· alebo potiahni pravý okraj panela</small></span></div>` : ''}
       <div class="sec">Farebná téma</div><div class="dock-themes">${Object.entries(DOCK_THEMES).map(([k, t]) => `<span data-dt="${k}" class="${D.theme === k ? 'on' : ''}" style="background:${t[1]};border-color:${t[2]};color:${t[4]}" title="${t[0]}"><i style="background:${t[2]}"></i>${t[0]}</span>`).join('')}</div>
       <div class="sep"></div><div class="it" data-dnew><span class="ic">＋</span><span class="grow">Nová plocha</span></div><div class="it" data-dnclean><span class="ic">◻</span><span class="grow">Čistý graf (prázdne plátno, vlastné nastavenia)</span></div>
-      <div class="it" data-dnog><span class="ic">🌱</span><span class="grow">NOL – Revolt Overgrown Lab (všetky timeframy naraz)</span></div>
-      <div class="it" data-dnlab><span class="ic">🧪</span><span class="grow">Revolt Lab (druhý grafový systém)</span></div>`;
+      <div class="it" data-dnog><span class="ic">🌱</span><span class="grow">NOL – Chamel Overgrown Lab (všetky timeframy naraz)</span></div>
+      <div class="it" data-dnlab><span class="ic">🧪</span><span class="grow">Chamel Lab (druhý grafový systém)</span></div>`;
     const bind = m => {
       $$('[data-dm]', m).forEach(x => x.onclick = () => { D.mode = x.dataset.dm; save(); paintDock(); m.innerHTML = html(); bind(m); });
       const sz = $('[data-dsz]', m); sz.oninput = () => { D.size = +sz.value; sz.nextElementSibling.textContent = D.size + ' %'; paintDock(); clearTimeout(sz._t); sz._t = setTimeout(save, 300); };

@@ -541,7 +541,7 @@ def chat_delete(msg_id: int, author: str):
 
 
 # ---- ask Claude from the chat (Claude Code CLI, text only – see ktma/assistant.py) -----------------------
-CHAT_SYSTEM = """Si Claude, asistent v grafovej aplikácii Revolt (zlato XAU/USD, striebro XAG/USD, bitcoin BTC/USD; dáta z Binance).
+CHAT_SYSTEM = """Si Claude, asistent v grafovej aplikácii Chamel (zlato XAU/USD, striebro XAG/USD, bitcoin BTC/USD; dáta z Binance).
 Pomáhaš obchodníkom s technickou analýzou, sviečkovými a grafickými formáciami, objemom a deltou (kupujúci vs. predávajúci),
 riadením rizika a s používaním aplikácie.
 Pravidlá:
@@ -597,7 +597,7 @@ def ask(q: dict = Body(...)):
     context = _chart_context(symbol, tf)
     lab = STORE.get_pref("lab:summary") or {}
     if lab.get("text"):
-        context += "\n\nŠtatistiky z Revolt Lab (Electricals – čo sa stalo pri objemových špičkách, dotykoch čiar a prerazeniach range):\n" + lab["text"]
+        context += "\n\nŠtatistiky z Chamel Lab (Electricals – čo sa stalo pri objemových špičkách, dotykoch čiar a prerazeniach range):\n" + lab["text"]
     asked = _chat_insert(author, "ai", question, symbol, tf)
     # the last few question / answer pairs of the AI conversation, oldest first
     recent = STORE.conn.execute("SELECT author, text FROM web_chat WHERE kind='ai' AND id < ? ORDER BY id DESC LIMIT 8",
