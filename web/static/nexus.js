@@ -1,4 +1,4 @@
-// Nexus: the floating ◆ NEXUS button and the base page behind it – profile, paper trading account (positions,
+// Revolt: the floating ◆ NEXUS button and the base page behind it – profile, paper trading account (positions,
 // history, balance), the SMA robot that watches every timeframe, trading ideas, chat folders, quotes and tips.
 // NEXUS.init(ctx) connects it to the chart app; all data lives in the app state (synced with your name).
 
@@ -233,7 +233,7 @@ const NEXUS = (() => {
       <path d="M4 31 L27 7 L73 7 L96 31 L50 86 Z" stroke-width="2.4"/>
       <g stroke-width="1" opacity=".72"><path d="M4 31 H96"/><path d="M27 7 L19 31 M27 7 L38 31 L50 7 L62 31 L73 7 L81 31"/>
         <path d="M19 31 L50 86 M38 31 L50 86 M62 31 L50 86 M81 31 L50 86"/><path d="M4 31 L30 55 M96 31 L70 55" opacity=".6"/></g>
-    </g></svg><span class="nx-hud-t">NEXUS</span>`;
+    </g></svg><span class="nx-hud-t">REVOLT</span>`;
   function hud() {
     const b = $('#nexusHud'), N = S().nexus;
     b.innerHTML = DIAMOND;
@@ -269,9 +269,9 @@ const NEXUS = (() => {
     }, { passive: false });
     b.addEventListener('contextmenu', e => {
       e.preventDefault();
-      const m = UI.openMenu(b, `<div class="sec">◆ NEXUS</div><div class="lbl" style="padding:0 12px">Veľkosť</div>
+      const m = UI.openMenu(b, `<div class="sec">◆ REVOLT</div><div class="lbl" style="padding:0 12px">Veľkosť</div>
         <span class="op" style="padding:0 12px 8px"><input type="range" min="36" max="220" value="${size()}" data-hs><b>${size()} px</b></span>
-        <div class="it" data-ho><span class="ic">◆</span><span class="grow">Otvoriť Nexus</span></div>
+        <div class="it" data-ho><span class="ic">◆</span><span class="grow">Otvoriť Revolt</span></div>
         <div class="it" data-ht><span class="ic">💹</span><span class="grow">${PL().open ? 'Skryť' : 'Zobraziť'} obchodný panel (kúpiť / predať)</span></div>
         <div class="it" data-hr><span class="ic">↺</span><span class="grow">Vrátiť dole do stredu, pôvodná veľkosť</span></div>`, null, { side: b.getBoundingClientRect().top > innerHeight / 2 ? 'up' : undefined });
       if (!m) return;
@@ -937,7 +937,7 @@ api.log(text)  api.notify(text)  api.every(ms, async fn)  api.state (pamäť skr
   function buildTicket() {
     ticket = document.createElement('div'); ticket.id = 'ticket';
     ticket.innerHTML = `<div class="tk-h" data-drag><span class="tk-sym"></span><span class="grow"></span><button data-t="quick" title="⚡ Rýchly režim: klik na býka / medveďa = obchod hneď (bez potvrdenia)">⚡</button>
-        <button data-t="min" title="Zbaliť">–</button><button data-t="cfg" title="Rozmery a nastavenia panelu">⚙</button><button data-t="x" title="Skryť (vrátiš ho pravým klikom na ◆ NEXUS)">✕</button></div>
+        <button data-t="min" title="Zbaliť">–</button><button data-t="cfg" title="Rozmery a nastavenia panelu">⚙</button><button data-t="x" title="Skryť (vrátiš ho pravým klikom na ◆ REVOLT)">✕</button></div>
       <div class="tk-b">
         <div class="tk-bs"><button class="tk-ani tk-bear" data-side="-1" title="Medveď = PREDAŤ (SELL). Klik vyberie smer, druhý klik alebo ✔ otvorí obchod.">${BEAR}<span class="tk-lbl"><small>▼ SELL</small><b data-px></b></span></button>
           <button class="tk-ani tk-bull" data-side="1" title="Býk = KÚPIŤ (BUY). Klik vyberie smer, druhý klik alebo ✔ otvorí obchod.">${BULL}<span class="tk-lbl"><small>▲ BUY</small><b data-px></b></span></button></div>
@@ -1103,7 +1103,7 @@ api.log(text)  api.notify(text)  api.every(ms, async fn)  api.state (pamäť skr
       : `<span class="nx-av" style="width:${size}px;height:${size}px;font-size:${size / 2.4}px">${esc(name.slice(0, 1).toUpperCase())}</span>`;
   }
 
-  // ---- Nexus home screen: app icons you open as windows, drag anywhere or hide; a quote cloud --------------
+  // ---- Revolt home screen: app icons you open as windows, drag anywhere or hide; a quote cloud --------------
   const ICO = {
     acc: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>',
     pos: '<path d="M3 17l5-5 4 4 8-9"/><path d="M15 7h5v5"/>',
@@ -1132,10 +1132,10 @@ api.log(text)  api.notify(text)  api.every(ms, async fn)  api.state (pamäť skr
     chat: ['Chat', 'linear-gradient(135deg,#22d3ee,#0e7490)', 'Otvorí okno chatu'],
     lib: ['Knižnica', 'linear-gradient(135deg,#a78bfa,#5b21b6)', 'Formácie, stratégie, tipy'],
     ticket: ['Obchod', 'linear-gradient(135deg,#ef4444,#16a34a)', 'Zobrazí / skryje obchodný panel v grafe'],
-    elec: ['Electricals', 'linear-gradient(135deg,#fde047,#ea580c)', 'Štatistiky z Nexus Lab: čo sa stalo pri akej hodnote RSI, MACD a všetkých indikátorov'],
-    lab: ['Nexus Lab', 'linear-gradient(135deg,#34d399,#0f766e)', 'Druhý grafový systém: karty grafov, skener pohybov, učenie (otvorí sa v novej karte)'],
+    elec: ['Electricals', 'linear-gradient(135deg,#fde047,#ea580c)', 'Štatistiky z Revolt Lab: čo sa stalo pri akej hodnote RSI, MACD a všetkých indikátorov'],
+    lab: ['Revolt Lab', 'linear-gradient(135deg,#34d399,#0f766e)', 'Druhý grafový systém: karty grafov, skener pohybov, učenie (otvorí sa v novej karte)'],
     script: ['Script', 'linear-gradient(135deg,#0ea5e9,#312e81)', 'Tvoje roboty v JavaScripte: 🎬 Director skenuje trhy, dáva signály BUY / SELL a môže sám klásť príkazy so SL, TP a BE'],
-    og: ['NOL', 'linear-gradient(135deg,#a3e635,#166534)', 'Nexus Overgrown Lab – trend a čiary na všetkých timeframoch, kde sa začína pohyb, živá cena, vlastné plochy s 1 – 10 grafmi'],
+    og: ['NOL', 'linear-gradient(135deg,#a3e635,#166534)', 'Revolt Overgrown Lab – trend a čiary na všetkých timeframoch, kde sa začína pohyb, živá cena, vlastné plochy s 1 – 10 grafmi'],
     saves: ['Uloženia', 'linear-gradient(135deg,#818cf8,#312e81)', 'Uložené rozloženia grafov – každé s vlastným názvom, dátumom a časom (Ctrl+S)'],
   };
   if (CHARTS_ONLY) ['acc', 'pos', 'hist', 'bot', 'ideas', 'ticket', 'script'].forEach(k => delete APPS[k]);
@@ -1205,9 +1205,9 @@ api.log(text)  api.notify(text)  api.every(ms, async fn)  api.state (pamäť skr
       <details class="sc-doc"><summary>📖 Čo môže skript robiť (api) · beží v tomto prehliadači, obchoduje iba na papierovom účte</summary><pre>${esc(SCRIPT_DOC)}</pre></details>
       <div class="sc-log" id="scLog"></div></div></div>`,
     saves: () => `<div class="nx-new"><input class="idea-in" id="svName" maxlength="60" placeholder="${esc(ctx.saves.defaultName())}" style="flex:1"><button class="btn sm pri" id="svAdd">💾 Uložiť</button></div>
-        <div class="muted" style="font-size:11px;margin:-2px 0 6px">Uloží plochy, grafy, indikátory, kresby, funkcie a vzhľad. Bez názvu = dátum a čas. ${ctx.saves.remote() ? `Uložené na serveri pod menom <b>${esc(S().labeler)}</b> – nájdeš ich na každom zariadení.` : 'Bez mena v Nexus → Účet sa ukladá len v tomto prehliadači.'}</div>
+        <div class="muted" style="font-size:11px;margin:-2px 0 6px">Uloží plochy, grafy, indikátory, kresby, funkcie a vzhľad. Bez názvu = dátum a čas. ${ctx.saves.remote() ? `Uložené na serveri pod menom <b>${esc(S().labeler)}</b> – nájdeš ich na každom zariadení.` : 'Bez mena v Revolt → Účet sa ukladá len v tomto prehliadači.'}</div>
         <input class="idea-in" id="svFind" placeholder="🔍 Hľadať…" style="width:100%;margin-bottom:6px"><div id="nxSaves" class="nx-saves"><div class="muted">Načítavam…</div></div>`,
-    elec: () => '<div class="bd-bar"><button class="btn sm pri" data-elab>🧪 Otvoriť Nexus Lab</button><button class="btn sm" data-ere>↻ Obnoviť</button><span class="grow"></span><span class="muted">Dáta pribúdajú skenovaním v Labe · vidí ich aj Claude v chate</span></div><div id="nxElec" class="nx-elec"></div>',
+    elec: () => '<div class="bd-bar"><button class="btn sm pri" data-elab>🧪 Otvoriť Revolt Lab</button><button class="btn sm" data-ere>↻ Obnoviť</button><span class="grow"></span><span class="muted">Dáta pribúdajú skenovaním v Labe · vidí ich aj Claude v chate</span></div><div id="nxElec" class="nx-elec"></div>',
     board: () => '<div class="bd-bar"><button class="btn sm" data-bd="note">＋ Poznámka</button><button class="btn sm" data-bd="list">＋ Zoznam úloh</button><button class="btn sm" data-bd="idea">＋ 💡 Nápad</button><button class="btn sm" data-bdchat title="Pridá nápady z chatu, ktoré tu ešte nie sú">📥 Nápady z chatu</button><span class="grow"></span><span class="muted bd-count"></span></div><div class="bd-area" id="bdArea"></div>',
   };
   if (CHARTS_ONLY) ['acc', 'pos', 'hist', 'bot', 'ideas', 'script'].forEach(k => delete BODY[k]);
@@ -1264,7 +1264,7 @@ api.log(text)  api.notify(text)  api.every(ms, async fn)  api.state (pamäť skr
     page.className = page.className.replace(/d-w+/g, '').trim() + ' d-' + design;
     page.innerHTML = `<div class="nx-head">${avatarHtml(38)}<div><div class="nx-name">${esc(S().labeler || 'Bez mena')}${CHARTS_ONLY ? '' : ` <small class="muted">· ${esc(a.name)}</small>`}</div><div class="muted" id="nxHeadSum"></div></div><span class="grow"></span>
         <span class="nx-size"><label>Veľkosť <input type="range" min="60" max="160" value="${N.zoom || 100}" data-nz="zoom"></label><label>◆ <input type="range" min="36" max="220" value="${N.hudSize || 64}" data-nz="hudSize"></label></span>
-        <select id="nxView" class="nx-sel" title="Vzhľad Nexusu"><option value="mobile" ${view === 'mobile' ? 'selected' : ''}>📱 Mobil (ikony)</option><option value="classic" ${view === 'classic' ? 'selected' : ''}>🗂 Klasický (karty)</option></select>
+        <select id="nxView" class="nx-sel" title="Vzhľad Revoltu"><option value="mobile" ${view === 'mobile' ? 'selected' : ''}>📱 Mobil (ikony)</option><option value="classic" ${view === 'classic' ? 'selected' : ''}>🗂 Klasický (karty)</option></select>
         <select id="nxDesign" class="nx-sel" title="Dizajn celého hubu">${DESIGNS.map(([k, n]) => `<option value="${k}" ${design === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
         ${CHARTS_ONLY ? '' : `<button class="btn sm ${N.private ? 'pri' : ''}" id="nxPriv" title="Skryť sumy a údaje účtu (napr. pri zdieľaní obrazovky)">${N.private ? '🙈 Údaje skryté' : '👁 Skryť údaje'}</button>`}
         <button class="btn sm" id="nxEdit">▦ Plocha${hidden.length ? ` (${hidden.length} skryté)` : ''}</button><button class="btn sm" id="nxClose">📈 Späť na graf</button></div>
@@ -1277,7 +1277,7 @@ api.log(text)  api.notify(text)  api.every(ms, async fn)  api.state (pamäť skr
     else Object.keys(D.wins).filter(k => D.wins[k].open && BODY[k]).forEach(k => { bindWin($(`.nx-win[data-win="${k}"]`, page), k); });
     paintLive(); paintFolders(); paintIdeas(); paintBoard();
   }
-  // the classic view: every app as a card in a grid (the first Nexus look)
+  // the classic view: every app as a card in a grid (the first Revolt look)
   const DESIGNS = [['glass', '🔷 Sklo (predvolený)'], ['neon', '🌈 Neón'], ['gold', '🥇 Zlato a čierna'], ['terminal', '🖥 Terminál'], ['aurora', '🌌 Polárna žiara'], ['ocean', '🌊 Oceán'], ['minimal', '⬜ Minimal (svetlý)']];
   function classicHtml() {
     const q = QUOTES[tipIdx % QUOTES.length];
@@ -1456,7 +1456,7 @@ Aktuálne plochy, grafy, indikátory a kresby sa nahradia (ak ich chceš zachova
 
   // ---- board: sticky notes and to-do lists ---------------------------------------------------------------
   const BD_COLORS = ['#facc15', '#38bdf8', '#4ade80', '#f472b6', '#a78bfa', '#fb923c', '#94a3b8'];
-  // the board can be open in the Nexus window and in the Social window at once: paint every copy
+  // the board can be open in the Revolt window and in the Social window at once: paint every copy
   function paintBoard() { $$('.bd-area').forEach(paintBoardIn); }
   function paintBoardIn(area) {
     const B = S().board, notes = B.notes;

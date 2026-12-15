@@ -1,4 +1,4 @@
-// Nexus Lab: the second chart system. Tabs of charts (each its own market and timeframe), a scanner of market moves
+// Revolt Lab: the second chart system. Tabs of charts (each its own market and timeframe), a scanner of market moves
 // (volume spikes with a big price change, trendline touches / breaks, breaks of established ranges), moves you save by
 // hand, nearest-neighbour suggestions and the Electricals statistics. The maths is in lab-core.js (LAB).
 (() => {
@@ -227,7 +227,7 @@
   }
   async function saveCase() {
     const T = cur.T, r = LAB.caseRecord(cur.A.F, { symbol: T.symbol, tf: T.tf }, pick.i0, pick.i1, author, $('#labNote').value.trim());
-    if (!author) status('Tip: meno si nastav v Nexuse (Účet) – pohyb sa uloží bez mena.');
+    if (!author) status('Tip: meno si nastav v Revolte (Účet) – pohyb sa uloží bez mena.');
     await LAB.api.save([r]); pick = null; fresh(); await loadTab(); pushSummary(); S.side = 'cases'; side();
   }
   // open a move: the same chart scrolls there, another market or timeframe opens in a new tab
@@ -271,7 +271,7 @@
     try { META = await (await fetch('api/meta')).json(); } catch (e) { status('Server neodpovedá.'); return; }
     if (META.structure) TL.configure(META.structure);
     SYM = Object.fromEntries(META.symbols.map(s => [s.id, s]));
-    // ?symbol=&tf=&t= opens that move (links from Electricals in Nexus)
+    // ?symbol=&tf=&t= opens that move (links from Electricals in Revolt)
     const q = new URLSearchParams(location.search);
     S.tabs = S.tabs.filter(t => SYM[t.symbol]); if (!S.tabs.length) S.tabs = JSON.parse(JSON.stringify(DEF.tabs));
     if (!S.tabs.some(t => t.id === S.active)) S.active = S.tabs[0].id;

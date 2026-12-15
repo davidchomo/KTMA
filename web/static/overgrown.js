@@ -1,4 +1,4 @@
-// NOL – Nexus Overgrown Lab: one market on many timeframes at once. Trendlines and levels are drawn on all of them, each timeframe
+// NOL – Revolt Overgrown Lab: one market on many timeframes at once. Trendlines and levels are drawn on all of them, each timeframe
 // gets its trend and a BUY / SELL verdict, and the moves are listed: where buyers or sellers stepped in (a break of a trendline, level,
 // range or of the structure), how many pips and minutes the move ran, on how much volume, how one-sided the trades were and how sharp.
 // Own workspaces (tabs, 1–10 charts each, any timeframe per chart), live prices from the Binance trade stream, indicators for all
@@ -25,7 +25,7 @@
   const when = t => fmtT.format(new Date(t * 1000));
   let SYM = {}, META = { symbols: [] }, data = {}, charts = {}, autoT = null, seen = new Set(), scanTok = 0, plan = null, planKey = '', planLK = '';
   const status = t => { $('#ogStatus').textContent = t; };
-  // hidden: the browser tab is in the background or NOL is a hidden tab (iframe) inside Nexus
+  // hidden: the browser tab is in the background or NOL is a hidden tab (iframe) inside Revolt
   const idle = () => { if (document.hidden) return true; try { const fe = window.frameElement; return !!fe && (fe.hidden || !!(fe.parentElement && fe.parentElement.hidden)); } catch (e) { return false; } };
   const digits = s => (SYM[s] ? SYM[s].digits : 2) ?? 2;
   const fmtP = (v, s = sym()) => v == null ? '–' : v.toLocaleString('sk-SK', { minimumFractionDigits: digits(s), maximumFractionDigits: digits(s) });
