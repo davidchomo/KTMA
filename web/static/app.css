@@ -1226,3 +1226,6 @@ body.tb-left #chartBar .tb-sec, body.tb-right #chartBar .tb-sec { flex-direction
 .gsplit:hover::after, .gsplit.drag::after { background: var(--accent, #2962ff); }
 #paneGrid.dragging iframe, #paneGrid.dragging #chartWrap { pointer-events: none; }
 #paneGrid.dragging { user-select: none; }
+body.cb-fit #chartBar .tbtn .tx { display: none !important; }
+body.cb-fit #chartBar .tbtn { width: calc(var(--tb-h) + 6px); flex: 0 0 auto; justify-content: center; padding: 0; min-width: 0; }
+body.tb-fit3 #chartBar .tbtn .tx { display: block; } body:not(.cb-fit).tb-fit3 #chartBar .tbtn { width: var(--tb-w); flex: 0 1 var(--tb-w); justify-content: flex-start; padding: 0 5px; }

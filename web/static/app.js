@@ -1295,9 +1295,11 @@
   // Not enough room for every label: first tighten, then icons only on the right, then icons only everywhere.
   function fitToolbar() {
     const b = document.body;
-    b.classList.remove('tb-fit1', 'tb-fit2', 'tb-fit3');
+    b.classList.remove('tb-fit1', 'tb-fit2', 'tb-fit3', 'cb-fit');
+    const cb = $('#chartBar');   // chart 1's own tool bar shrinks on its own (labels → icons), the top panel keeps its labels
+    if (cb && cb.offsetParent && $$('.tbtn .tx', cb).some(t => t.offsetParent && t.scrollWidth > t.clientWidth + 1)) b.classList.add('cb-fit');
     if (!['top', 'bottom'].includes(S.toolbar)) return;
-    const over = () => $$('#toolbar .tbtn .tx, #chartBar .tbtn .tx').some(t => t.offsetParent && t.scrollWidth > t.clientWidth + 1);
+    const over = () => $$('#toolbar .tbtn .tx').some(t => t.offsetParent && t.scrollWidth > t.clientWidth + 1);
     for (const c of ['tb-fit1', 'tb-fit2', 'tb-fit3']) { if (!over()) return; b.classList.add(c); }
   }
   window.addEventListener('resize', () => { clearTimeout(fitToolbar.t); fitToolbar.t = setTimeout(fitToolbar, 150); });
@@ -2838,6 +2840,7 @@
   function paintSplits() {
     const grid = $('#paneGrid'); if (!grid || EMBED) return;
     $$('.gsplit', grid).forEach(x => x.remove());
+    setTimeout(fitToolbar, 60);
     if (grid.classList.contains('scroll') || S.layout.n < 2) return;
     const cs = getComputedStyle(grid), cw = cs.gridTemplateColumns.split(' ').map(parseFloat), rh = cs.gridTemplateRows.split(' ').map(parseFloat), gap = parseFloat(cs.columnGap) || 3;
     const span = (GRIDS[layoutKey(S.layout)] || [])[2];
