@@ -76,6 +76,13 @@
   // indicator list under the symbol folded – shown only after a click on ▸ indikátory / ☰ Panel nástrojov
   function startRules() {
     if (S.tint) S.tint.on = false;   // Technicals tint removed (v65)
+    if (!(S.mig || {}).wick68) {   // v68: wicks back on (on, visible colour) on every chart and every workspace's own set
+      S.mig = { ...(S.mig || {}), wick68: true };
+      const fix = L => { if (!L) return; L.wicks = true; ['wickUp', 'wickDown'].forEach(k => { if ((L['_o' + k] ?? 100) < 40) L['_o' + k] = 100; if (/^rgba\(.*,\s*0(\.0*)?\)$/.test(L[k] || '')) L[k] = k === 'wickUp' ? L.up : L.down; });
+        if (L.candle && !(L.candle.wick >= 1)) L.candle.wick = 1; };
+      fix(S.look); (S.workspaces || []).forEach(w => fix(w.own && w.own.look));
+      setTimeout(save, 0);
+    }
     if (!EMBED) { if ((S.panel || {}).startHidden !== false) S.cbar = false; if (S.toolbar === 'hidden') S.toolbar = S.lastToolbar && S.lastToolbar !== 'hidden' ? S.lastToolbar : 'top'; }
     else if (((EMBED ? (LS.get(NSK, {}) || {}).panel : S.panel) || {}).startHidden !== false && S.toolbar !== 'hidden') { S.lastToolbar = S.toolbar; S.toolbar = 'hidden'; }
     S.legendOpen = false;
@@ -1171,7 +1178,7 @@
     const all = S.legend.studies && !S.hideStudies && !hideL.studies;
     legRows = all ? studies.filter(s => KS.STUDIES[s.type] && (!s.temp || units.some(u => u.s === s))).map(s => ({ s, def: KS.STUDIES[s.type], u: units.find(u => u.s === s) || null })) : [];
     const rows = legRows, nOff = rows.filter(r => !r.u).length;
-    const toggle = rows.length ? `<div id="lgToggle" title="${S.legendOpen ? 'Zbaliť zoznam indikátorov' : 'Rozbaliť zoznam indikátorov'}"><b class="lg-arr">${S.legendOpen ? '▾' : '▸'}</b> ${S.legendOpen ? 'skryť' : `indikátory (${rows.length}${nOff ? `, ${nOff} skrytých` : ''})`}</div><span id="lgGrip" title="Potiahni = väčšia / menšia legenda · dvojklik = 100 %">◢</span>` : '';
+    const toggle = rows.length ? `<div id="lgToggle" title="${S.legendOpen ? 'Zbaliť zoznam indikátorov' : 'Rozbaliť zoznam indikátorov'}"><b class="lg-arr">${S.legendOpen ? '▾' : '▸'}</b> ${S.legendOpen ? '' : `(${rows.length}${nOff ? `, ${nOff} skrytých` : ''})`}</div><span id="lgGrip" title="Potiahni = väčšia / menšia legenda · dvojklik = 100 %">◢</span>` : '';
     $('#studies').innerHTML = (S.legendOpen ? rows.map((r, n) => { const off = !r.u, why = off && r.s.visible !== false ? 'skrytý na tomto timeframe' : 'skrytý';
       return `<div class="lg-row${off ? ' off' : ''}" data-n="${n}"><span class="lg-name">${esc(r.def.label(r.s))}${off ? ` <small>(${why})</small>` : ''}</span><span class="vals"></span>` +
       (!off && r.def.pane === true ? `<button class="lg-btn" data-a="up" title="Panel vyššie – až nad graf">↑</button><button class="lg-btn" data-a="dn" title="Panel nižšie – pod graf">↓</button>` : '') +
@@ -1495,11 +1502,15 @@
   const LINE_TYPES = [['∿ čiara', 0], ['⌐ schodová', 1], ['◠ krivka', 2], ['• body', 3]];
   const SOURCES = [['Close', 'close'], ['Open', 'open'], ['High', 'high'], ['Low', 'low'], ['(H+L)/2', 'hl2'], ['(H+L+C)/3', 'hlc3'], ['(O+H+L+C)/4', 'ohlc4']];
   // quick colour sets and sizes for any indicator (VWAP, MACD, RSI, volume, EMA ribbon…)
-  const PALETTES = [['TradingView', ['#2962ff', '#ff6d00', '#e91e63', '#00bcd4', '#9c27b0', '#4caf50']], ['Neón', ['#00e5ff', '#ff2bd6', '#ffd600', '#00e676', '#7c4dff', '#ff3d00']],
-    ['Pastel', ['#90caf9', '#f48fb1', '#ffe082', '#a5d6a7', '#ce93d8', '#80cbc4']], ['Zlato', ['#ffca28', '#ff8f00', '#fff59d', '#bcaaa4', '#ffd54f', '#8d6e63']],
-    ['Oceán', ['#26c6da', '#29b6f6', '#5c6bc0', '#26a69a', '#80deea', '#3949ab']], ['Oheň', ['#ff1744', '#ff9100', '#ffea00', '#ff3d00', '#ffc400', '#d50000']],
-    ['Čiernobiela', ['#ffffff', '#bdbdbd', '#757575', '#e0e0e0', '#9e9e9e', '#616161']], ['Farboslepé', ['#0072b2', '#e69f00', '#56b4e9', '#009e73', '#f0e442', '#d55e00']],
-    ['Býk / medveď', ['#26a69a', '#ef5350', '#66bb6a', '#ff7043', '#00897b', '#e53935']]];
+  // [name, line colours, up, down] – a histogram never gets random colours: up / down, and the weakening bars a lighter shade of the same
+  const PALETTES = [['TradingView', ['#2962ff', '#ff6d00', '#00bcd4', '#9c27b0'], '#26a69a', '#ef5350'], ['Neón', ['#00e5ff', '#ff2bd6', '#ffd600', '#7c4dff'], '#00e676', '#ff1744'],
+    ['Pastel', ['#90caf9', '#f48fb1', '#ffe082', '#ce93d8'], '#81c784', '#e57373'], ['Zlato', ['#ffca28', '#ff8f00', '#fff59d', '#bcaaa4'], '#ffb300', '#8d6e63'],
+    ['Oceán', ['#26c6da', '#5c6bc0', '#80deea', '#3949ab'], '#26a69a', '#5c6bc0'], ['Oheň', ['#ff9100', '#ffea00', '#ff3d00', '#ffc400'], '#ffc400', '#d50000'],
+    ['Čiernobiela', ['#ffffff', '#9e9e9e', '#bdbdbd', '#616161'], '#e0e0e0', '#757575'], ['Farboslepé', ['#0072b2', '#e69f00', '#56b4e9', '#f0e442'], '#009e73', '#d55e00'],
+    ['Býk / medveď', ['#26a69a', '#ef5350', '#66bb6a', '#ff7043'], '#26a69a', '#ef5350']];
+  const mixHex = (a, b, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('');
+  const weakOf = c => { const v = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), l = (0.3 * v[0] + 0.59 * v[1] + 0.11 * v[2]) / 255; return l > 0.75 ? mixHex(c, '#000000', 0.4) : mixHex(c, '#ffffff', 0.55); };
+  const isDown = c => /^#(ef5350|f23645|ff5252|e53935|ff1744|d50000)$/i.test(c || '');
   function studySettings(s) {
     const def = KS.STUDIES[s.type], before = JSON.stringify({ inputs: s.inputs, plots: s.plots, tfs: s.tfs, out: s.out, alpha: s.alpha, overlay: s.overlay, ovH: s.ovH, above: s.above });
     let tab = def.inputs.length ? 'in' : 'st', t = null;
@@ -1519,7 +1530,7 @@
       if (tab === 'vis') return `<div class="muted" style="margin:6px 0">Na ktorých časových rámcoch sa ${esc(def.name)} zobrazí:</div><div class="tfgrid">` +
         KS.TIMEFRAMES.map(tf => `<label class="ctl">${cb(`data-tf="${tf}"`, s.tfs[tf])} ${tf}</label>`).join('') + '</div>';
       const lines = def.plots.filter(p => p.kind !== 'fill'), fills = def.plots.filter(p => p.kind === 'fill');
-      return `<div class="sec2">Rýchle predvoľby</div><div class="pre-row">${PALETTES.map(([n, c], k) => `<button class="pre" data-pal="${k}" title="${n}"><span>${c.slice(0, 5).map(x => `<i style="background:${x}"></i>`).join('')}</span><small>${n}</small></button>`).join('')}</div>
+      return `<div class="sec2">Rýchle predvoľby</div><div class="pre-row">${PALETTES.map(([n, c, up, dn], k) => `<button class="pre" data-pal="${k}" title="${n} · čiary ${c.slice(0, 2).join(', ')} · rast ${up} · pokles ${dn}"><span>${[c[0], c[1], up, dn].map(x => `<i style="background:${x}"></i>`).join('')}</span><small>${n}</small></button>`).join('')}</div>
         <div class="fld"><span>Hrúbka všetkých čiar</span><span class="ctl">${[1, 2, 3, 4, 6].map(w => `<button class="btn sm" data-allw="${w}">${w} px</button>`).join('')}</span></div>
         <div class="fld"><span>Krytie všetkého</span><span class="ctl">${[100, 80, 60, 40, 25].map(o => `<button class="btn sm" data-allo="${o}">${o} %</button>`).join('')}</span></div>
         <div class="fld"><span>Priehľadnosť celého indikátora</span><span class="op" style="width:250px"><input type="range" min="10" max="100" step="5" data-alpha value="${s.alpha ?? 100}"><b>${s.alpha ?? 100} %</b></span></div>
@@ -1543,8 +1554,13 @@
       $$('[data-pl]', d).forEach(x => x.onchange = () => { s.plots[x.dataset.pl].visible = x.checked; live(); });
       $$('[data-type]', d).forEach(x => x.onchange = () => { s.plots[x.dataset.type].type = +x.value; live(); });
       $$('[data-tf]', d).forEach(x => x.onchange = () => { s.tfs[x.dataset.tf] = x.checked; live(); });
-      $$('[data-pal]', d).forEach(x => x.onclick = () => { const pal = PALETTES[+x.dataset.pal][1]; let j = 0;
-        for (const p of def.plots) { const st = s.plots[p.k]; if (!st || p.kind === 'level') continue; st.color = pal[j % pal.length]; if (st.color2 !== undefined || p.color2) st.color2 = pal[(j + 1) % pal.length]; j++; }
+      $$('[data-pal]', d).forEach(x => x.onclick = () => { const [, pal, up, dn] = PALETTES[+x.dataset.pal]; let j = 0;
+        const H4 = { h1: up, h2: weakOf(up), h3: weakOf(dn), h4: dn };   // MACD: grows / fades above 0, fades / grows below 0
+        for (const p of def.plots) { const st = s.plots[p.k]; if (!st || p.kind === 'level') continue;
+          if (def.histogram4 && H4[p.k]) { st.color = H4[p.k]; continue; }
+          if (p.kind === 'hist') { st.color = isDown(p.color) ? dn : up; if (st.color2 !== undefined || p.color2) st.color2 = isDown(p.color2 || '#ef5350') ? dn : up; continue; }
+          if (p.kind === 'color' && (isDown(p.color) || /^#(26a69a|089981|00c896|4caf50)$/i.test(p.color))) { st.color = isDown(p.color) ? dn : up; continue; }
+          st.color = pal[j % pal.length]; if (st.color2 !== undefined || p.color2) st.color2 = isDown(p.color2) ? dn : pal[(j + 1) % pal.length]; j++; }
         live(); paint(); });
       $$('[data-allw]', d).forEach(x => x.onclick = () => { for (const p of def.plots) if (p.kind === 'line' && s.plots[p.k]) s.plots[p.k].width = +x.dataset.allw; live(); });
       $$('[data-allo]', d).forEach(x => x.onclick = () => { for (const p of def.plots) if (s.plots[p.k] && p.kind !== 'fill') s.plots[p.k].opacity = +x.dataset.allo; live(); paint(); });
