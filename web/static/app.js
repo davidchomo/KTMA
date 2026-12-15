@@ -1332,7 +1332,11 @@
   }
   // ---- undo / redo: drawings, indicators, symbol, timeframe, chart type, look… (not window positions) ----
   const HIST_SKIP = ['zoom', 'tfBadge', 'addons', 'alerts', 'scripts', 'wsShared', 'wsDock', 'algo', 'board', 'accounts', 'accountId', 'workspaces', 'wsId', 'layout', 'savedAt', 'chat', 'news', 'idea', 'labeler', 'legendOpen', 'lastToolbar', 'flow', 'folders', 'nexus', 'account', 'robot'];
-  function snap() { const o = { ...S }; HIST_SKIP.forEach(k => delete o[k]); return JSON.stringify(o, (k, v) => (k[0] === '_' ? undefined : v)); }
+  // keys sorted: a restored state (built again by merge) must compare equal to the step it came from, otherwise the rebuild
+  // after ↶ looked like a new change and threw the ↷ steps away
+  const canon = o => JSON.stringify(o, (k, v) => (k[0] === '_' ? undefined : v && typeof v === 'object' && !Array.isArray(v) ? Object.keys(v).sort().reduce((a, x) => { a[x] = v[x]; return a; }, {}) : v));
+  let histQuiet = 0;
+  function snap() { const o = { ...S }; HIST_SKIP.forEach(k => delete o[k]); return canon(o); }
   function pushHist() {
     clearTimeout(histT); histT = null;
     const s = snap(); if (s === hist[hpos]) return;
@@ -1340,7 +1344,7 @@
     if (hist.length > 150) hist.shift();
     hpos = hist.length - 1; paintHist();
   }
-  function record() { if (restoring || hpos < 0) return; clearTimeout(histT); histT = setTimeout(pushHist, 400); }
+  function record() { if (restoring || hpos < 0 || Date.now() < histQuiet) return; clearTimeout(histT); histT = setTimeout(pushHist, 400); }
   function paintHist() { $('#bUndo').disabled = hpos <= 0; $('#bRedo').disabled = hpos >= hist.length - 1; }
   function stepHist(d) {
     if (histT) pushHist();
@@ -1355,6 +1359,8 @@
     if (['symbol', 'tf', 'hours', 'spot', 'bars'].some(k => before[k] !== S[k])) { exitReplay(); view = { mode: 'live' }; alertMark = null; ideaPos = null; load(); }
     else { Object.keys(tzFmt).forEach(z => delete tzFmt[z]); buildChart((S.type === 'renko') !== (before.type === 'renko') ? null : undefined); }
     restoring = false; paintHist();
+    histQuiet = Date.now() + 1500; clearTimeout(histT); histT = null;   // the chart rebuild saves again – not a new step
+    const at = hpos; setTimeout(() => { if (hpos === at && hist[at] !== undefined) hist[at] = snap(); }, 1600);
     toast(d < 0 ? '↶ Späť o krok' : '↷ Znova (krok dopredu)', 900);
   }
   $('#bUndo').onclick = () => stepHist(-1);
@@ -3625,6 +3631,7 @@
     workspaces();
     const T = DOCK_THEMES[D.theme] || DOCK_THEMES.blue, docked = D.mode !== 'float';
     [['--wd-bg', 1], ['--wd-acc', 2], ['--wd-on', 3], ['--wd-tx', 4]].forEach(([v, i]) => d.style.setProperty(v, T[i]));
+    document.body.style.setProperty('--dock-bg', T[1]); document.body.style.setProperty('--dock-tx', T[4]);   // the top panel's ☰ (when hidden) matches this panel
     d.style.zoom = D.size / 100;
     d.className = `no-chart dock-${D.mode}${!docked && D.vertical ? ' vert' : ''}${D.min ? ' mini' : ''}${dockNames(D) ? '' : ' nonames'}${D.theme === 'light' ? ' light' : ''}`;
     d.innerHTML = `${docked ? '' : '<span class="ws-grip" data-grip title="Potiahni a presuň · pravý klik = nastavenia">⋮⋮</span>'}${S.workspaces.map((w, i) => `<button data-dws="${w.id}" class="${w.id === S.wsId && !pageOn ? 'on' : ''}" title="${esc(w.name)} · Alt+${i + 1}${w.clean ? ' · čistý graf' : ''} · potiahni = zmeniť poradie · pravý klik = možnosti plochy"><b>${i + 1}</b><span>${w.clean ? '◻ ' : ''}${esc(w.name)}</span><small class="ws-n" title="Počet grafov">${w.layout.n}</small></button>`).join('')}

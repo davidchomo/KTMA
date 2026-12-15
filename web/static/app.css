@@ -1272,3 +1272,10 @@ body.top-off #showTop { display: block; }
 #showTop:hover { opacity: 1; background: var(--panel2); }
 body.top-off #chartBar { padding-left: 38px; }
 body.top-off.cb-off #mainCell #legend { left: 44px; }
+
+/* ---- v66: top panel icons only; hidden-panel ☰ in the workspace panel's colours ---- */
+#toolbar .tbtn .tx { display: none !important; }
+#toolbar .tbtn { width: calc(var(--tb-h) + 8px); flex: 0 0 auto; justify-content: center; padding: 0; min-width: 0; }
+#toolbar .tbtn .car { width: 0; font-size: 0; margin: 0; }
+#showTop { background: var(--dock-bg, rgba(20,23,32,.9)); color: var(--dock-tx, #b2b5be); border-color: var(--border); }
+#showTop:hover { background: var(--dock-bg, rgba(20,23,32,.9)); filter: brightness(1.25); }
