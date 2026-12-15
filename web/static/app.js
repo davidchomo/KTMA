@@ -1259,12 +1259,12 @@
     let idleAt = Date.now();
     ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchstart'].forEach(t => window.addEventListener(t, () => { idleAt = Date.now(); }, { capture: true, passive: true }));
     setInterval(() => {
-      if (Date.now() - idleAt < 120000 || dialogOpen()) return;
+      if (Date.now() - idleAt < 93000 || dialogOpen()) return;   // 1 min 33 s
       idleAt = Date.now();
       if (chart && main && !view.replay) { chart.timeScale().scrollToRealTime(); main.priceScale().applyOptions({ autoScale: true }); }
       if (!EMBED) { if (S.cbar) toggleBar(false); }
       else if (S.toolbar !== 'hidden') { S.lastToolbar = S.toolbar; S.toolbar = 'hidden'; save(); applyToolbar(); }
-    }, 10000);
+    }, 3000);
   }
   if (window.ResizeObserver) { let ovT = null; new ResizeObserver(() => { clearTimeout(ovT); ovT = setTimeout(paintOvGrips, 80); }).observe(el); }
   applyLegendScale();
