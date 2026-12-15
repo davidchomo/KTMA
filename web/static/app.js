@@ -5,13 +5,14 @@
 (() => {
   const { $, $$, esc, LS, openMenu, closeMenu, openDialog, closeDialog, cancelDialog, dialogOpen, colorPopover, closePop, swatch, opts, toast, rgba } = UI;
   const LW = LightweightCharts;
-  const SECONDS = { '1s': 1, '5s': 5, '15s': 15, '30s': 30 };
+  const MILLIS = { '100ms': 0.1, '250ms': 0.25, '500ms': 0.5 };   // bar time = whole ms / 1000 (a fraction of a second)
+  const SECONDS = { ...MILLIS, '1s': 1, '5s': 5, '15s': 15, '30s': 30 };
   // 🌱 NOL (Chamel Overgrown Lab) and 🧪 Chamel Lab as tabs of the workspace panel (open over the chart area, stay loaded when hidden)
   const PAGES = { og: ['🌱', 'NOL', 'overgrown'], lab: ['🧪', 'Chamel Lab', 'lab'] };
   let pageOn = null;
   const TF_SEC = { ...SECONDS, '1m': 60, '3m': 180, '5m': 300, '15m': 900, '30m': 1800, '1h': 3600, '2h': 7200, '4h': 14400, '6h': 21600,
                    '8h': 28800, '12h': 43200, '1d': 86400, '3d': 259200, '1w': 604800, '1M': 2592000 };
-  const TF_GROUPS = [['Sekundy', ['1s', '5s', '15s', '30s']], ['Minúty', ['1m', '3m', '5m', '15m', '30m']], ['Hodiny', ['1h', '2h', '4h', '6h', '8h', '12h']],
+  const TF_GROUPS = [['Milisekundy', ['100ms', '250ms', '500ms']], ['Sekundy', ['1s', '5s', '15s', '30s']], ['Minúty', ['1m', '3m', '5m', '15m', '30m']], ['Hodiny', ['1h', '2h', '4h', '6h', '8h', '12h']],
                      ['Dni a viac', ['1d', '3d', '1w', '1M']]];
   const TYPES = [['candles', 'Sviečky', '🕯'], ['hollow', 'Duté sviečky', '▯'], ['ha', 'Heikin Ashi', '🕯'], ['bars', 'OHLC bary', '┤'],
                  ['hlc', 'HLC bary', '╡'], ['cbar_hlc', 'Farebné HLC bary', '╡'], ['cbar_ohlc', 'Farebné OHLC bary', '┤'], ['line', 'Čiara', '╱'],
@@ -186,7 +187,7 @@
   const fmt = p => (p === undefined || p === null || Number.isNaN(p) ? '–' : (+p).toFixed(sym().digits ?? 2));
   async function fetchBars(symbol, tf, end, limit) {
     const q = new URLSearchParams({ symbol, tf, limit: String(limit || S.bars), hours: String(!!S.hours), spot: String(S.spot !== false) });
-    if (end) q.set('end', String(end));
+    if (end) q.set('end', String(Math.round(end)));
     const r = await fetch(`api/candles?${q}`);
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.status);
     const j = await r.json(); if (SYM[symbol]) SYM[symbol].off = j.offset || 0;     // spot correction the server applied (see /api/spot)
@@ -462,7 +463,7 @@
   const el = $('#chart');
   const tzFmt = {};
   const tzf = (o) => { const k = S.tz + JSON.stringify(o); return tzFmt[k] || (tzFmt[k] = new Intl.DateTimeFormat('sk-SK', { timeZone: S.tz, ...o })); };
-  const fmtTime = t => tzf({ day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit', ...(TF_SEC[S.tf] < 60 ? { second: '2-digit' } : {}) }).format(new Date(t * 1000));
+  const fmtTime = t => tzf({ day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit', ...(TF_SEC[S.tf] < 60 ? { second: '2-digit' } : {}), ...(MILLIS[S.tf] ? { fractionalSecondDigits: 3 } : {}) }).format(new Date(t * 1000));
   function chartOptions() {
     const L = S.look, C = S.crosshair, ch = { color: rgba(C.color, C.opacity), width: C.width, style: C.style, labelVisible: C.labels, labelBackgroundColor: C.labelBg };
     const G = g => ({ color: rgba(g.color, g.opacity), visible: g.on, style: g.style });
@@ -475,7 +476,7 @@
       rightPriceScale: { visible: !L.hideScale, borderColor: L.scaleLine, mode: L.scale, invertScale: L.invert, scaleMargins: { top: L.marginTop / 100, bottom: L.marginBottom / 100 } },
       timeScale: { maxBarSpacing: CS_LIM.spacing[1], visible: !L.hideTime, borderColor: L.scaleLine, timeVisible: true, secondsVisible: TF_SEC[S.tf] < 60, rightOffset: L.rightOffset,
                    tickMarkFormatter: (t, type) => tzf([{ year: 'numeric' }, { month: 'short' }, { day: 'numeric', month: 'short' }, { hour: '2-digit', minute: '2-digit' },
-                                                       { hour: '2-digit', minute: '2-digit', second: '2-digit' }][type] || { hour: '2-digit', minute: '2-digit' }).format(new Date(t * 1000)) },
+                                                       { hour: '2-digit', minute: '2-digit', second: '2-digit', ...(MILLIS[S.tf] ? { fractionalSecondDigits: 1 } : {}) }][type] || { hour: '2-digit', minute: '2-digit' }).format(new Date(t * 1000)) },
       localization: { timeFormatter: fmtTime, locale: 'sk-SK' },
       handleScale: { axisPressedMouseMove: { time: true, price: true }, mouseWheel: !pageScroll(), pinch: true, axisDoubleClickReset: { time: true, price: true } },
       handleScroll: { mouseWheel: false, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
@@ -1340,7 +1341,7 @@
       const m = JSON.parse(ev.data), off = sy.off || 0;
       let bar;
       if (m.e === 'kline') { const k = m.k; bar = { time: Math.floor(k.t / 1000), open: +k.o + off, high: +k.h + off, low: +k.l + off, close: +k.c + off, volume: +k.v, buy: +k.V, replace: true }; }
-      else if (m.e === 'aggTrade') { const p = +m.p + off; bar = { time: Math.floor(m.T / 1000 / sec) * sec, open: p, high: p, low: p, close: p, volume: +m.q, buy: m.m ? 0 : +m.q }; }
+      else if (m.e === 'aggTrade') { const p = +m.p + off; bar = { time: MILLIS[tf] ? Math.floor(m.T / (sec * 1000)) * Math.round(sec * 1000) / 1000 : Math.floor(m.T / 1000 / sec) * sec, open: p, high: p, low: p, close: p, volume: +m.q, buy: m.m ? 0 : +m.q }; }
       else return;
       if (S.hours && sy.hours === 'gold' && TF_SEC[tf] < 86400 && !goldOpen(bar.time)) return;
       const last = raw[raw.length - 1];
@@ -4399,7 +4400,7 @@
 
   // ---- technicals: ratings, pivots and trade ideas for every timeframe ----------------------------------
   const techEl = $('#techPage');
-  const TECH_TFS = KS.TIMEFRAMES;
+  const TECH_TFS = KS.TIMEFRAMES.filter(tf => !tf.endsWith('ms'));
   const techCache = {};
   let techSym = null, techTf = null, techTimer = null, techBusy = new Set();
   const RCOL = { 'Strong sell': '#f23645', Sell: '#f77c80', Neutral: '#9598a1', Buy: '#5b9cf6', 'Strong buy': '#2962ff' };

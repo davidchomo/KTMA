@@ -51,9 +51,10 @@ SYMBOLS = {
                "ticker": "AUDUSDT", "hours": None, "digits": 5},
 }
 SECONDS = {"1s": 1, "5s": 5, "15s": 15, "30s": 30}
+MILLIS = {"100ms": 0.1, "250ms": 0.25, "500ms": 0.5}   # built from the trades (ms timestamps); bar time = ms / 1000 (a fraction)
 NATIVE = {"1m": 60, "3m": 180, "5m": 300, "15m": 900, "30m": 1800, "1h": 3600, "2h": 7200, "4h": 14400,
           "6h": 21600, "8h": 28800, "12h": 43200, "1d": 86400, "3d": 259200, "1w": 604800, "1M": 2592000}
-TIMEFRAMES = {**SECONDS, **NATIVE}
+TIMEFRAMES = {**MILLIS, **SECONDS, **NATIVE}
 API = {"futures": ("https://fapi.binance.com/fapi/v1", 1500), "spot": ("https://api.binance.com/api/v3", 1000)}
 MAX_REQUESTS = 15          # per candles call: keeps Binance far below its rate limits
 
@@ -94,7 +95,7 @@ def _klines(sym: dict, interval: str, end_ms: int | None, limit: int) -> list[li
 def _bucket(rows, sec: int) -> list[list]:
     """[(t_ms, price/open, high, low, close, volume, buy volume)] -> `sec`-second bars."""
     out: dict[int, list] = {}
-    step = sec * 1000
+    step = int(round(sec * 1000))
     for t, o, h, l, c, v, bv in rows:
         b = t // step * step
         bar = out.get(b)
@@ -235,10 +236,10 @@ def _seconds(sym: dict, sec: int, end_ms: int | None, limit: int) -> list[list]:
 
 
 def _seconds_trades(sym: dict, sec: int, end_ms: int | None, limit: int) -> list:
-    # Futures: build the bars from aggregated trades, paging backwards by trade id from the newest one.
-    base, _ = API["futures"]
+    # Build the bars from aggregated trades, paging backwards by trade id from the newest one (futures; spot for ms bars).
+    base, _ = API[sym["market"]]
     url, ticker = f"{base}/aggTrades", sym["ticker"]
-    want_from = (end_ms or int(time.time() * 1000)) - limit * sec * 1000
+    want_from = int((end_ms or int(time.time() * 1000)) - limit * sec * 1000)
     budget = MAX_REQUESTS
     if end_ms is None:
         trades = _get(url, {"symbol": ticker, "limit": 1000})           # the newest 1000 trades
@@ -328,7 +329,9 @@ def candles(symbol: str, tf: str, end: int | None = None, limit: int = Query(100
         hit = _cache.get(key)
         if hit and time.time() - hit[0] < (3 if end is None else 300):
             return hit[1]
-    if tf in SECONDS and sym["market"] == "futures" and SEC_FROM:
+    if tf in MILLIS:
+        rows = _bucket(_seconds_trades(sym, MILLIS[tf], end, limit), MILLIS[tf])
+    elif tf in SECONDS and sym["market"] == "futures" and SEC_FROM:
         rows = _seconds_remote(symbol, tf, end, limit) or _seconds(sym, SECONDS[tf], end, limit)
     elif tf in SECONDS:
         rows = _seconds(sym, SECONDS[tf], end, limit)
@@ -340,7 +343,7 @@ def candles(symbol: str, tf: str, end: int | None = None, limit: int = Query(100
     nd = sym["digits"] + 1
     if off:
         rows = [[r[0], round(r[1] + off, nd), round(r[2] + off, nd), round(r[3] + off, nd), round(r[4] + off, nd), *r[5:]] for r in rows]
-    out = {"symbol": symbol, "tf": tf, "offset": round(off, nd), "bars": [[r[0] // 1000, *r[1:]] for r in rows]}
+    out = {"symbol": symbol, "tf": tf, "offset": round(off, nd), "bars": [[(r[0] / 1000 if tf in MILLIS else r[0] // 1000), *r[1:]] for r in rows]}
     with _lock:
         if len(_cache) > 300:
             _cache.clear()
