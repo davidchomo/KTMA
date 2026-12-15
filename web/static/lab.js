@@ -134,22 +134,6 @@
     vol.priceScale().applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
     const vx = cur.A.F.cols['vol.x'];
     vol.setData(D.t.map((t, i) => ({ time: t, value: D.v[i], color: vx[i] >= 2.5 ? (D.c[i] >= D.o[i] ? 'rgba(0,230,118,.9)' : 'rgba(255,82,82,.9)') : D.c[i] >= D.o[i] ? 'rgba(38,166,154,.35)' : 'rgba(239,83,80,.35)' })));
-    // indicator panels
-    T.panels.forEach((type, k) => {
-      const def = KS.STUDIES[type]; if (!def) return;
-      const s = KS.normalize({ type }), r = def.calc(D, s), pane = k + 1;
-      for (const p of def.plots) {
-        const arr = r[p.k]; if (!Array.isArray(arr)) continue;
-        if (p.kind === 'hist') chart.addSeries(LW.HistogramSeries, { priceLineVisible: false, lastValueVisible: false }, pane)
-          .setData(D.t.map((t, i) => [t, arr[i], arr[i - 1]]).filter(([, v]) => Number.isFinite(v)).map(([time, v, pv]) => ({ time, value: v, color: v >= 0 ? (v >= pv ? '#26a69a' : '#b2dfdb') : (v <= pv ? '#ff5252' : '#ffcdd2') })));
-        else if (p.kind === 'line' || !p.kind) chart.addSeries(LW.LineSeries, { color: p.color, lineWidth: p.width || 1, priceLineVisible: false, lastValueVisible: true }, pane)
-          .setData(D.t.map((t, i) => (Number.isFinite(arr[i]) ? { time: t, value: arr[i] } : { time: t })));
-      }
-      const lv = def.inputs.filter(i => /upper|lower|level/i.test(i.k)).map(i => s.inputs[i.k]).filter(Number.isFinite);
-      const ser = chart.panes()[pane] && chart.panes()[pane].getSeries()[0];
-      if (ser) lv.forEach(v => ser.createPriceLine({ price: v, color: '#787b86', lineStyle: 2, lineWidth: 1, axisLabelVisible: false }));
-    });
-    const P = chart.panes(); if (P.length > 1) P.forEach((p, i) => p.setStretchFactor(i ? 1 : Math.max(2, 5 - P.length)));
     layer = new Layer(); main.attachPrimitive(layer);
     markers = LW.createSeriesMarkers(main, marks());
     chart.subscribeClick(onClick);
@@ -174,9 +158,8 @@
     if (!cur) return;
     const { D, A } = cur; i = i === null || !(i >= 0 && i < D.t.length) ? A.end - 1 : i;
     const f = A.F.cols, v = k => (f[k] && Number.isFinite(f[k][i]) ? f[k][i] : null), n = (x, d = 1) => (x === null ? '–' : x.toFixed(d));
-    const ms = v('macd.state'), here = recs.filter(r => r.t0 === D.t[i]);
-    $('#labLegend').innerHTML = `<b>${esc(tab().symbol)} ${esc(tab().tf)}</b> · ${when(D.t[i])} · O ${fmt(D.o[i])} H ${fmt(D.h[i])} L ${fmt(D.l[i])} C ${fmt(D.c[i])}<br>
-      RSI <b>${n(v('rsi.rsi'))}</b> · MACD <b>${ms === null ? '–' : ['', 'pod 0, slabne', 'pod 0, silnie', '', 'nad 0, slabne', 'nad 0, silnie'][ms + 3]}</b> · Stoch <b>${n(v('stoch.k'))}</b> · ADX <b>${n(v('adx.adx'))}</b> · CCI <b>${n(v('cci.cci'), 0)}</b> · MFI <b>${n(v('mfi.mfi'))}</b> · Objem <b>${n(v('vol.x'), 2)}×</b>
+    const here = recs.filter(r => r.t0 === D.t[i]);
+    $('#labLegend').innerHTML = `<b>${esc(tab().symbol)} ${esc(tab().tf)}</b> · ${when(D.t[i])} · O ${fmt(D.o[i])} H ${fmt(D.h[i])} L ${fmt(D.l[i])} C ${fmt(D.c[i])} · Objem <b>${n(v('vol.x'), 2)}×</b>
       ${here.map(r => `<br><span style="color:${OUT(r)}">${LAB.KINDS[r.kind]}: ${r.dir > 0 ? '▲' : '▼'} ${r.kind === 'tl' ? esc(LAB.SIG[r.outcome.sig] || '') + ' · ' + r.outcome.touches + ' dotykov' : ''} → ${res(r)}</span>`).join('')}`;
   }
   const res = r => { const o = r.outcome || {}; if (r.kind === 'case') return `${o.move} ATR za ${o.bars} sviečok`; if (!o.done) return 'ešte beží'; return `${o.hit > 0 ? '✓ pokračoval' : o.hit < 0 ? '✗ otočil' : '· nič'} (max ${o.mfe} / ${o.mae} ATR, po 10 sv. ${o.r10 ?? '–'})`; };
@@ -273,16 +256,12 @@
     $('#labSym').innerHTML = META.symbols.map(s => `<option value="${s.id}" ${s.id === T.symbol ? 'selected' : ''}>${esc(s.name)}</option>`).join('');
     $('#labTf').innerHTML = META.timeframes.map(t => `<option ${t === T.tf ? 'selected' : ''}>${t}</option>`).join('');
     $('#labBars').value = String(S.bars);
-    $('#labPanels').innerHTML = T.panels.map(p => `<span class="lab-chip on">${esc((KS.STUDIES[p] || {}).name || p)} <span class="x" data-rp="${p}">✕</span></span>`).join('');
-    $('#labAddPanel').innerHTML = '<option value="">＋ panel…</option>' + Object.entries(KS.STUDIES).filter(([k, d]) => d.pane === true && !d.custom && !T.panels.includes(k)).map(([k, d]) => `<option value="${k}">${esc(d.name)}</option>`).join('');
     $('#labShow').innerHTML = SHOW.map(([k, n]) => `<span class="lab-chip ${S.show[k] ? 'on' : ''}" data-sh="${k}">${n}</span>`).join('');
-    $$('[data-rp]').forEach(x => x.onclick = () => { T.panels = T.panels.filter(p => p !== x.dataset.rp); save(); bar(); draw(); });
     $$('[data-sh]').forEach(x => x.onclick = () => { S.show[x.dataset.sh] = !S.show[x.dataset.sh]; save(); bar(); if (markers) markers.setMarkers(marks()); layer && layer.update(); });
   }
   $('#labSym').onchange = e => { tab().symbol = e.target.value; save(); tabs(); loadTab(); };
   $('#labTf').onchange = e => { tab().tf = e.target.value; save(); tabs(); loadTab(); };
   $('#labBars').onchange = e => { S.bars = +e.target.value; save(); loadTab(); };
-  $('#labAddPanel').onchange = e => { if (e.target.value) { tab().panels.push(e.target.value); save(); bar(); draw(); } };
   $('#labScan').onclick = () => scan(true);
   $('#labScanAll').onclick = scanAll;
   $('#labCase').onclick = () => { if (!cur) return; pick = {}; $('#labChart').classList.add('picking'); hint('Klikni na sviečku, kde pohyb začal (Esc = zrušiť)'); };

@@ -735,6 +735,7 @@
   // height from the candles. Drag it by its title, resize it by the corner, drag its price axis to scale it.
   // s.float: true / false per indicator, undefined = the Add-ons switch (S.addons.float); s.box = {x, y, w, h} in % of the chart.
   function isFloat(s, def = KS.STUDIES[s.type]) {
+    return false; // floating windows removed (v60) – indicators always in panels
     if (!def || def.custom || def.pattern || s.overlay) return false;
     if (def.pane === true) return s.float ?? !!S.addons.float;
     return s.type === 'volume' && s.float === true;
@@ -841,7 +842,7 @@
     const ts = chart.timeScale();
     if (range) ts.setVisibleLogicalRange(range);
     else if (view.focus !== undefined) focusOn(view.focus);
-    else { const z = S.zoom; ts.applyOptions({ barSpacing: (z && z.bs) || S.look.candle.spacing }); if (z && Number.isFinite(z.ro) && z.ro < 0) ts.scrollToPosition(z.ro, false); else ts.scrollToRealTime(); }
+    else { const z = S.zoom; ts.applyOptions({ barSpacing: (z && z.bs) || S.look.candle.spacing }); ts.scrollToRealTime(); } // zoom kept, position back to the present
     ts.subscribeVisibleLogicalRangeChange(r => { if (r && r.from < 30) loadOlder(); syncFloats(r); zoomSave(); });
     if (units.some(u => u.fc)) requestAnimationFrame(() => { if (chart) { syncFloats(chart.timeScale().getVisibleLogicalRange()); floatCross(null); } });
     if (S.addons.follow && !range) followTick(true);
@@ -1303,8 +1304,6 @@
     document.body.classList.remove('tb-top', 'tb-bottom', 'tb-left', 'tb-right', 'tb-hidden'); document.body.classList.add(`tb-${S.toolbar}`); applySide();
     $('#bAuto').classList.toggle('on', S.auto.on);
     $('#symLabel').textContent = sym().name || S.symbol;
-    const t = TYPES.find(x => x[0] === S.type) || TYPES[0];
-    $('#typeLabel').textContent = t[1]; $('#typeIcon').textContent = t[2];
     $('#tfLabel').textContent = S.tf;
     fitToolbar();
   }
@@ -1347,9 +1346,6 @@
 
   $('#bSymbol').onclick = e => openMenu(e.currentTarget, META.symbols.map(s => `<div class="it ${s.id === S.symbol ? 'on' : ''}" data-s="${s.id}"><span class="ic">◆</span><span class="grow">${esc(s.name)}<br><small>${esc(s.desc)}</small></span></div>`).join(''),
     m => $$('[data-s]', m).forEach(x => x.onclick = () => { closeMenu(); setAndReload({ symbol: x.dataset.s }); }), { side: side() });
-  $('#bType').onclick = e => openMenu(e.currentTarget, TYPES.map(([k, n, ic]) => `<div class="it ${k === S.type ? 'on' : ''}" data-t="${k}"><span class="ic">${ic}</span><span class="grow">${n}</span>${k === 'renko' ? '<small>⚙ v Nastaveniach</small>' : ''}</div>`).join(''),
-    m => $$('[data-t]', m).forEach(x => x.onclick = () => {   // Renko / HA change the number of bars: start from the newest again
-      closeMenu(); const fresh = (x.dataset.t === 'renko') !== (S.type === 'renko'); S.type = x.dataset.t; save(); applyToolbar(); buildChart(fresh ? null : undefined); }), { side: side() });
   $('#bTf').onclick = e => openMenu(e.currentTarget, TF_GROUPS.map(([g, list]) => `<div class="sec">${g}</div><div class="tfgrid">${list.map(tf => `<div class="${tf === S.tf ? 'on' : ''}" data-tf="${tf}">${tf}</div>`).join('')}</div>`).join(''),
     m => $$('[data-tf]', m).forEach(x => x.onclick = () => { closeMenu(); setAndReload({ tf: x.dataset.tf }); }), { side: side(), cls: 'tfs' });
   $('#bDraw').onclick = e => {
@@ -1470,7 +1466,6 @@
         <div class="fld"><span>Krytie všetkého</span><span class="ctl">${[100, 80, 60, 40, 25].map(o => `<button class="btn sm" data-allo="${o}">${o} %</button>`).join('')}</span></div>
         <div class="fld"><span>Priehľadnosť celého indikátora</span><span class="op" style="width:250px"><input type="range" min="10" max="100" step="5" data-alpha value="${s.alpha ?? 100}"><b>${s.alpha ?? 100} %</b></span></div>
         <div class="sec2">Jednotlivo</div>` + lines.map(row).join('') + (fills.length ? '<div class="sec2">Výplne</div>' + fills.map(row).join('') : '') +
-        (def.pane === true || s.type === 'volume' ? `<div class="sec2">Panel</div><div class="fld"><span>🪟 Plávajúce okno (nezmenšuje sviečky)</span><select data-flt>${opts([['Podľa 🧩 Add-ons', ''], ['Áno – vlastné okno', '1'], ['Nie – panel / v grafe', '0']], s.float === undefined ? '' : s.float ? '1' : '0')}</select></div>` : '') +
         (def.pane === true ? `<div class="fld"><label class="ctl">${cb('data-ov', s.overlay)} Prekryť graf – priehľadne cez spodok grafu, bez vlastného panelu</label></div>
           ${s.overlay ? `<div class="fld"><span>Výška prekrytia</span><span class="op" style="width:250px"><input type="range" min="15" max="70" step="5" data-ovh value="${s.ovH || 30}"><b>${s.ovH || 30} %</b></span></div>`
             : `<div class="fld"><span>Umiestnenie panelu</span><select data-place>${opts([['⬇ Pod grafom', '0'], ['⬆ Nad grafom (hore)', '1']], s.above ? '1' : '0')}</select></div>`}` : '') +
@@ -3186,57 +3181,9 @@
   }
   $('#bCandles').onclick = e => candlesMenu(e.currentTarget);
 
-  // ---- 🎯 Buy / Sell scanner: one verdict per market and timeframe ----------------------------------------------------
-  // Votes: TradingView-like technical ratings 35 %, trend (EMA 50 / 200) 20 %, MACD histogram 20 %, RSI 10 %, a fresh live
-  // idea (trendline / level) 15 %. ≥ +20 % = BUY, ≤ −20 % = SELL. Stop 1.5 ATR, target 3 ATR (or the idea's own levels).
-  const SIG_TFS = ['5m', '15m', '1h', '4h'], SIG_W = { '5m': 1, '15m': 1.3, '1h': 1.6, '4h': 2 };
-  let sigRes = {}, sigBusy = false, sigAt = 0, sigSel = null; const sigCache = {};
+  // ---- buy / sell verdict per market and timeframe (MV.verdict) – used by Nexus ctx.signal (the 🎯 scanner window was removed in v60)
+  const sigCache = {};
   const verdict = (Dx, tf) => MV.verdict(Dx, tf, { tfSec: TF_SEC[tf], ideas: ideaOpts() });
-  async function runSig() {
-    if (sigBusy) return; sigBusy = true; paintSig();
-    const syms = (META.symbols || []).map(s => s.id), jobs = [];
-    for (const s of syms) for (const tf of SIG_TFS) jobs.push([s, tf]);
-    const worker = async () => { while (jobs.length) { const [s, tf] = jobs.shift();
-      try { const bars = (await fetchBars(s, tf, null, 600)).slice(0, -1); if (bars.length > 220) { const Dx = toD(bars); Dx.s = Dx.t.map(t => (SYM[s] && SYM[s].hours === 'gold' ? sessGold(t) : Math.floor(t / 86400))); sigRes[s + '|' + tf] = verdict(Dx, tf); } }
-      catch (e) { sigRes[s + '|' + tf] = { err: String(e.message || e) }; }
-      paintSig(); } };
-    await Promise.all([worker(), worker(), worker()]);
-    sigBusy = false; sigAt = Date.now(); paintSig();
-  }
-  const sigBadge = (v, big) => { if (!v) return '<span class="sg n">…</span>'; if (v.err) return '<span class="sg n" title="' + esc(v.err) + '">⚠</span>';
-    const p = Math.round(Math.abs(v.score) * 100); return `<span class="sg ${v.dir > 0 ? 'b' : v.dir < 0 ? 's' : 'n'}${big ? ' big' : ''}">${v.dir > 0 ? '🐂 BUY' : v.dir < 0 ? '🐻 SELL' : '— NEUTRÁL'} <small>${p} %</small></span>`; };
-  function sigAll(s) {
-    let w = 0, sc = 0; for (const tf of SIG_TFS) { const v = sigRes[s + '|' + tf]; if (v && !v.err) { sc += v.score * SIG_W[tf]; w += SIG_W[tf]; } }
-    if (!w) return null; sc /= w; return { score: sc, dir: sc >= 0.2 ? 1 : sc <= -0.2 ? -1 : 0 };
-  }
-  function paintSig() {
-    const d = $('.sig-dlg'); if (!d) return;
-    const syms = META.symbols || [], cur = sigAll(S.symbol);
-    $('.sig-now', d).innerHTML = `<b>${esc(sym().name)}</b> spolu (všetky timeframy): ${sigBadge(cur, true)} <span class="muted">${sigBusy ? 'skenujem…' : sigAt ? 'aktualizované ' + new Date(sigAt).toLocaleTimeString('sk-SK') : ''}</span>`;
-    $('.sig-t', d).innerHTML = `<tr><th>Trh</th>${SIG_TFS.map(tf => `<th>${tf}</th>`).join('')}<th>Spolu</th></tr>` + syms.map(s => `<tr class="${s.id === S.symbol ? 'cur' : ''}"><td>${esc(s.name)}</td>${SIG_TFS.map(tf => `<td data-sg="${s.id}|${tf}" class="${sigSel === s.id + '|' + tf ? 'sel' : ''}">${sigBadge(sigRes[s.id + '|' + tf])}</td>`).join('')}<td>${sigBadge(sigAll(s.id))}</td></tr>`).join('');
-    $$('[data-sg]', d).forEach(x => x.onclick = () => { sigSel = x.dataset.sg; paintSig(); });
-    const box = $('.sig-det', d), v = sigSel && sigRes[sigSel];
-    if (!v || v.err) { box.innerHTML = '<div class="muted">Klikni na políčko – uvidíš prečo, vstup, stop loss a cieľ.</div>'; return; }
-    const [s, tf] = sigSel.split('|'), dg = (SYM[s] || {}).digits ?? 2, f = x => (+x).toFixed(dg);
-    box.innerHTML = `<div class="sig-h">${esc((SYM[s] || {}).name || s)} ${tf} ${sigBadge(v, true)}</div>
-      <ul>${v.why.map(w => `<li class="${w.v > 0.1 ? 'up' : w.v < -0.1 ? 'dn' : ''}">${w.v > 0.1 ? '▲' : w.v < -0.1 ? '▼' : '•'} ${esc(w.txt)}</li>`).join('')}</ul>
-      ${v.dir ? `<div>Vstup ~ <b>${f(v.entry)}</b> · SL <b class="dn">${f(v.sl)}</b> · TP <b class="up">${f(v.tp)}</b> · R:R 1:${(Math.abs(v.tp - v.entry) / Math.abs(v.entry - v.sl)).toFixed(1)}${v.idea ? '' : ' (SL 1,5 ATR, TP 3 ATR)'}</div>` : '<div class="muted">Signály sa navzájom rušia – radšej počkaj.</div>'}
-      <div class="sig-b"><button class="btn sm" data-sgo>📈 Otvoriť graf</button>${v.dir ? `<button class="btn sm pri" data-sgt>${v.dir > 0 ? '🐂' : '🐻'} Pripraviť obchod v paneli</button>` : ''}</div>`;
-    $('[data-sgo]', box).onclick = () => { closeDialog(); if (s !== S.symbol || tf !== S.tf) setAndReload({ symbol: s, tf }); };
-    const t = $('[data-sgt]', box); if (t) t.onclick = () => { closeDialog(); if (s !== S.symbol || tf !== S.tf) setAndReload({ symbol: s, tf });
-      NEXUS.plan({ dir: v.dir, slD: Math.abs(v.entry - v.sl), tpD: Math.abs(v.tp - v.entry) }); toast(`${v.dir > 0 ? '🐂 BUY' : '🐻 SELL'} pripravený v obchodnom paneli – skontroluj SL / TP a potvrď ✔`); };
-  }
-  function sigDialog() {
-    openDialog(`<div class="dlg-h"><span>🎯 Buy / Sell skener</span><button class="ib" data-x>✕</button></div><div class="dlg-b">
-      <div class="sig-now"></div><div class="ar-tw"><table class="sig-t ar-t"></table></div><div class="sig-det"></div>
-      <div class="muted" style="font-size:11px;margin-top:8px">Hlasujú: Technicals 35 %, trend EMA 50/200 20 %, MACD 20 %, RSI 10 %, čerstvý nápad z čiar a úrovní 15 %. Nad +20 % = BUY, pod −20 % = SELL. „Spolu“ váži vyššie timeframy viac. Je to štatistika, nie istota – vždy použi stop loss.</div></div>
-      <div class="dlg-f"><button class="btn" data-sre>↻ Skenovať znova</button><span class="grow"></span><button class="btn pri" data-x>Hotovo</button></div>`, null, 'wide sig-dlg');
-    $$('.sig-dlg [data-x]').forEach(x => x.onclick = closeDialog);
-    $('.sig-dlg [data-sre]').onclick = () => runSig();
-    paintSig();
-    if (Date.now() - sigAt > 60000) runSig();
-  }
-  $('#bSig').onclick = () => sigDialog();
   $('#bFeat').onclick = () => featuresDialog();
 
   // ---- 🧩 Toolbar Add-ons: small extras of the chart, the first one follows the live price -------------------------------
@@ -3279,17 +3226,12 @@
       <div class="it sc-cfg ${SCR().on ? '' : 'dis'}"><span class="ic">↕</span><span class="grow">Výška grafu</span><select data-scrh>${[40, 50, 60, 75, 90, 100, 125, 150].map(v => `<option value="${v}" ${SCR().h === v ? 'selected' : ''}>${v} % okna</option>`).join('')}</select>
         <select data-scrc>${[1, 2, 3].map(v => `<option value="${v}" ${SCR().cols === v ? 'selected' : ''}>${v} ${v === 1 ? 'stĺpec' : 'stĺpce'}</option>`).join('')}</select>
         <select data-scrn>${[2, 3, 4, 5, 6, 7, 8, 9, 10].map(v => `<option value="${v}" ${S.layout.n === v ? 'selected' : ''}>${v} grafov</option>`).join('')}</select></div>
-      <div class="sec">🪟 Plávajúce indikátory</div>
-      <label class="it"><input type="checkbox" data-ad="float" ${A.float ? 'checked' : ''}><span class="grow"><b>Indikátory v plávajúcich oknách</b><br><small class="muted">MACD, RSI… nezmenšujú sviečky: okno presunieš za názov, veľkosť rohom ◢, mierku ťahaním po jeho cenovej osi (dvojklik = späť)</small></span></label>
-      ${studies.filter(s => !s.temp && (KS.STUDIES[s.type].pane === true || s.type === 'volume') && !KS.STUDIES[s.type].custom && !KS.STUDIES[s.type].pattern).map(s => `<label class="it fl-sub"><input type="checkbox" data-fls="${s.uid}" ${isFloat(s) ? 'checked' : ''} ${s.overlay ? 'disabled' : ''}><span class="grow">${esc(KS.STUDIES[s.type].label(s))}${s.overlay ? ' <small class="muted">(prekrýva graf)</small>' : s.float === undefined && s.type !== 'volume' ? ' <small class="muted">podľa hlavného prepínača</small>' : ''}</span></label>`).join('')}
-      <div class="it fl-op"><span class="ic">◐</span><span class="grow">Pozadie okien</span><input type="range" min="0" max="90" step="5" data-flbg value="${A.floatBg ?? 35}"><b>${A.floatBg ?? 35} %</b></div>
-      <div class="it" data-flarr><span class="ic">⊞</span><span class="grow">Zoradiť okná (dole vľavo)</span></div>
       <div class="sep"></div>
       <div class="it" data-adall><span class="ic">🔁</span><span class="grow">Tieto doplnky aj vo všetkých grafoch</span></div>
       <div class="it" data-adfeat><span class="ic">🎛</span><span class="grow">Všetky funkcie on / off…</span></div>`;
     const bind = m => {
       $$('[data-ad]', m).forEach(x => x.onchange = () => { const k = x.dataset.ad;
-        if (k === 'follow') setFollow(x.checked); else if (k === 'tfb') setTfBadge(x.checked); else if (k === 'scroll') setPageScroll(x.checked); else if (k === 'float') { A.float = x.checked; save(); buildChart(); toast(A.float ? '🪟 Indikátory v plávajúcich oknách – sviečky majú celú výšku' : 'Indikátory späť v paneloch pod grafom'); }
+        if (k === 'follow') setFollow(x.checked); else if (k === 'tfb') setTfBadge(x.checked); else if (k === 'scroll') setPageScroll(x.checked);
         else { A.always = x.checked; save(); followTick(true); } m.innerHTML = html(); bind(m); });
       bindCop(m, mm => { mm.innerHTML = html(); bind(mm); });
       $('[data-tfbs]', m).onchange = e => { tfB().size = +e.target.value; save(); paintTfBadge(); };
@@ -3298,9 +3240,6 @@
       sh.onchange = () => { S.layout.scrollH = +sh.value; save(); applyLayout(); };
       sc.onchange = () => { S.layout.scrollCols = +sc.value; save(); applyLayout(); };
       sn.onchange = () => { S.layout.n = +sn.value; save(); applyLayout(); };
-      $$('[data-fls]', m).forEach(x => x.onchange = () => { const s = studies.find(y => y.uid === x.dataset.fls); if (s) { s.float = x.checked; studiesChanged(); } m.innerHTML = html(); bind(m); });
-      const fb = $('[data-flbg]', m); if (fb) fb.oninput = () => { A.floatBg = +fb.value; fb.nextElementSibling.textContent = A.floatBg + ' %'; $('#chartWrap').style.setProperty('--fl-bg', (A.floatBg / 100).toFixed(2)); clearTimeout(fb.t); fb.t = setTimeout(save, 300); };
-      $('[data-flarr]', m).onclick = () => { closeMenu(); studies.forEach(s => { delete s.box; }); studiesChanged(); };
       $('[data-adback]', m).onclick = () => { closeMenu(); followPaused = false; if (chart) { chart.timeScale().scrollToRealTime(); main.priceScale().applyOptions({ autoScale: true }); } paintAddonsBtn(); };
       $('[data-adall]', m).onclick = () => { closeMenu(); applyAll('look', { addons: S.addons }); };
       $('[data-adfeat]', m).onclick = () => { closeMenu(); featuresDialog(); };
@@ -3366,7 +3305,6 @@
     const R = (g, k, name, on, set, cost, info, cfg) => ({ g, k, name, on: !!on, set, cost, info: info || '', cfg });
     const unitOf = s => units.find(u => u.s === s);
     return [
-      R('Indikátory', 'float', '🪟 Indikátory v plávajúcich oknách', S.addons.float, v => { S.addons.float = v; buildChart(); }, 0, `${units.filter(u => u.fc).length} v oknách`, () => addonsMenu($('#bAddons'))),
       R('Graf', 'cop', `🔆 Jas sviečok ${S.look.cop ?? 100} %`, (S.look.cop ?? 100) < 100, v => applyAll('cop', { cop: v ? 70 : 100 }), 0, 'vypnuté = plné farby; presety v 🕯 Sviečky / 🧩 Add-ons', () => candlesMenu($('#bCandles'))),
       R('Graf', 'scroll', '📜 Stránka grafov (rolovať nadol)', SCR().on, v => setPageScroll(v), 0, SCR().on ? `${S.layout.n} grafov · ${SCR().h} % výšky` : '', () => addonsMenu($('#bAddons'))),
       R('Graf', 'tfb', '⏱ Timeframe a odpočet sviečky', tfB().on, v => setTfBadge(v), 0, '', () => addonsMenu($('#bAddons'))),
@@ -3423,10 +3361,10 @@
 
   // ---- ⊞ every function in one place, by category; choose which buttons stay on the toolbar -------------------
   const FUNCS = [
-    ['Graf', [['bSymbol', '◆', 'Symbol', 'Vyber trh'], ['bType', '🕯', 'Typ grafu', 'Sviečky, Heikin Ashi, Renko…'], ['bTf', '⏱', 'Timeframe', '1 s až 1 mesiac'], ['bLayout', '▦', 'Rozloženie a plochy', '1–10 grafov, prepínanie plôch'], ['bAddons', '🧩', 'Toolbar Add-ons', 'Sledovať cenu a ďalšie doplnky · Alt+F'], ['saves', '💾', 'Uloženia', 'Ulož rozloženie pod názvom (s dátumom a časom), načítaj neskôr · Ctrl+S']]],
+    ['Graf', [['bSymbol', '◆', 'Symbol', 'Vyber trh'], ['bTf', '⏱', 'Timeframe', '1 s až 1 mesiac'], ['bLayout', '▦', 'Rozloženie a plochy', '1–10 grafov, prepínanie plôch'], ['bAddons', '🧩', 'Toolbar Add-ons', 'Sledovať cenu a ďalšie doplnky · Alt+F'], ['saves', '💾', 'Uloženia', 'Ulož rozloženie pod názvom (s dátumom a časom), načítaj neskôr · Ctrl+S']]],
     ['Kreslenie a text', [['bTools', '🧰', 'Tools', 'Kreslenie + text + indikátory v jednom menu · Alt+T'], ['bHideInd', '👁', 'Skryť indikátory', 'Skryje / zobrazí indikátory v tomto grafe · Alt+H'], ['bCandles', '🕯', 'Sviečky', 'Typ grafu, tvar a farby sviečok'], ['bDraw', '✎', 'Kreslenie', 'Čiary, Fibonacci, vzory, tvary'], ['bText', 'T', 'Text', 'Poznámky, pin, tabuľka, obrázok, nápad']]],
     ['Analýza', [['bInd', 'ƒx', 'Indikátory', 'RSI, MACD, kĺzavé priemery, vzory'], ['bFunc', '🧩', 'Funkcie', 'Čiary, objem, stratégie, pozadie podľa Technicals'], ['lines', '📐', 'Čiary', 'Auto trendové čiary a úrovne'], ['volume', '🫧', 'Objem', 'Bubliny, delta, tok obchodov'], ['strats', '⚡', 'Stratégie nápadov', 'Zapnúť / vypnúť, R:R, stop'], ['bAlgo', '🧠', 'Algo', 'Overené stratégie, test, živé signály'], ['area', '✂', 'Oblasť do učenia', 'Označ sviečky, ktoré už prebehli: štatistika + indikátory v číslach do Nexus Lab'],
-      ['tech', '📊', 'Technicals', 'Súhrn pre všetky timeframy (v Knižnici)'], ['bScan', '🔍', 'Skenovať', 'Hľadá vstupy na trhoch'], ['bSig', '🎯', 'Buy / Sell skener', 'Nákup alebo predaj? Verdikt pre každý trh a timeframe'], ['bFeat', '🎛', 'Prehľad funkcií', 'Všetko, čo je zapnuté – vypni / zapni a pozri, ako zaťažuje graf'], ['alerts', '🔔', 'RSI upozornenia', 'Napr. RSI 80 / 20 na 1 minúte'],
+      ['tech', '📊', 'Technicals', 'Súhrn pre všetky timeframy (v Knižnici)'], ['bScan', '🔍', 'Skenovať', 'Hľadá vstupy na trhoch'], ['bFeat', '🎛', 'Prehľad funkcií', 'Všetko, čo je zapnuté – vypni / zapni a pozri, ako zaťažuje graf'], ['alerts', '🔔', 'RSI upozornenia', 'Napr. RSI 80 / 20 na 1 minúte'],
       ['og', '🌱', 'NOL', 'Nexus Overgrown Lab – tretí grafový systém: trend na všetkých TF, kde sa začína pohyb'], ['script', '📜', 'Script', 'Roboty: Director skenuje, dáva signály, kladie príkazy'], ['bReplay', '⏯', 'Replay', 'Tréning na histórii'],
       ['lab', '🧪', 'Nexus Lab', 'Druhý grafový systém: karty, skener objemových pohybov, učenie'], ['elec', '🔌', 'Electricals', 'Štatistiky: čo sa stalo pri akej hodnote indikátorov']]],
     ['Obchod', [['nexus', '◆', 'Nexus', 'Účet, pozície, robot, nástenka'], ['ticket', '🐂', 'Obchodný panel', 'Býk = kúpiť, medveď = predať · SL, TP, čiastočné výstupy'], ['bIdea', '💡', 'Nápad', 'Alerty skenera a labelovanie']]],
@@ -4063,7 +4001,7 @@
     const def = KS.STUDIES[s.type];
     ctxMenu(ev, `<div class="sec">${esc(def.label(s))}</div>${item('cfg', '⚙', 'Nastavenia… (farby, dĺžka, štýl)')}${item('hide', '👁', 'Skryť')}${item('dup', '⧉', 'Duplikovať')}
       ${def.pane === true ? `<div class="sep"></div>${item('above', s.above ? '⬇' : '⬆', s.above ? 'Panel pod graf' : 'Panel nad graf')}${item('pup', '↑', 'Posunúť panel vyššie')}${item('pdn', '↓', 'Posunúť panel nižšie')}<div class="sep"></div>` : ''}
-      ${def.pane === true || s.type === 'volume' ? item('fl', '🪟', isFloat(s) ? 'Späť do panela (nie okno)' : 'Do plávajúceho okna') : ''}${def.pane === true ? item('ov', '◩', s.overlay ? 'Vlastný panel (neprekrývať graf)' : 'Prekryť graf priehľadne') : ''}${item('sall', '🔁', 'Tieto nastavenia na všetky grafy')}${item('def', '⭐', 'Uložiť ako predvolené')}${item('del', '🗑', 'Odstrániť')}<div class="sep"></div>${item('add', 'ƒx', 'Pridať ďalší indikátor…')}`, m => bindItems(m, {
+      ${def.pane === true ? item('ov', '◩', s.overlay ? 'Vlastný panel (neprekrývať graf)' : 'Prekryť graf priehľadne') : ''}${item('sall', '🔁', 'Tieto nastavenia na všetky grafy')}${item('def', '⭐', 'Uložiť ako predvolené')}${item('del', '🗑', 'Odstrániť')}<div class="sep"></div>${item('add', 'ƒx', 'Pridať ďalší indikátor…')}`, m => bindItems(m, {
       cfg: () => studySettings(s), hide: () => { s.visible = false; studiesChanged(); },
       dup: () => { studies.push(KS.normalize({ ...JSON.parse(JSON.stringify(s)), uid: undefined })); studiesChanged(); },
       def: () => { S.toolDefaults['study:' + s.type] = { inputs: s.inputs, plots: s.plots, tfs: s.tfs, out: s.out }; save(); toast('Uložené ako predvolené'); },

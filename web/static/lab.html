@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Nexus Lab</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 1l7 7-7 7-7-7z' fill='%2334d399'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="static/app.css?v=27">
-<link rel="stylesheet" href="static/lab.css?v=27">
+<link rel="stylesheet" href="static/app.css?v=60">
+<link rel="stylesheet" href="static/lab.css?v=60">
 </head>
 <body class="lab">
 <div id="labApp">
@@ -23,9 +23,6 @@
       <option value="1000">1 000 sviečok</option><option value="3000">3 000 sviečok</option><option value="5000">5 000 sviečok</option>
     </select>
     <span class="lab-sep"></span>
-    <span id="labPanels"></span>
-    <select id="labAddPanel" title="Pridať panel s indikátorom pod graf"></select>
-    <span class="lab-sep"></span>
     <span id="labShow"></span>
     <span class="grow"></span>
     <button class="btn sm" id="labCase" title="Označ na grafe začiatok a koniec pohybu – Lab si zapamätá všetky indikátory na jeho začiatku a bude hľadať podobné situácie">✂ Uložiť pohyb</button>
@@ -41,11 +38,11 @@
   </main>
 </div>
 <script src="lib/lightweight-charts-5.2.1.js"></script>
-<script src="static/studies.js?v=27"></script>
-<script src="static/autotl.js?v=27"></script>
-<script src="static/struct.js?v=27"></script>
-<script src="static/lab-core.js?v=27"></script>
-<script src="static/lab.js?v=27"></script>
+<script src="static/studies.js?v=60"></script>
+<script src="static/autotl.js?v=60"></script>
+<script src="static/struct.js?v=60"></script>
+<script src="static/lab-core.js?v=60"></script>
+<script src="static/lab.js?v=60"></script>
 <script>if (window.top !== window) { try { const P = parent.NX_page; if (P) document.addEventListener('click', e => { const a = e.target.closest('a[href]'); if (!a) return; const k = { './': null, 'lab': 'lab', 'overgrown': 'og' }[a.getAttribute('href')]; if (k === undefined) return; e.preventDefault(); P(k); }); } catch (e) {} }</script>
 </body>
 </html>
