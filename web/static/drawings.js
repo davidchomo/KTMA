@@ -768,7 +768,7 @@ const DR = (() => {
       const paint = () => {
         const el = openDialog(`<div class="dlg-h"><span>${esc(t.name)}</span><button class="ib" data-cancel>✕</button></div>
           <div class="dlg-b"><div class="tabs">${tabs.map(([k, n]) => `<span class="tab ${tab === k ? 'on' : ''}" data-tab="${k}">${n}</span>`).join('')}</div>${body()}</div>
-          <div class="dlg-f"><button class="btn" data-def>Uložiť ako predvolené</button><span class="grow"></span><button class="btn" data-cancel>Zrušiť</button><button class="btn pri" data-ok>OK</button></div>`, cancel);
+          <div class="dlg-f"><button class="btn" data-def>Uložiť ako predvolené</button>${UI.presetHtml('draw:' + d.type)}<span class="grow"></span><button class="btn" data-cancel>Zrušiť</button><button class="btn pri" data-ok>OK</button></div>`, cancel);
         $$('[data-tab]', el).forEach(x => x.onclick = () => { tab = x.dataset.tab; paint(); });
         $$('[data-k]', el).forEach(x => x.addEventListener(x.tagName === 'TEXTAREA' ? 'input' : 'change', () => {
           const k = x.dataset.k; d[k] = x.type === 'checkbox' ? x.checked : x.tagName === 'TEXTAREA' ? x.value : +x.value; changed();
@@ -797,6 +797,7 @@ const DR = (() => {
           const st = {}; for (const k of Object.keys(BASE).concat(['levels', 'profitColor', 'lossColor', 'dev'])) if (k in d && k !== 'text') st[k] = JSON.parse(JSON.stringify(d[k]));
           env.saveToolDefaults(d.type, st); UI.toast(`Uložené ako predvolené pre „${t.name}“`);
         };
+        UI.bindPreset(el, 'draw:' + d.type, () => { const st = {}; for (const k of Object.keys(BASE).concat(['levels', 'profitColor', 'lossColor', 'dev'])) if (k in d && k !== 'text') st[k] = d[k]; return st; }, v => { Object.assign(d, v); changed(); paint(); }, paint);
         $$('[data-cancel]', el).forEach(x => x.onclick = cancel);
         $('[data-ok]', el).onclick = closeDialog;
         const ta = $('textarea', el); if (ta && tab === 'text') { ta.focus(); ta.select(); }

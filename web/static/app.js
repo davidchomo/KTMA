@@ -1311,7 +1311,8 @@
     wrap.parentNode.insertBefore(cell, wrap); cell.appendChild(bar); cell.appendChild(wrap);
     bar.appendChild($('#tbLeft'));
     const div = $('.tb-div', tb); if (div) div.remove();
-    tb.insertBefore($('#bHideBar'), tb.firstChild);
+    const hb = document.createElement('button'); hb.className = 'tbtn sq'; hb.id = 'bHideBar2'; hb.innerHTML = '<span class="ic">▾</span>';
+    tb.insertBefore(hb, tb.firstChild); hb.onclick = () => toggleBar();
     if (S.cbar === undefined) S.cbar = false;
   }
   function toggleBar(on) {
@@ -1319,7 +1320,7 @@
     setTimeout(fitToolbar, 30);
   }
   function applyToolbar() {
-    if (!EMBED) { if (S.toolbar === 'hidden') S.toolbar = 'top'; document.body.classList.toggle('cb-off', !S.cbar); const h = $('#bHideBar'); if (h) { $('.ic', h).textContent = S.cbar ? '▴' : '▾'; h.title = S.cbar ? 'Skryť nástroje grafu 1 (Alt+P)' : 'Zobraziť nástroje grafu 1 (Alt+P)'; h.classList.toggle('on', !S.cbar); } }
+    if (!EMBED) { if (S.toolbar === 'hidden') S.toolbar = 'top'; document.body.classList.toggle('cb-off', !S.cbar); const h = $('#bHideBar2'); if (h) { $('.ic', h).textContent = S.cbar ? '▾' : '▴'; h.title = S.cbar ? 'Skryť panel nástrojov grafu 1 (Alt+P)' : 'Zobraziť panel nástrojov grafu 1 (Alt+P)'; } }
     document.body.classList.remove('tb-top', 'tb-bottom', 'tb-left', 'tb-right', 'tb-hidden'); document.body.classList.add(`tb-${S.toolbar}`); applySide();
     $('#bAuto').classList.toggle('on', S.auto.on);
     $('#symLabel').textContent = sym().name || S.symbol;
@@ -1497,7 +1498,7 @@
       const d = openDialog(`<div class="dlg-h"><span>${esc(def.name)} <small class="muted" style="font-weight:400">${esc(def.title)}</small></span><button class="ib" data-cancel>✕</button></div>
         <div class="dlg-b"><div class="tabs">${def.inputs.length ? `<span class="tab ${tab === 'in' ? 'on' : ''}" data-tab="in">Vstupy</span>` : ''}<span class="tab ${tab === 'st' ? 'on' : ''}" data-tab="st">Štýl</span>
         <span class="tab ${tab === 'vis' ? 'on' : ''}" data-tab="vis">Viditeľnosť</span></div>${body()}</div>
-        <div class="dlg-f"><button class="btn" data-defmenu>Predvolené ▾</button><button class="btn" data-sall title="Tieto nastavenia (farby, dĺžky, priehľadnosť…) dostane ${esc(def.name)} vo všetkých grafoch a plochách">🔁 Na všetky grafy</button><span class="grow"></span><button class="btn" data-cancel>Zrušiť</button><button class="btn pri" data-ok>OK</button></div>`, cancel);
+        <div class="dlg-f"><button class="btn" data-defmenu>Predvolené ▾</button><button class="btn" data-sall title="Tieto nastavenia (farby, dĺžky, priehľadnosť…) dostane ${esc(def.name)} vo všetkých grafoch a plochách">🔁 Na všetky grafy</button>${UI.presetHtml('study:' + s.type)}<span class="grow"></span><button class="btn" data-cancel>Zrušiť</button><button class="btn pri" data-ok>OK</button></div>`, cancel);
       $$('[data-tab]', d).forEach(x => x.onclick = () => { tab = x.dataset.tab; paint(); });
       $$('[data-in]', d).forEach(x => x.onchange = () => { const i = def.inputs.find(y => y.k === x.dataset.in);
         if (i.type === 'source') s.inputs[i.k] = x.value; else { const v = Math.min(i.max, Math.max(i.min, +x.value)); if (Number.isFinite(v)) s.inputs[i.k] = v; x.value = s.inputs[i.k]; } live(); });
@@ -1516,6 +1517,7 @@
       const flt = $('[data-flt]', d); if (flt) flt.onchange = () => { s.float = flt.value === '' ? undefined : flt.value === '1'; live(); };
       const oh = $('[data-ovh]', d); if (oh) oh.oninput = () => { s.ovH = +oh.value; oh.nextElementSibling.textContent = s.ovH + ' %'; live(); };
       $('[data-sall]', d).onclick = () => { closeDialog(); applyStudyAll(s); };
+      UI.bindPreset(d, 'study:' + s.type, () => studyStyle(s).set, v => { Object.assign(s, v); live(); paint(); }, paint);
       $$('[data-sw]', d).forEach(b => b.onclick = () => { const [k, two] = b.dataset.sw.split(':'), p = def.plots.find(x => x.k === k);
         const lineish = p.kind === 'line' || p.kind === 'level'; colorPopover(b, s.plots[k], { width: lineish, style: lineish }, live, two ? { color: 'color2' } : null); });
       $('[data-defmenu]', d).onclick = e => {
@@ -1612,7 +1614,7 @@
     const paint = () => {
       const d = openDialog(`<div class="dlg-h"><span>Nastavenia grafu</span><button class="ib" data-x>✕</button></div><div class="dlg-b">
         <div class="tabs">${[['bars', 'Sviečky'], ['canvas', 'Plátno'], ['legend', 'Legenda'], ['scale', 'Mierka'], ['cross', 'Kurzor'], ['time', 'Čas'], ['renko', 'Renko'], ['panel', 'Panel'], ['styles', '🖼 Štýly a pozadia'], ['lang', '🌐 Jazyk / Language'], ['data', 'Dáta']].map(([k, n]) => `<span class="tab ${tab === k ? 'on' : ''}" data-tab="${k}">${n}</span>`).join('')}</div>${body()}</div>
-        <div class="dlg-f"><button class="btn" data-reset>Predvolené</button><button class="btn" data-allc title="Sviečky, farby, pozadie, mriežka, kurzor, legenda a typ grafu aj vo všetkých ostatných grafoch a plochách">🔁 Na všetky grafy</button><span class="grow"></span><button class="btn pri" data-x>Hotovo</button></div>`, null, 'wide');
+        <div class="dlg-f"><button class="btn" data-reset>Predvolené</button><button class="btn" data-allc title="Sviečky, farby, pozadie, mriežka, kurzor, legenda a typ grafu aj vo všetkých ostatných grafoch a plochách">🔁 Na všetky grafy</button>${UI.presetHtml('look')}<span class="grow"></span><button class="btn pri" data-x>Hotovo</button></div>`, null, 'wide');
       $$('[data-tab]', d).forEach(x => x.onclick = () => { if (x.dataset.tab === 'styles') { closeDialog(); stylesDialog(); return; } tab = x.dataset.tab; paint(); });
       $$('[data-live]', d).forEach(x => x.onchange = () => { L[x.dataset.live] = +x.value; save(); buildChart(); });
       const lcS = $('[data-livec]', d), lcC = $('[data-livecc]', d);
@@ -1646,6 +1648,7 @@
       const gs = $('[data-gsync]', d); if (gs) gs.onclick = () => { L.gridH = { ...L.gridV }; save(); buildChart(); paint(); };
       sw('cross', C, null, { width: true, style: true }); sw('labelBg', C, { color: 'labelBg', opacity: '_ol' });
       const sy = $('[data-sync]', d); if (sy) sy.onclick = () => { Object.assign(L, { borderUp: L.up, wickUp: L.up, borderDown: L.down, wickDown: L.down }); save(); buildChart(); paint(); };
+      UI.bindPreset(d, 'look', lookNow, v => { lookPatch(v)(S); save(); applyBg(); applyBright(); applyToolbar(); applyView(); buildChart(); paint(); }, paint);
       $('[data-reset]', d).onclick = () => { S.look = JSON.parse(JSON.stringify(DEF.look)); S.crosshair = { ...DEF.crosshair }; S.renko = { ...DEF.renko }; save(); applyBg(); buildChart(); paint(); };
       $$('[data-x]', d).forEach(x => x.onclick = closeDialog);
     };
@@ -2110,8 +2113,9 @@
     const paint = () => {
       const d = openDialog(`<div class="dlg-h"><span>Auto trendové čiary · nastavenia</span><button class="ib" data-cancel>✕</button></div>
         <div class="dlg-b"><div class="tabs">${TABS.map(([k, n]) => `<span class="tab ${tab === k ? 'on' : ''}" data-tab="${k}">${n}</span>`).join('')}</div>${body()}</div>
-        <div class="dlg-f"><button class="btn" data-def>Uložiť ako predvolené</button><button class="btn" data-reset>Predvolené</button><button class="btn" data-aall title="Všetky nastavenia auto čiar (aj podpora, rezistencia, úrovne a hlavné čiary) na každý graf vo všetkých plochách">🔁 Na všetky grafy</button><span class="grow"></span><button class="btn" data-cancel>Zrušiť</button><button class="btn pri" data-ok>OK</button></div>`, cancel);
+        <div class="dlg-f"><button class="btn" data-def>Uložiť ako predvolené</button><button class="btn" data-reset>Predvolené</button><button class="btn" data-aall title="Všetky nastavenia auto čiar (aj podpora, rezistencia, úrovne a hlavné čiary) na každý graf vo všetkých plochách">🔁 Na všetky grafy</button>${UI.presetHtml('auto')}<span class="grow"></span><button class="btn" data-cancel>Zrušiť</button><button class="btn pri" data-ok>OK</button></div>`, cancel);
       const K = x => A[x.dataset.kind];
+      UI.bindPreset(d, 'auto', () => { const { on, ...r } = A; return r; }, v => { delete v.on; Object.assign(A, v); recalc(); paint(); }, paint);
       $$('[data-tab]', d).forEach(x => x.onclick = () => { tab = x.dataset.tab; paint(); });
       $$('[data-k]', d).forEach(x => x.onchange = () => { K(x)[x.dataset.k] = +x.value; redraw(); });
       $$('[data-kc]', d).forEach(x => x.onchange = () => { K(x)[x.dataset.kc] = x.checked; redraw(); });
@@ -2802,7 +2806,7 @@
   }
   function paneDefaults(L) {
     const ids = (META.symbols || []).map(s => s.id);
-    for (let i = 0; i < L.n - 1; i++) if (!L.panes[i]) L.panes[i] = { tf: PANE_TFS[i % PANE_TFS.length], symbol: ids[(i + 1) % Math.max(1, ids.length)] || S.symbol };
+    for (let i = 0; i < nTotal(L) - 1; i++) if (!L.panes[i]) L.panes[i] = { tf: PANE_TFS[i % PANE_TFS.length], symbol: ids[(i + 1) % Math.max(1, ids.length)] || S.symbol };
   }
   function applyLayout() {
     if (EMBED) return;
@@ -2813,12 +2817,12 @@
     const [cols, rows, span] = GRIDS[layoutKey(L)] || GRIDS[1];
     const scroll = pageScroll(), A = SCR();
     grid.classList.toggle('scroll', scroll);
-    if (scroll) { grid.style.gridTemplateColumns = `repeat(${A.cols || 1}, 1fr)`; grid.style.gridTemplateRows = ''; grid.style.gridAutoRows = (A.h || 75) + 'vh'; wrap.style.gridRow = ''; }
+    if (scroll) { scrollRows(grid, L, cols, rows); wrap.style.gridRow = span ? 'span 2' : ''; }
     else { const g = gridSizes(L, cols, rows); grid.style.gridTemplateColumns = g.c.map(v => +v.toFixed(2) + 'fr').join(' '); grid.style.gridTemplateRows = g.r.map(v => +v.toFixed(2) + 'fr').join(' '); grid.style.gridAutoRows = ''; wrap.style.gridRow = span ? 'span 2' : ''; }
     if (chart) chart.applyOptions({ handleScale: { mouseWheel: !scroll } });
     eachPane(w => w.NX_pageScroll && w.NX_pageScroll(scroll));
     if (grid.dataset.ws !== ws.id) { $$('iframe.pane', grid).forEach(f => f.remove()); grid.dataset.ws = ws.id; }
-    const want = Math.max(0, Math.min(9, L.n - 1)), frames = $$('iframe.pane', grid);
+    const want = Math.max(0, Math.min(15, nTotal(L) - 1)), frames = $$('iframe.pane', grid);
     frames.forEach((f, i) => { if (i >= want) f.remove(); });
     for (let i = frames.length; i < want; i++) {
       const p = L.panes[i], f = document.createElement('iframe');
@@ -2829,7 +2833,27 @@
     $('#bLayout').classList.toggle('on', L.n > 1 || S.workspaces.length > 1);
     setTimeout(fitToolbar, 50);
     requestAnimationFrame(paintSplits);
+    let ga = $('#gAdd');
+    if (scroll && !ga) {
+      ga = document.createElement('div'); ga.id = 'gAdd'; ga.className = 'no-chart'; document.body.appendChild(ga);
+      ga.innerHTML = '<button data-g="+" title="Pridať ďalší graf pod">＋ graf pod</button><button data-g="-" title="Odobrať posledný graf pod">−</button>';
+      ga.onclick = e => { const b = e.target.closest('[data-g]'); if (!b) return; const L = S.layout, add = b.dataset.g === '+';
+        L.more = Math.max(1, Math.min(16 - L.n, (L.more ?? 2) + (add ? 1 : -1))); save(); applyLayout();
+        if (add) setTimeout(() => { const g = $('#paneGrid'); if (g) g.scrollTo({ top: g.scrollHeight, behavior: 'smooth' }); }, 250); };
+    } else if (!scroll && ga) ga.remove();
   }
+  // scroll mode: the rows of the normal layout fill the screen exactly as without scrolling; S.layout.more charts follow below
+  const nTotal = L => L.n + (SCR(L).on ? (L.more ?? 2) : 0);
+  function scrollRows(grid, L, cols, rows) {
+    const g = gridSizes(L, cols, rows), gap = parseFloat(getComputedStyle(grid).rowGap) || 3, R = g.r.length, sum = g.r.reduce((a, b) => a + b, 0) || 1, H = grid.clientHeight || innerHeight, avail = H - gap * (R - 1);
+    grid.style.gridTemplateColumns = g.c.map(v => +v.toFixed(2) + 'fr').join(' ');
+    grid.style.gridTemplateRows = g.r.map(v => Math.max(150, Math.floor(avail * v / sum)) + 'px').join(' ');
+    grid.style.gridAutoRows = Math.max(200, Math.floor(avail / R)) + 'px';
+  }
+  const scrInfo = () => { try { return EMBED ? parent.NX_scrollInfo() : { on: !!SCR().on, more: S.layout.more ?? 2 }; } catch (e) { return { on: false, more: 2 }; } };
+  window.NX_scrollInfo = () => ({ on: !!SCR().on, more: S.layout.more ?? 2 });
+  window.NX_setScroll = (on, more) => { if (more !== undefined) S.layout.more = more; if (on !== undefined && on !== !!SCR().on) setPageScroll(on); else { save(); applyLayout(); } };
+  const setScroll = (on, more) => { if (EMBED) { try { parent.NX_setScroll(on, more); } catch (e) {} } else window.NX_setScroll(on, more); };
   // v62: drag the border between two charts to make them wider / narrower (columns) or taller / shorter (rows);
   // saved per workspace layout in S.layout.sz {k: layout key, c: [], r: []}; double click on a border = even again
   const expandT = t => String(t).replace(/repeat\((\d+),\s*([^)]+)\)/g, (m, n, v) => Array(+n).fill(v.trim()).join(' ')).trim().split(/\s+/).map(v => parseFloat(v) || 1);
@@ -2840,6 +2864,7 @@
   function paintSplits() {
     const grid = $('#paneGrid'); if (!grid || EMBED) return;
     $$('.gsplit', grid).forEach(x => x.remove());
+    if (grid.classList.contains('scroll')) { const [cols, rows] = GRIDS[layoutKey(S.layout)] || GRIDS[1]; scrollRows(grid, S.layout, cols, rows); }
     setTimeout(fitToolbar, 60);
     if (grid.classList.contains('scroll') || S.layout.n < 2) return;
     const cs = getComputedStyle(grid), cw = cs.gridTemplateColumns.split(' ').map(parseFloat), rh = cs.gridTemplateRows.split(' ').map(parseFloat), gap = parseFloat(cs.columnGap) || 3;
@@ -2888,7 +2913,7 @@
   // in the page of charts the mouse wheel scrolls the page; Ctrl + wheel zooms the chart under the mouse
   // the page of charts: each chart of the workspace full width and SCR().h % of the window high, the wheel scrolls down to the next one
   const SCR = (L = S.layout) => { const A = S.addons; return { on: !!(L.scroll ?? A.scroll), h: L.scrollH ?? A.scrollH ?? 75, cols: L.scrollCols ?? A.scrollCols ?? 1 }; };
-  function pageScroll() { if (EMBED) { try { return !!parent.NX_isPageScroll(); } catch (e) { return false; } } return !!(SCR().on && S.layout.n > 1); }
+  function pageScroll() { if (EMBED) { try { return !!parent.NX_isPageScroll(); } catch (e) { return false; } } return !!(SCR().on && nTotal(S.layout) > 1); }
   window.NX_isPageScroll = () => pageScroll();
   window.NX_pageScroll = on => { if (chart) chart.applyOptions({ handleScale: { mouseWheel: !on } }); };
   $('#chartWrap').addEventListener('wheel', e => {
@@ -2898,10 +2923,10 @@
   }, { passive: false, capture: true });
   function setPageScroll(on, L = S.layout) {
     L.scroll = on;
-    if (on && L.n < 2) { L.n = 3; L.two = 'h'; }
+    if (on && L.more === undefined) L.more = 2;
     if (L !== S.layout) { save(); return; }
     save(); applyLayout(); paintAddonsBtn();
-    toast(on ? `📜 Stránka grafov: ${S.layout.n} grafov pod sebou – roluj kolieskom, Ctrl + koliesko = zoom` : 'Stránka grafov vypnutá – grafy späť v mriežke');
+    toast(on ? `📜 Pod grafmi pribudlo ${S.layout.more} ďalších – roluj kolieskom nadol, Ctrl + koliesko = zoom` : 'Rolovanie vypnuté – len grafy na obrazovke');
   }
   const eachPane = fn => panes().forEach(f => { try { fn(f.contentWindow); } catch (e) {} });
   window.NX_paneChanged = (i, x) => {
@@ -3159,13 +3184,23 @@
   window.NX_syncAll = syncAll;
   // keys an extra chart re-reads from its saved state after 🔁 (NX_reloadState)
   const CH1_KEYS = ['studies', 'auto', 'range', 'fork', 'ideas', 'bubbles', 'tint', 'tradeMarks', 'look', 'bgImg', 'type', 'renko', 'crosshair', 'legend', 'hideStudies', 'addons'];
-  window.NX_reloadState = () => {
-    const st = LS.get(KEY, null); if (!st) return;
+  window.NX_reloadState = () => { const st = LS.get(KEY, null); if (st) adoptState(st); };
+  // two tabs of the app (or a tab left open) used to bring old settings back: each saves its own copy of the chart. Now a
+  // tab takes what the other one saved, so its next save carries the newest settings.
+  window.addEventListener('storage', e => {
+    if (e.key !== KEY || !e.newValue) return;
+    let st; try { st = JSON.parse(e.newValue); } catch (x) { return; }
+    if (!EMBED && Array.isArray(st.workspaces)) for (const w of st.workspaces) { const m = (S.workspaces || []).find(x => x.id === w.id); if (m && w.id !== S.wsId && w.own) m.own = w.own; }
+    if (!EMBED && st.wsId && st.wsId !== S.wsId) return;
+    clearTimeout(adoptT); adoptT = setTimeout(() => adoptState(st), 200);
+  });
+  let adoptT = null;
+  function adoptState(st) {
     for (const k of [...new Set([...LOOK_KEYS, ...CH1_KEYS])]) if (k in st) S[k] = DEF[k] && typeof DEF[k] === 'object' && !Array.isArray(DEF[k]) ? merge(DEF[k], st[k]) : st[k];
     studies = (S.studies || []).map(KS.normalize).filter(Boolean);
     tlKey = ''; stKey = ''; const b = $('#bAuto'); if (b) b.classList.toggle('on', !!S.auto.on);
     applyPanel(); applyBg(); applyBright(); applyToolbar(); applyView(); buildChart();
-  };
+  }
   function applyStudyAll(s) {
     const add = confirm(`Nastavenia ${KS.STUDIES[s.type].name} použiť vo všetkých grafoch.\n\nOK = pridať ${KS.STUDIES[s.type].name} aj do grafov, kde ešte nie je\nZrušiť = iba tam, kde už je`);
     applyAll('study', studyStyle(s), add);
@@ -3234,7 +3269,7 @@
     toast(`📊 ${v.toLocaleString('sk')} sviečok${barsAll ? ' vo všetkých grafoch' : ''}${v > 5000 ? ' – ak graf zaostáva, zníž počet' : ''}`);
   }
   function candlesMenu(anchor) {
-    const L = S.look, CS = L.candle;
+    const L = S.look, CS = L.candle; let SI = scrInfo();
     const html = () => `<div class="tl-head"><b>🕯 Sviečky</b><span class="muted">typ grafu, tvar, farby</span></div>
       <div class="sec">Typ grafu</div><div class="tl-grid">${TYPES.map(([k, n, ic]) => `<div class="tl-t ${k === S.type ? 'on' : ''}" data-ct="${k}"><span class="tl-ic">${ic}</span><small>${esc(n)}</small></div>`).join('')}</div>
       <div class="sec">Tvar sviečok</div><div class="tl-grid">${Object.entries(CANDLE_PRESETS).map(([k, [n, p]]) => `<div class="tl-t ${CS.preset === k ? 'on' : ''}" data-cpr="${k}"><span class="tl-ic">${shapeSvg(p)}</span><small>${esc(n)}</small></div>`).join('')}</div>
@@ -3243,6 +3278,15 @@
       <div class="cm-row"><label>Vlastný počet <input type="number" min="50" max="${BARS_MAX}" step="50" data-bnum value="${S.bars}" style="width:80px"></label>
         <label><input type="checkbox" data-ball ${barsAll ? 'checked' : ''}> vo všetkých grafoch</label></div>
       ${S.bars > 5000 ? '<div class="muted" style="padding:0 12px 6px;font-size:11px">⚠ Nad 5 000 sviečok sa indikátory a auto čiary počítajú dlhšie – pri viacerých grafoch môže graf zaostávať.</div>' : ''}
+      <div class="sec">⭐ Presety vzhľadu</div><div class="cm-row">${UI.presetHtml('look')}<small class="muted">sviečky, farby, pozadie – rovnaké vo všetkých grafoch</small></div>
+      <div class="sec">⏱ Timeframe a odpočet do konca sviečky</div>
+      <label class="it"><input type="checkbox" data-cadd="tfb" ${tfB().on ? 'checked' : ''}><span class="grow">Štítok s timeframe a odpočtom na grafe <small class="muted">(všetky grafy)</small></span></label>
+      <div class="it ${tfB().on ? '' : 'dis'}" style="cursor:default"><span class="ic">⏱</span><span class="grow">Veľkosť štítka</span><select data-tfbs>${[80, 100, 125, 150, 200].map(v => `<option value="${v}" ${(tfB().size || 100) === v ? 'selected' : ''}>${v} %</option>`).join('')}</select><button class="btn sm" data-tfbr title="Späť do pravého dolného rohu">↺</button></div>
+      <div class="sec">📡 Sledovať cenu</div>
+      <label class="it"><input type="checkbox" data-cadd="follow" ${S.addons.follow ? 'checked' : ''}><span class="grow">Graf sa posúva so živou cenou <small class="muted">· Alt+F</small></span></label>
+      <div class="sec">📜 Ďalšie grafy pod (rolovanie nadol)</div>
+      <label class="it"><input type="checkbox" data-cadd="scroll" ${SI.on ? 'checked' : ''}><span class="grow">Rolovať nadol na ďalšie grafy<br><small class="muted">grafy na obrazovke ostanú rovnaké, pod nimi pribudnú ďalšie · koliesko = rolovať, Ctrl + koliesko = zoom</small></span></label>
+      <div class="it ${SI.on ? '' : 'dis'}" style="cursor:default"><span class="ic">＋</span><span class="grow">Počet grafov pod nimi</span><select data-scrmore>${[1, 2, 3, 4, 5, 6, 8, 10, 12].map(v => `<option value="${v}" ${SI.more === v ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
       ${copHtml()}
       <div class="sec">Farby</div><div class="tl-grid">${CANDLE_COLORS.map(([n, u, d], k) => `<div class="tl-t ${L.up === u && L.down === d ? 'on' : ''}" data-ccol="${k}"><span class="tl-ic"><i class="cc-sw" style="background:${u}"></i><i class="cc-sw" style="background:${d}"></i></span><small>${esc(n)}</small></div>`).join('')}</div>
       <div class="cm-row"><label>▲ rast <input type="color" data-cc="up" value="${L.up}"></label><label>▼ pokles <input type="color" data-cc="down" value="${L.down}"></label>
@@ -3252,7 +3296,7 @@
         <label>telo <input type="number" min="5" max="100" data-csq="body" value="${CS.body}" style="width:52px"> %</label><label>knôt <input type="number" min="1" max="${CS_LIM.wick[1]}" data-csq="wick" value="${CS.wick}" style="width:46px"> px</label></div>
       <div class="it" data-cset><span class="ic">⚙</span><span class="grow">Všetky nastavenia sviečok (hrúbka, knôty, zaoblenie, rozostup)…</span></div>
       <div class="it" data-allc><span class="ic">🔁</span><span class="grow">Použiť sviečky, farby a pozadie na všetky grafy</span></div>`;
-    const re = m => { m.innerHTML = html(); bind(m); };
+    const re = m => { SI = scrInfo(); m.innerHTML = html(); bind(m); };
     const bind = m => {
       $$('[data-ct]', m).forEach(x => x.onclick = () => { const k = x.dataset.ct, fresh = (k === 'renko') !== (S.type === 'renko'); S.type = k; save(); applyToolbar(); buildChart(fresh ? null : undefined); re(m); });
       $$('[data-cpr]', m).forEach(x => x.onclick = () => { Object.assign(CS, CANDLE_PRESETS[x.dataset.cpr][1], { preset: x.dataset.cpr }); save(); buildChart(); chart.timeScale().applyOptions({ barSpacing: CS.spacing }); re(m); });
@@ -3266,6 +3310,11 @@
       const bn = $('[data-bnum]', m); bn.onchange = () => { setBars(+bn.value); re(m); };
       $('[data-ball]', m).onchange = e => { barsAll = e.target.checked; if (barsAll) syncAll('bars'); };
       bindCop(m, re);
+      UI.bindPreset(m, 'look', lookNow, v => { lookPatch(v)(S); save(); applyBg(); applyBright(); applyToolbar(); applyView(); buildChart(); re(m); }, () => re(m));
+      $$('[data-cadd]', m).forEach(x => x.onchange = () => { const k = x.dataset.cadd; if (k === 'tfb') setTfBadge(x.checked); else if (k === 'follow') setFollow(x.checked); else setScroll(x.checked); re(m); });
+      const tbs = $('[data-tfbs]', m); if (tbs) tbs.onchange = () => { tfB().size = +tbs.value; save(); paintTfBadge(); };
+      const tbr = $('[data-tfbr]', m); if (tbr) tbr.onclick = () => { const B = tfB(); B.x = B.y = null; save(); placeTfBadge(); };
+      const smo = $('[data-scrmore]', m); if (smo) smo.onchange = () => { setScroll(undefined, +smo.value); re(m); };
       $('[data-allc]', m).addEventListener('click', () => closeMenu());
     };
     openMenu(anchor, html(), bind, { side: side(), cls: 'tools-menu' });
@@ -3397,9 +3446,9 @@
     const unitOf = s => units.find(u => u.s === s);
     return [
       R('Graf', 'cop', `🔆 Jas sviečok ${S.look.cop ?? 100} %`, (S.look.cop ?? 100) < 100, v => applyAll('cop', { cop: v ? 70 : 100 }), 0, 'vypnuté = plné farby; presety v 🕯 Sviečky / 🧩 Add-ons', () => candlesMenu($('#bCandles'))),
-      R('Graf', 'scroll', '📜 Stránka grafov (rolovať nadol)', SCR().on, v => setPageScroll(v), 0, SCR().on ? `${S.layout.n} grafov · ${SCR().h} % výšky` : '', () => addonsMenu($('#bAddons'))),
-      R('Graf', 'tfb', '⏱ Timeframe a odpočet sviečky', tfB().on, v => setTfBadge(v), 0, '', () => addonsMenu($('#bAddons'))),
-      R('Graf', 'follow', '📡 Sledovať cenu (graf ide s cenou)', S.addons.follow, v => setFollow(v), 0, S.addons.follow ? (S.addons.always ? 'vráti sa aj po odscrollovaní' : 'pri odscrollovaní sa pozastaví') : '', () => addonsMenu($('#bAddons'))),
+      R('Graf', 'scroll', '📜 Stránka grafov (rolovať nadol)', SCR().on, v => setPageScroll(v), 0, SCR().on ? `${S.layout.n} grafov · ${SCR().h} % výšky` : '', () => candlesMenu($('#bCandles'))),
+      R('Graf', 'tfb', '⏱ Timeframe a odpočet sviečky', tfB().on, v => setTfBadge(v), 0, '', () => candlesMenu($('#bCandles'))),
+      R('Graf', 'follow', '📡 Sledovať cenu (graf ide s cenou)', S.addons.follow, v => setFollow(v), 0, S.addons.follow ? (S.addons.always ? 'vráti sa aj po odscrollovaní' : 'pri odscrollovaní sa pozastaví') : '', () => candlesMenu($('#bCandles'))),
       R('Graf', 'live', 'Živá cenová čiara', S.look.lastLine, v => { S.look.lastLine = v; buildChart(); }, 0, `hrúbka ${S.look.liveW || 2} px`, () => settings('scale')),
       R('Graf', 'legend', 'Legenda (názvy a hodnoty)', !S.look.hideLegend, v => setView({ legend: v }), 0),
       R('Graf', 'photo', 'Pozadie – fotka / kreslená scéna', !!bgUrl(), v => { if (v) { if (S.bgImg.prevId) S.bgImg.id = S.bgImg.prevId; else return stylesDialog(); } else { S.bgImg.prevId = S.bgImg.id; S.bgImg.id = 'none'; S.bgImg.auto = false; } applyBg(); buildChart(); }, 1, S.bgImg.id !== 'none' ? S.bgImg.id : '', () => stylesDialog()),
@@ -3452,7 +3501,7 @@
 
   // ---- ⊞ every function in one place, by category; choose which buttons stay on the toolbar -------------------
   const FUNCS = [
-    ['Graf', [['bSymbol', '◆', 'Symbol', 'Vyber trh'], ['bTf', '⏱', 'Timeframe', '1 s až 1 mesiac'], ['bLayout', '▦', 'Rozloženie a plochy', '1–10 grafov, prepínanie plôch'], ['bAddons', '🧩', 'Toolbar Add-ons', 'Sledovať cenu a ďalšie doplnky · Alt+F'], ['saves', '💾', 'Uloženia', 'Ulož rozloženie pod názvom (s dátumom a časom), načítaj neskôr · Ctrl+S']]],
+    ['Graf', [['bSymbol', '◆', 'Symbol', 'Vyber trh'], ['bTf', '⏱', 'Timeframe', '1 s až 1 mesiac'], ['bLayout', '▦', 'Rozloženie a plochy', '1–10 grafov, prepínanie plôch'], ['saves', '💾', 'Uloženia', 'Ulož rozloženie pod názvom (s dátumom a časom), načítaj neskôr · Ctrl+S']]],
     ['Kreslenie a text', [['bHideInd', '👁', 'Skryť indikátory', 'Skryje / zobrazí indikátory v tomto grafe · Alt+H'], ['bCandles', '🕯', 'Sviečky', 'Typ grafu, tvar a farby sviečok'], ['bDraw', '✎', 'Kreslenie', 'Čiary, Fibonacci, vzory, tvary'], ['bText', 'T', 'Text', 'Poznámky, pin, tabuľka, obrázok, nápad']]],
     ['Analýza', [['bInd', 'ƒx', 'Indikátory', 'RSI, MACD, kĺzavé priemery, vzory'], ['bFunc', '🧩', 'Funkcie', 'Čiary, objem, stratégie, pozadie podľa Technicals'], ['lines', '📐', 'Čiary', 'Auto trendové čiary a úrovne'], ['volume', '🫧', 'Objem', 'Bubliny, delta, tok obchodov'], ['strats', '⚡', 'Stratégie nápadov', 'Zapnúť / vypnúť, R:R, stop'], ['bAlgo', '🧠', 'Algo', 'Overené stratégie, test, živé signály'], ['area', '✂', 'Oblasť do učenia', 'Označ sviečky, ktoré už prebehli: štatistika + indikátory v číslach do Nexus Lab'],
       ['tech', '📊', 'Technicals', 'Súhrn pre všetky timeframy (v Knižnici)'], ['bScan', '🔍', 'Skenovať', 'Hľadá vstupy na trhoch'], ['bFeat', '🎛', 'Prehľad funkcií', 'Všetko, čo je zapnuté – vypni / zapni a pozri, ako zaťažuje graf'], ['alerts', '🔔', 'RSI upozornenia', 'Napr. RSI 80 / 20 na 1 minúte'],
@@ -3463,7 +3512,7 @@
     ['Vzhľad', [['bSettings', '⚙', 'Nastavenia', 'Graf, panel, jas'], ['styles', '🖼', 'Štýly', 'Fotky, videá, animácie, témy (aj v Nastaveniach)'], ['bFull', '⛶', 'Celá obrazovka', 'F11'], ['bUndo', '↶', 'Späť', 'Ctrl+Z'], ['bRedo', '↷', 'Znova', 'Ctrl+Y']]],
     ['Vzdelávanie', [['bLib', '📚', 'Knižnica', 'Formácie, stratégie, tipy']]],
   ];
-  function applyHiddenButtons() { const H = S.panel.hide || []; $$('#toolbar .tbtn, #chartBar .tbtn').forEach(b => { if (b.id !== 'bAll' && b.id !== 'bIdea') b.style.display = H.includes(b.id) ? 'none' : ''; }); fitToolbar(); }
+  function applyHiddenButtons() { const H = S.panel.hide || []; $$('#toolbar .tbtn, #chartBar .tbtn').forEach(b => { if (!['bAll', 'bIdea', 'bAddons'].includes(b.id)) b.style.display = H.includes(b.id) ? 'none' : ''; }); fitToolbar(); }
   $('#bAll').onclick = e => {
     const html = () => `<div class="all-head"><b>Všetky funkcie</b><span class="muted">☆ = tlačidlo je v paneli</span></div>
       ${FUNCS.map(([cat, list]) => `<div class="sec">${cat}</div><div class="all-grid">${list.map(([id, ic, n, hint]) => { const onBar = id.startsWith('b') && !(S.panel.hide || []).includes(id);
@@ -3589,7 +3638,7 @@
     [['--wd-bg', 1], ['--wd-acc', 2], ['--wd-on', 3], ['--wd-tx', 4]].forEach(([v, i]) => d.style.setProperty(v, T[i]));
     d.style.zoom = D.size / 100;
     d.className = `no-chart dock-${D.mode}${!docked && D.vertical ? ' vert' : ''}${D.min ? ' mini' : ''}${dockNames(D) ? '' : ' nonames'}${D.theme === 'light' ? ' light' : ''}`;
-    d.innerHTML = `${docked ? '' : '<span class="ws-grip" data-grip title="Potiahni a presuň · pravý klik = nastavenia">⋮⋮</span>'}${S.workspaces.map((w, i) => `<button data-dws="${w.id}" class="${w.id === S.wsId && !pageOn ? 'on' : ''}" title="${esc(w.name)} · Alt+${i + 1}${w.clean ? ' · čistý graf' : ''} · potiahni = zmeniť poradie · pravý klik = možnosti plochy"><b>${i + 1}</b><span>${w.clean ? '◻ ' : ''}${esc(w.name)}</span><small>${w.layout.n}▦</small></button>`).join('')}
+    d.innerHTML = `${docked ? '' : '<span class="ws-grip" data-grip title="Potiahni a presuň · pravý klik = nastavenia">⋮⋮</span>'}${S.workspaces.map((w, i) => `<button data-dws="${w.id}" class="${w.id === S.wsId && !pageOn ? 'on' : ''}" title="${esc(w.name)} · Alt+${i + 1}${w.clean ? ' · čistý graf' : ''} · potiahni = zmeniť poradie · pravý klik = možnosti plochy"><b>${i + 1}</b><span>${w.clean ? '◻ ' : ''}${esc(w.name)}</span></button>`).join('')}
       <button data-dadd title="Nová plocha">＋</button>${Object.entries(PAGES).map(([k, p]) => `<button data-dpg="${k}" class="${pageOn === k ? 'on' : ''}" title="${p[1]} – otvorí sa tu ako karta · stredné tlačidlo myši = nová karta prehliadača"><b>${p[0]}</b><span>${p[1]}</span></button>`).join('')}
       <button data-dcfg title="Veľkosť, farby, umiestnenie (karty hore / v bočnom paneli)">⚙</button>${docked ? '' : `<button data-drot title="Otočiť (vodorovne / zvislo)">⤾</button><button data-dmin title="Zbaliť / rozbaliť">${D.min ? '▸' : '–'}</button>`}<button data-dhide title="Skryť prepínač plôch (vrátiš ho v ▦ menu)">✕</button>${D.mode === 'side' ? '<span class="ws-rz" data-dwrz title="Potiahni = šírka panela (text ostáva rovnaký) · dvojklik = automatická šírka"></span>' : ''}`;
     placeDock();

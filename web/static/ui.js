@@ -183,6 +183,33 @@ const UI = (() => {
     t.textContent = text; t.classList.add('show');
     clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms);
   }
-  return { $, $$, esc, LS, PALETTE, openMenu, closeMenu, place, openDialog, closeDialog, cancelDialog, dialogOpen, edges,
+  // ⭐ presets: named sets of settings (indicators, auto lines, drawings, chart look) – one list for every chart and workspace
+  const PRE_KEY = (/^v[0-9]+$/.test(location.pathname.split('/')[1] || '') ? 'nx2' + location.pathname.split('/')[1] : 'nx2') + ':presets';
+  const preAll = () => { try { return JSON.parse(localStorage.getItem(PRE_KEY)) || {}; } catch (e) { return {}; } };
+  function presetHtml(sc) {
+    const l = preAll()[sc] || [];
+    return `<select class="sm pre-sel" data-preset title="Presety – uložené nastavenia, rovnaké vo všetkých grafoch a plochách"><option value="">⭐ Presety${l.length ? ' (' + l.length + ')' : ''}</option>${l.map((p, i) => `<option value="${i}">▸ ${esc(p.name)}</option>`).join('')}<option value="+">＋ Uložiť aktuálne ako preset…</option>${l.length ? '<option value="-">🗑 Zmazať preset…</option>' : ''}</select>`;
+  }
+  function bindPreset(root, sc, get, set, repaint) {
+    const s = $('[data-preset]', root); if (!s) return;
+    s.onclick = e => e.stopPropagation();
+    s.onchange = () => {
+      const v = s.value; s.value = '';
+      const all = preAll(), l = all[sc] || (all[sc] = []), put = () => localStorage.setItem(PRE_KEY, JSON.stringify(all));
+      if (v === '+') {
+        const name = (prompt('Názov presetu:', `Preset ${l.length + 1}`) || '').trim(); if (!name) return;
+        const p = { name, data: JSON.parse(JSON.stringify(get())) }, i = l.findIndex(x => x.name === name);
+        if (i >= 0) l[i] = p; else l.push(p); put(); toast(`⭐ Preset „${name}“ uložený`); if (repaint) repaint(); return;
+      }
+      if (v === '-') {
+        const name = (prompt('Ktorý preset zmazať? Napíš jeho názov:\n' + l.map(p => '• ' + p.name).join('\n'), l.length === 1 ? l[0].name : '') || '').trim();
+        const i = l.findIndex(x => x.name === name); if (i < 0) return;
+        l.splice(i, 1); put(); toast(`🗑 Preset „${name}“ zmazaný`); if (repaint) repaint(); return;
+      }
+      const p = v === '' ? null : l[+v];
+      if (p) { set(JSON.parse(JSON.stringify(p.data))); toast(`⭐ ${p.name}`); }
+    };
+  }
+  return { presetHtml, bindPreset, $, $$, esc, LS, PALETTE, openMenu, closeMenu, place, openDialog, closeDialog, cancelDialog, dialogOpen, edges,
            colorPopover, closePop, swatch, opts, toast, rgba };
 })();
