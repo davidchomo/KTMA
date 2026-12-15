@@ -258,9 +258,24 @@
     if (!main) return;
     const L = S.look, b = disp && disp.length ? disp[disp.length - 1] : null; if (!b) return;
     const c = liveCol(), o = { price: b.close, color: rgba(c, L.liveLineOp ?? 70), lineWidth: L.liveW || 2, lineStyle: L.liveStyle ?? 0, lineVisible: L.lastLine !== false,
-      axisLabelVisible: L.liveLbl !== false, axisLabelColor: rgba(c, L.liveLblOp ?? 35), axisLabelTextColor: L.liveTx || '#ffffff', title: '' };
+      axisLabelVisible: false, title: '' };
     try { if (!livePL) livePL = main.createPriceLine(o); else livePL.applyOptions(o); } catch (e) { livePL = null; }
+    liveNow = { price: b.close, c }; paintLiveLbl();
   }
+  let liveNow = null, liveEl = null, lblN = 0;
+  function paintLiveLbl() {
+    const L = S.look;
+    if (!liveEl || !liveEl.isConnected) { liveEl = document.createElement('div'); liveEl.className = 'live-lbl'; el.appendChild(liveEl); }
+    let y = null, W = 0, sw = 0;
+    try { if (chart && main && liveNow && L.liveLbl !== false) { y = main.priceToCoordinate(liveNow.price); W = chart.paneSize(mainIdx).width; sw = chart.priceScale('right').width(); } } catch (e) { y = null; }
+    if (y === null || y < 0 || !sw) { liveEl.style.display = 'none'; return; }
+    const H = chart.paneSize(mainIdx).height; if (y > H) { liveEl.style.display = 'none'; return; }
+    const txt = main.priceFormatter().format(liveNow.price);
+    if (liveEl.textContent !== txt) liveEl.textContent = txt;
+    Object.assign(liveEl.style, { display: '', left: W + 1 + 'px', width: sw - 1 + 'px', top: Math.round(mainTop() + y) + 'px',
+      background: rgba(liveNow.c, L.liveLblOp ?? 35), color: L.liveTx || '#ffffff' });
+  }
+  (function lblLoop() { if (++lblN % 2 === 0) paintLiveLbl(); requestAnimationFrame(lblLoop); })();
   function liveCol() {
     const L = S.look; if (L.liveColor !== 'dir') return L.liveColor || LIVE_DEF;
     const b = disp && disp.length ? disp[disp.length - 1] : null;
@@ -1239,6 +1254,17 @@
         g.addEventListener('pointermove', mv); g.addEventListener('pointerup', up); g.addEventListener('pointercancel', up);
       });
     });
+  }
+  {
+    let idleAt = Date.now();
+    ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchstart'].forEach(t => window.addEventListener(t, () => { idleAt = Date.now(); }, { capture: true, passive: true }));
+    setInterval(() => {
+      if (Date.now() - idleAt < 120000 || dialogOpen()) return;
+      idleAt = Date.now();
+      if (chart && main && !view.replay) { chart.timeScale().scrollToRealTime(); main.priceScale().applyOptions({ autoScale: true }); }
+      if (!EMBED) { if (S.cbar) toggleBar(false); }
+      else if (S.toolbar !== 'hidden') { S.lastToolbar = S.toolbar; S.toolbar = 'hidden'; save(); applyToolbar(); }
+    }, 10000);
   }
   if (window.ResizeObserver) { let ovT = null; new ResizeObserver(() => { clearTimeout(ovT); ovT = setTimeout(paintOvGrips, 80); }).observe(el); }
   applyLegendScale();
@@ -4232,7 +4258,7 @@
     const L = S.look, before = Object.fromEntries(LIVE_KEYS.map(k => [k, L[k]]));
     const sl = (k, def, n) => `<div class="fld"><span>${n}</span><span class="op" style="width:230px"><input type="range" min="0" max="100" step="5" data-lv="${k}" value="${L[k] ?? def}"><b>${L[k] ?? def} %</b></span></div>`;
     const body = () => `<div class="fld"><span>Farba</span><span class="ctl lv-cols">${LIVE_COLORS.map(([v, n]) => `<button class="lv-c ${(L.liveColor || '') === v ? 'on' : ''}" data-lc="${v}" title="${n}" style="background:${v === 'dir' ? 'linear-gradient(90deg,#00c896 50%,#ff3b4e 50%)' : v || LIVE_DEF}"></button>`).join('')}<input type="color" data-lcc value="${/^#/.test(L.liveColor || '') ? L.liveColor : LIVE_DEF}" title="Vlastná farba"></span></div>
-      ${sl('liveLblOp', 35, 'Štítok ceny na mierke – sýtosť')}${sl('liveLineOp', 70, 'Čiara – sýtosť')}
+      ${sl('liveLblOp', 35, 'Farba štítku ceny na mierke (0 % = bez farby)')}${sl('liveLineOp', 70, 'Čiara – sýtosť')}
       <div class="fld"><span>Hrúbka a štýl čiary</span><span class="ctl"><select data-ls="liveW">${[1, 2, 3, 4].map(w => `<option value="${w}" ${(L.liveW || 2) === w ? 'selected' : ''}>${w} px</option>`).join('')}</select><select data-ls="liveStyle">${[['plná', 0], ['bodkovaná', 1], ['čiarkovaná', 2], ['dlhé čiarky', 3]].map(([n, v]) => `<option value="${v}" ${(L.liveStyle ?? 0) === v ? 'selected' : ''}>${n}</option>`).join('')}</select></span></div>
       <div class="fld"><span>Text na štítku</span><span class="ctl"><select data-ls="liveTx">${[['#ffffff', 'biely'], ['#d1d4dc', 'svetlosivý'], ['#131722', 'tmavý']].map(([v, n]) => `<option value="${v}" ${(L.liveTx || '#ffffff') === v ? 'selected' : ''}>${n}</option>`).join('')}</select></span></div>
       <div class="fld"><label class="ctl"><input type="checkbox" data-lb="lastLine" ${L.lastLine !== false ? 'checked' : ''}> Čiara aktuálnej ceny</label><label class="ctl"><input type="checkbox" data-lb="liveLbl" ${L.liveLbl !== false ? 'checked' : ''}> Cena na mierke</label></div>`;

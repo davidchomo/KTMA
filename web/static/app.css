@@ -1295,3 +1295,6 @@ body.dock-on #bHideBar2, body.dock-on #showTop { display: none !important; }
 /* v70: plain hammer icon for Nástroje */
 #bKit .kit-ic { display: block; opacity: .85; }
 #bKit:hover .kit-ic { opacity: 1; }
+
+/* v72: our own live price label on the price scale (its background can be fully see-through) */
+.live-lbl { position: absolute; z-index: 4; height: 18px; line-height: 18px; margin-top: -9px; padding-left: 6px; font: 12px/18px -apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif; pointer-events: none; white-space: nowrap; border-radius: 2px; }
