@@ -32,6 +32,8 @@ const NEXUS = (() => {
   const pnlOf = (p, price) => (Number.isFinite(price) ? (price - p.entry) * p.dir * p.lots * (LOT[p.symbol] || 1) : NaN);
   const when = t => new Date(t).toLocaleString('sk-SK', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
+  // v67: the site is for charts only – no paper account, positions, history, buy / sell, robot or scripts (the saved data stays untouched)
+  const CHARTS_ONLY = true;
   // ---- paper account -------------------------------------------------------------------------------
   // several paper accounts; the highlighted one gets the new trades (the old single account becomes the first one)
   function A() {
@@ -319,7 +321,7 @@ const NEXUS = (() => {
         ${p.src === 'robot' || p.src === 'algo' ? `<div class="pc-note">${p.src === 'algo' ? '🧠' : '🤖'} ${esc(p.note || 'robot')}</div>` : ''}${p.by && p.by !== me() ? `<div class="pc-note">👤 otvoril ${esc(p.by)}</div>` : ''}</div>`;
   }
   function paintCards() {
-    if (!layer) return;
+    if (!layer || CHARTS_ONLY) return;
     const C = CC(), list = shownPositions(), ids = new Set(list.map(p => p.id));
     $$('.pcard', layer).forEach(el => { if (!ids.has(el.dataset.id)) el.remove(); });
     list.forEach((p, i) => {
@@ -711,7 +713,7 @@ const NEXUS = (() => {
   }
   function placeQuick() { if (!qtEl) return; const Q = QT(), w = qtEl.offsetWidth || 330; qtEl.style.left = Math.max(0, Math.min(innerWidth - 80, Q.x ?? innerWidth / 2 - w / 2)) + 'px'; qtEl.style.top = Math.max(0, Math.min(innerHeight - 40, Q.y ?? 46)) + 'px'; }
   function paintQuick() {
-    if (!layer) return; const Q = QT();
+    if (!layer || CHARTS_ONLY) return; const Q = QT();
     if (!Q.on) { if (qtEl) qtEl.style.display = 'none'; return; }
     if (!qtEl) buildQuick();
     qtEl.style.display = '';
@@ -1024,7 +1026,7 @@ api.log(text)  api.notify(text)  api.every(ms, async fn)  api.state (pamäť skr
     ticket.style.left = Math.max(0, Math.min(innerWidth - 60, x)) + 'px'; ticket.style.top = Math.max(0, Math.min(innerHeight - 30, y)) + 'px';
   }
   function paintTicket() {
-    if (!layer) return;
+    if (!layer || CHARTS_ONLY) return;
     const P = PL();
     if (!P.open) { if (ticket) ticket.style.display = 'none'; return; }
     if (!ticket) buildTicket();
@@ -1136,6 +1138,7 @@ api.log(text)  api.notify(text)  api.every(ms, async fn)  api.state (pamäť skr
     og: ['NOL', 'linear-gradient(135deg,#a3e635,#166534)', 'Nexus Overgrown Lab – trend a čiary na všetkých timeframoch, kde sa začína pohyb, živá cena, vlastné plochy s 1 – 10 grafmi'],
     saves: ['Uloženia', 'linear-gradient(135deg,#818cf8,#312e81)', 'Uložené rozloženia grafov – každé s vlastným názvom, dátumom a časom (Ctrl+S)'],
   };
+  if (CHARTS_ONLY) ['acc', 'pos', 'hist', 'bot', 'ideas', 'ticket', 'script'].forEach(k => delete APPS[k]);
   const ACTIONS = { og: () => window.NX_page ? (close(), window.NX_page('og')) : window.open('overgrown', '_blank'), lab: () => window.NX_page ? (close(), window.NX_page('lab')) : window.open('lab', '_blank'), chat: () => ctx.openChat(), lib: () => { close(); LIB.open(); }, ticket: () => { const P = PL(); P.open = !P.open; ctx.save(); paintTicket(); ctx.onTrades(); ctx.toast(P.open ? '💹 Obchodný panel zobrazený v grafe' : 'Obchodný panel skrytý'); } };
   const DK = () => {
     const N = S().nexus, d = N.desk = N.desk || {};
@@ -1205,8 +1208,9 @@ api.log(text)  api.notify(text)  api.every(ms, async fn)  api.state (pamäť skr
         <div class="muted" style="font-size:11px;margin:-2px 0 6px">Uloží plochy, grafy, indikátory, kresby, funkcie a vzhľad. Bez názvu = dátum a čas. ${ctx.saves.remote() ? `Uložené na serveri pod menom <b>${esc(S().labeler)}</b> – nájdeš ich na každom zariadení.` : 'Bez mena v Nexus → Účet sa ukladá len v tomto prehliadači.'}</div>
         <input class="idea-in" id="svFind" placeholder="🔍 Hľadať…" style="width:100%;margin-bottom:6px"><div id="nxSaves" class="nx-saves"><div class="muted">Načítavam…</div></div>`,
     elec: () => '<div class="bd-bar"><button class="btn sm pri" data-elab>🧪 Otvoriť Nexus Lab</button><button class="btn sm" data-ere>↻ Obnoviť</button><span class="grow"></span><span class="muted">Dáta pribúdajú skenovaním v Labe · vidí ich aj Claude v chate</span></div><div id="nxElec" class="nx-elec"></div>',
-    board: () => '<div class="bd-bar"><button class="btn sm" data-bd="note">＋ Poznámka</button><button class="btn sm" data-bd="list">＋ Zoznam úloh</button><span class="grow"></span><span class="muted bd-count"></span></div><div class="bd-area" id="bdArea"></div>',
+    board: () => '<div class="bd-bar"><button class="btn sm" data-bd="note">＋ Poznámka</button><button class="btn sm" data-bd="list">＋ Zoznam úloh</button><button class="btn sm" data-bd="idea">＋ 💡 Nápad</button><button class="btn sm" data-bdchat title="Pridá nápady z chatu, ktoré tu ešte nie sú">📥 Nápady z chatu</button><span class="grow"></span><span class="muted bd-count"></span></div><div class="bd-area" id="bdArea"></div>',
   };
+  if (CHARTS_ONLY) ['acc', 'pos', 'hist', 'bot', 'ideas', 'script'].forEach(k => delete BODY[k]);
   const WIN_SIZE = { acc: [430, 560], pos: [760, 380], hist: [820, 560], bot: [820, 560], ideas: [480, 460], fold: [480, 520], saves: [520, 560], script: [1000, 660], board: [880, 600], elec: [1040, 660] };
   let histFilter = 'all';
   function winHtml(id) {
@@ -1258,11 +1262,11 @@ api.log(text)  api.notify(text)  api.every(ms, async fn)  api.state (pamäť skr
     page.classList.toggle('private', !!N.private);
     const view = N.view || 'mobile', design = N.design || 'glass';
     page.className = page.className.replace(/d-w+/g, '').trim() + ' d-' + design;
-    page.innerHTML = `<div class="nx-head">${avatarHtml(38)}<div><div class="nx-name">${esc(S().labeler || 'Bez mena')} <small class="muted">· ${esc(a.name)}</small></div><div class="muted" id="nxHeadSum"></div></div><span class="grow"></span>
+    page.innerHTML = `<div class="nx-head">${avatarHtml(38)}<div><div class="nx-name">${esc(S().labeler || 'Bez mena')}${CHARTS_ONLY ? '' : ` <small class="muted">· ${esc(a.name)}</small>`}</div><div class="muted" id="nxHeadSum"></div></div><span class="grow"></span>
         <span class="nx-size"><label>Veľkosť <input type="range" min="60" max="160" value="${N.zoom || 100}" data-nz="zoom"></label><label>◆ <input type="range" min="36" max="220" value="${N.hudSize || 64}" data-nz="hudSize"></label></span>
         <select id="nxView" class="nx-sel" title="Vzhľad Nexusu"><option value="mobile" ${view === 'mobile' ? 'selected' : ''}>📱 Mobil (ikony)</option><option value="classic" ${view === 'classic' ? 'selected' : ''}>🗂 Klasický (karty)</option></select>
         <select id="nxDesign" class="nx-sel" title="Dizajn celého hubu">${DESIGNS.map(([k, n]) => `<option value="${k}" ${design === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
-        <button class="btn sm ${N.private ? 'pri' : ''}" id="nxPriv" title="Skryť sumy a údaje účtu (napr. pri zdieľaní obrazovky)">${N.private ? '🙈 Údaje skryté' : '👁 Skryť údaje'}</button>
+        ${CHARTS_ONLY ? '' : `<button class="btn sm ${N.private ? 'pri' : ''}" id="nxPriv" title="Skryť sumy a údaje účtu (napr. pri zdieľaní obrazovky)">${N.private ? '🙈 Údaje skryté' : '👁 Skryť údaje'}</button>`}
         <button class="btn sm" id="nxEdit">▦ Plocha${hidden.length ? ` (${hidden.length} skryté)` : ''}</button><button class="btn sm" id="nxClose">📈 Späť na graf</button></div>
       <div class="nx-desk" id="nxDesk" style="zoom:${(N.zoom || 100) / 100}">${view === 'classic' ? classicHtml() : `
         ${Object.keys(APPS).filter(k => !D.icons[k].hidden).map(iconHtml).join('')}${D.icons.cloud.hidden ? '' : cloudHtml()}
@@ -1286,7 +1290,7 @@ api.log(text)  api.notify(text)  api.every(ms, async fn)  api.state (pamäť skr
     $('#nxClose').onclick = close;
     $('#nxView').onchange = e => { N.view = e.target.value; ctx.save(); paint(); };
     $('#nxDesign').onchange = e => { N.design = e.target.value; ctx.save(); paint(); };
-    $('#nxPriv').onclick = () => { N.private = !N.private; ctx.save(); paint(); };
+    if ($('#nxPriv')) $('#nxPriv').onclick = () => { N.private = !N.private; ctx.save(); paint(); };
     $$('[data-nz]', page).forEach(x => x.oninput = () => {
       N[x.dataset.nz] = +x.value;
       if (x.dataset.nz === 'hudSize') hud.place && hud.place(); else desk.style.zoom = (N.zoom || 100) / 100;
@@ -1432,11 +1436,19 @@ Aktuálne plochy, grafy, indikátory a kresby sa nahradia (ak ich chceš zachova
     },
     board: el => {
       $$('[data-bd]', el).forEach(b => b.onclick = () => {
-        const B = S().board, n = B.notes.length, list = b.dataset.bd === 'list';
-        B.notes.push({ id: Date.now().toString(36), x: 16 + (n % 5) * 26, y: 14 + (n % 5) * 22, w: 240, h: list ? 250 : 190, color: BD_COLORS[n % BD_COLORS.length],
-          title: list ? 'Zoznam úloh' : 'Poznámka', text: '', items: list ? [] : null, created: Date.now() });
+        const B = S().board, n = B.notes.length, list = b.dataset.bd === 'list', idea = b.dataset.bd === 'idea';
+        B.notes.push({ id: Date.now().toString(36), x: 16 + (n % 5) * 26, y: 14 + (n % 5) * 22, w: 240, h: list ? 250 : 190, color: idea ? '#facc15' : BD_COLORS[n % BD_COLORS.length],
+          title: list ? 'Zoznam úloh' : idea ? '💡 Nápad' : 'Poznámka', text: '', items: list ? [] : null, idea: idea || undefined, created: Date.now() });
         ctx.save(); paintBoard(); refreshBadges();
       });
+      const ic = $('[data-bdchat]', el);
+      if (ic) ic.onclick = () => {
+        const B = S().board, have = new Set(B.notes.map(x => x.src).filter(Boolean));
+        const add = ctx.chatMsgs().filter(m => m.kind === 'idea' && !have.has(String(m.id))).slice(-20);
+        add.forEach((m, k) => { const n = B.notes.length; B.notes.push({ id: Date.now().toString(36) + k, src: String(m.id), x: 16 + (n % 5) * 26, y: 14 + (n % 5) * 22, w: 260, h: 190, color: '#facc15',
+          title: `💡 ${(m.symbol ? m.symbol + ' ' : '') + (m.timeframe || '')}`.trim().slice(0, 60), text: `${m.text || ''}\n— ${m.author || ''}`, items: null, idea: true, created: Date.parse(m.created_at) || Date.now() }); });
+        ctx.save(); paintBoard(); refreshBadges(); ctx.toast(add.length ? `💡 ${add.length} nápadov z chatu na nástenke` : 'Žiadne nové nápady v chate');
+      };
     },
   };
   const refreshBadges = () => Object.keys(APPS).forEach(k => { const t = $(`.nx-app[data-app="${k}"] .nx-tile`, page); if (!t) return; const b = badge(k), i = $('.nx-badge', t);
@@ -1482,7 +1494,7 @@ Aktuálne plochy, grafy, indikátory a kresby sa nahradia (ak ich chceš zachova
     if (st) st.innerHTML = [['Zostatok', usd(T.balance)], ['Equity', usd(T.equity)], ['Otvorený P/L', usd(T.open), T.open], ['Celkový P/L', usd(T.equity - a.start), T.equity - a.start],
       ['Úspešnosť', T.win === null ? '—' : (100 * T.win).toFixed(0) + ' %'], ['Obchodov', T.n]].map(([n, v, c]) => `<div><small>${n}</small><b class="priv ${c > 0 ? 'up' : c < 0 ? 'dn' : ''}">${v}</b></div>`).join('');
     refreshBadges();
-    const hs = $('#nxHeadSum'); if (hs) hs.innerHTML = `Equity <b class="priv">${usd(T.equity)}</b> · otvorené pozície ${a.positions.length} · robot ${R.on ? '<b class="up">beží</b>' : 'vypnutý'}`;
+    const hs = CHARTS_ONLY ? null : $('#nxHeadSum'); if (hs) hs.innerHTML = `Equity <b class="priv">${usd(T.equity)}</b> · otvorené pozície ${a.positions.length} · robot ${R.on ? '<b class="up">beží</b>' : 'vypnutý'}`;
     const pl = $('#nxPosList');
     if (pl) {
       pl.innerHTML = a.positions.length ? `<table class="tt nx-t"><tr><th>Symbol</th><th>Smer</th><th>Loty</th><th>Vstup</th><th>Teraz</th><th>SL / TP</th><th>Pri SL / TP</th><th>Max ▲ / ▼</th><th>Čas</th><th>P/L</th><th></th></tr>
@@ -1592,9 +1604,8 @@ Aktuálne plochy, grafy, indikátory a kresby sa nahradia (ak ich chceš zachova
       (S().accounts || []).forEach(a => a.positions.forEach(p => { if (!p.chk) p.chk = Date.now(); }));
       layer = document.createElement('div'); layer.id = 'posLayer'; document.body.appendChild(layer);
       hud(); pollPrices(); paintCards(); paintTicket(); paintQuick();
-      setTimeout(() => SC().filter(x => x.on).forEach(runScript), 2500);
-      setInterval(syncShared, 4000);
-      if (S().robot.on) robotTick();
+      if (CHARTS_ONLY) layer.style.display = 'none';
+      else { setTimeout(() => SC().filter(x => x.on).forEach(runScript), 2500); setInterval(syncShared, 4000); if (S().robot.on) robotTick(); }
       document.addEventListener('keydown', e => { if (e.key === 'Escape' && page.classList.contains('open') && !UI.dialogOpen() && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) { e.stopImmediatePropagation(); close(); } }, true);
     },
     open, close, toggle, isOpen: () => page && page.classList.contains('open'),
@@ -1611,9 +1622,9 @@ Aktuálne plochy, grafy, indikátory a kresby sa nahradia (ak ich chceš zachova
       // cards / ticket repaint at most once per frame (a busy market sends many trades per frame; each paint forces a layout)
       if (!tickRaf) tickRaf = requestAnimationFrame(() => { tickRaf = 0; paintCards(); paintTicket(); paintQuick(); });
     },
-    chartLines: s => (ctx ? chartLines(s) : []), chartTrades: s => (ctx ? chartTrades(s) : []), chartMarkers: s => (ctx ? chartMarkers(s) : []),
+    chartLines: s => (ctx && !CHARTS_ONLY ? chartLines(s) : []), chartTrades: s => (ctx && !CHARTS_ONLY ? chartTrades(s) : []), chartMarkers: s => (ctx && !CHARTS_ONLY ? chartMarkers(s) : []),
     moveLine, removeLine,
-    algoTrade,
+    algoTrade: o => (CHARTS_ONLY ? null : algoTrade(o)),
     renderBoard(el) { if (!ctx) return; el.innerHTML = BODY.board(); BIND.board(el); paintBoard(); },
     // prepare a trade in the panel (from the Buy / Sell scanner): side, stop and target as distances from the price
     plan(o) { if (!ctx) return; const P = PL(); P.open = true; P.dir = o.dir > 0 ? 1 : -1; if (o.slD) { P.slOn = true; P.slD = o.slD; } if (o.tpD) { P.tpOn = true; P.tpD = o.tpD; } ctx.save(); paintTicket(); ctx.onTrades(); },

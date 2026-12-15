@@ -244,17 +244,25 @@
              v: bars.map(b => b.volume || 0), bv: bars.map(b => b.buy ?? NaN), s: bars.map(b => sessionId(b.time)) };
   }
   // colour of the live price line + its label on the scale: '' = by direction (solid green / red), else a fixed colour
-  const LIVE_COLORS = [['', 'Podľa smeru (zelená / červená)'], ['#ffd600', 'Žltá'], ['#2979ff', 'Modrá'], ['#ffffff', 'Biela'], ['#00e5ff', 'Tyrkysová'], ['#ff9100', 'Oranžová'], ['#d500f9', 'Fialová']];
-  let liveLc = '';
+  const LIVE_DEF = '#5b8def';
+  const LIVE_COLORS = [['', 'Predvolená (jemná modrá)'], ['dir', 'Podľa smeru (zelená / červená)'], ['#9aa4b5', 'Sivá'], ['#ffd600', 'Žltá'], ['#2979ff', 'Modrá'], ['#ffffff', 'Biela'], ['#00e5ff', 'Tyrkysová'], ['#ff9100', 'Oranžová'], ['#d500f9', 'Fialová']];
+  let liveLc = '', livePL = null;
+  function paintLivePL() {
+    if (!main) return;
+    const L = S.look, b = disp && disp.length ? disp[disp.length - 1] : null; if (!b) return;
+    const c = liveCol(), o = { price: b.close, color: rgba(c, L.liveLineOp ?? 70), lineWidth: L.liveW || 2, lineStyle: L.liveStyle ?? 0, lineVisible: L.lastLine !== false,
+      axisLabelVisible: L.liveLbl !== false, axisLabelColor: rgba(c, L.liveLblOp ?? 35), axisLabelTextColor: L.liveTx || '#ffffff', title: '' };
+    try { if (!livePL) livePL = main.createPriceLine(o); else livePL.applyOptions(o); } catch (e) { livePL = null; }
+  }
   function liveCol() {
-    const L = S.look; if (L.liveColor) return L.liveColor;
+    const L = S.look; if (L.liveColor !== 'dir') return L.liveColor || LIVE_DEF;
     const b = disp && disp.length ? disp[disp.length - 1] : null;
     return b && b.close < b.open ? (L.liveDown || '#ff3b4e') : (L.liveUp || '#00c896');
   }
   const cOp = c => { const o = S.look.cop ?? 100; return o >= 100 || !c || c.startsWith('rgba') ? c : rgba(c, o); };
   function mainSeries(chart) {
     const L = S.look, t = S.type;
-    const fmtP = { priceFormat: { type: 'price', precision: sym().digits ?? 2, minMove: 1 / 10 ** (sym().digits ?? 2) }, priceLineVisible: L.lastLine, priceLineWidth: L.liveW || 2, priceLineStyle: L.liveStyle ?? 0, priceLineColor: liveCol() };
+    const fmtP = { priceFormat: { type: 'price', precision: sym().digits ?? 2, minMove: 1 / 10 ** (sym().digits ?? 2) }, priceLineVisible: false, lastValueVisible: false };   // the live price is our own line (paintLivePL): fixed colour, softer label
     if (['candles', 'ha', 'renko', 'hollow'].includes(t)) {
       const C = L.candle;
       return chart.addCustomSeries(new CandleView(), { ...fmtP, body: C.body, wick: C.wick, radius: C.radius, fill: L.body, borders: L.borders, wicks: L.wicks,
@@ -800,8 +808,8 @@
     document.body.style.setProperty('--bg', S.look.bg);
     disp = transform(src()); D = toD(disp);
     chart = LW.createChart(el, chartOptions());
-    main = mainSeries(chart);
-    main.setData(mainData());
+    main = mainSeries(chart); livePL = null;
+    main.setData(mainData()); paintLivePL();
     markersApi = LW.createSeriesMarkers(main, []);
     units = []; mainIdx = 0;
     let pane = 1;
@@ -838,7 +846,7 @@
     legendRows();
     showOHLC(); if (mainIdx) requestAnimationFrame(() => showOHLC());
     chart.subscribeCrosshairMove(p => { lastCross = p; crossTime = p && p.time !== undefined ? p.time : null; showOHLC(crossTime); floatCross(p); });
-    paintTfBadge();
+    paintTfBadge(); requestAnimationFrame(paintOvGrips);
     if (!S.addons.fl2) { S.addons.fl2 = 1; delete S.addons.fl0; S.addons.floatBg = 35; if (S.addons.float || studies.some(x => x.float)) { S.addons.float = false; studies.forEach(x => { delete x.float; }); save(); return buildChart(keepRange); } } // indicators back in panels under the chart (v34)
     $('#chartWrap').style.setProperty('--fl-bg', ((S.addons.floatBg ?? 35) / 100).toFixed(2));
     const ts = chart.timeScale();
@@ -874,7 +882,7 @@
       const i = n - 1, b = raw[i];
       D.o[i] = b.open; D.h[i] = b.high; D.l[i] = b.low; D.c[i] = b.close; D.v[i] = b.volume || 0; D.bv[i] = b.buy ?? NaN;
       main.update(pointOf(b, i));
-      const lc = liveCol(); if (lc !== liveLc) { liveLc = lc; main.applyOptions({ priceLineColor: lc }); }
+      paintLivePL();
       if (window.NEXUS && NEXUS.tick) NEXUS.tick();
       if (crossTime === null || crossTime === undefined) showOHLC();
       followTick();
@@ -909,7 +917,7 @@
     autoLayer && autoLayer.update();
     computeStruct(); structLayer && structLayer.update();
     bubbles && bubbles.update();
-    applyTint();
+    applyTint(); paintLivePL();
     if (window.NEXUS && NEXUS.tick) NEXUS.tick();
     updateMarkers();
     draw.redraw();
@@ -1033,7 +1041,7 @@
     if (def.custom) { customLayer(u); return; }
     const r = def.calc(D, s);
     // an oscillator laid over the price chart gets its own hidden scale in the bottom part of the chart
-    const mk = (type, o) => { const x = u.fc ? u.fc.addSeries(type, o, 0) : chart.addSeries(type, u.ov ? { ...o, priceScaleId: u.ov } : o, u.pane); if (u.ov) x.priceScale().applyOptions({ scaleMargins: { top: 1 - (s.ovH || 30) / 100, bottom: 0.02 } }); return x; };
+    const mk = (type, o) => { const x = u.fc ? u.fc.addSeries(type, o, 0) : chart.addSeries(type, u.ov ? { ...o, priceScaleId: u.ov } : o, u.pane); if (u.ov) { (u.ovs = u.ovs || []).push(x); x.priceScale().applyOptions({ scaleMargins: { top: 1 - (s.ovH || 30) / 100, bottom: 0.02 } }); } return x; };
     const ser = (key, type, o) => (u.hists[key] = u.hists[key] || mk(type, o));
     if (s.type === 'volume') {
       const v = ser('vol', LW.HistogramSeries, { priceFormat: { type: 'volume' }, priceScaleId: 'vol', priceLineVisible: false, lastValueVisible: s.out.priceLabels });
@@ -1205,6 +1213,27 @@
     });
   }
   function studiesChanged() { save(); buildChart(); }
+  function paintOvGrips() {
+    $$('.ov-grip', el).forEach(x => x.remove());
+    if (!chart) return;
+    const ovs = units.filter(u => u.ov && u.ovs && u.ovs.length); if (!ovs.length) return;
+    let sz; try { sz = chart.paneSize(mainIdx); } catch (e) { return; }
+    if (!sz || !sz.height) return;
+    const top0 = mainTop();
+    ovs.forEach(u => {
+      const g = document.createElement('div'); g.className = 'ov-grip'; g.title = `${u.def.name} – potiahni = výška (hlavný graf sa nezmenší)`; g.innerHTML = `<span>${esc(u.def.name)}</span>`;
+      const place = () => { g.style.top = Math.round(top0 + sz.height * (1 - (u.s.ovH || 30) / 100) - 4) + 'px'; g.style.width = sz.width + 'px'; };
+      place(); el.appendChild(g);
+      g.addEventListener('pointerdown', e => {
+        if (e.button !== 0) return; e.preventDefault(); e.stopPropagation(); g.setPointerCapture(e.pointerId); g.classList.add('drag');
+        const mv = ev => { const r = el.getBoundingClientRect(), y = ev.clientY - r.top - top0; u.s.ovH = Math.round(clampN(10, (1 - y / sz.height) * 100, 90));
+          u.ovs.forEach(x => x.priceScale().applyOptions({ scaleMargins: { top: 1 - u.s.ovH / 100, bottom: 0.02 } })); place(); };
+        const up = () => { g.removeEventListener('pointermove', mv); g.removeEventListener('pointerup', up); g.removeEventListener('pointercancel', up); g.classList.remove('drag'); save(); };
+        g.addEventListener('pointermove', mv); g.addEventListener('pointerup', up); g.addEventListener('pointercancel', up);
+      });
+    });
+  }
+  if (window.ResizeObserver) { let ovT = null; new ResizeObserver(() => { clearTimeout(ovT); ovT = setTimeout(paintOvGrips, 80); }).observe(el); }
   applyLegendScale();
 
   // ---- drawings ----------------------------------------------------------------------------------
@@ -1331,7 +1360,7 @@
     fitToolbar();
   }
   // ---- undo / redo: drawings, indicators, symbol, timeframe, chart type, look… (not window positions) ----
-  const HIST_SKIP = ['zoom', 'tfBadge', 'addons', 'alerts', 'scripts', 'wsShared', 'wsDock', 'algo', 'board', 'accounts', 'accountId', 'workspaces', 'wsId', 'layout', 'savedAt', 'chat', 'news', 'idea', 'labeler', 'legendOpen', 'lastToolbar', 'flow', 'folders', 'nexus', 'account', 'robot'];
+  const HIST_SKIP = ['symbol', 'tf', 'zoom', 'tfBadge', 'addons', 'alerts', 'scripts', 'wsShared', 'wsDock', 'algo', 'board', 'accounts', 'accountId', 'workspaces', 'wsId', 'layout', 'savedAt', 'chat', 'news', 'idea', 'labeler', 'legendOpen', 'lastToolbar', 'flow', 'folders', 'nexus', 'account', 'robot'];
   // keys sorted: a restored state (built again by merge) must compare equal to the step it came from, otherwise the rebuild
   // after ↶ looked like a new change and threw the ↷ steps away
   const canon = o => JSON.stringify(o, (k, v) => (k[0] === '_' ? undefined : v && typeof v === 'object' && !Array.isArray(v) ? Object.keys(v).sort().reduce((a, x) => { a[x] = v[x]; return a; }, {}) : v));
@@ -1495,7 +1524,7 @@
         <div class="fld"><span>Krytie všetkého</span><span class="ctl">${[100, 80, 60, 40, 25].map(o => `<button class="btn sm" data-allo="${o}">${o} %</button>`).join('')}</span></div>
         <div class="fld"><span>Priehľadnosť celého indikátora</span><span class="op" style="width:250px"><input type="range" min="10" max="100" step="5" data-alpha value="${s.alpha ?? 100}"><b>${s.alpha ?? 100} %</b></span></div>
         <div class="sec2">Jednotlivo</div>` + lines.map(row).join('') + (fills.length ? '<div class="sec2">Výplne</div>' + fills.map(row).join('') : '') +
-        (def.pane === true ? `<div class="fld"><label class="ctl">${cb('data-ov', s.overlay)} Prekryť graf – priehľadne cez spodok grafu, bez vlastného panelu</label></div>
+        (def.pane === true ? `<div class="fld"><label class="ctl">${cb('data-ov', s.overlay)} 🧩 Splynúť s grafom – hlavný graf sa nezmenší; výšku meníš potiahnutím čiary na hornom okraji (vypnuté = vlastný panel ako predtým)</label></div>
           ${s.overlay ? `<div class="fld"><span>Výška prekrytia</span><span class="op" style="width:250px"><input type="range" min="15" max="70" step="5" data-ovh value="${s.ovH || 30}"><b>${s.ovH || 30} %</b></span></div>`
             : `<div class="fld"><span>Umiestnenie panelu</span><select data-place>${opts([['⬇ Pod grafom', '0'], ['⬆ Nad grafom (hore)', '1']], s.above ? '1' : '0')}</select></div>`}` : '') +
         `<div class="sec2">Výstupné hodnoty</div><div class="fld"><span>Presnosť</span><select data-out="precision">${opts([['Predvolená', 'auto'], ['0', 0], ['1', 1], ['2', 2], ['3', 3], ['4', 4]], s.out.precision)}</select></div>
@@ -1558,7 +1587,7 @@
         <div class="muted" style="font-size:11px">Do políčka môžeš napísať aj viac (šírka až ${CS_LIM.spacing[1]} px). Platí pre sviečky, duté sviečky, Heikin Ashi a Renko. Šírku mení aj koliesko myši a ➖ / ➕ v menu sviečok.</div>`,
       scale: `<div class="fld"><span>Mierka</span><select data-k="look.scale">${opts([['Normálna', 0], ['Logaritmická', 1], ['Percentá', 2], ['Indexovaná na 100', 3]], L.scale)}</select></div>
         <div class="fld">${cb('look.invert', L.invert, 'Obrátiť mierku')}</div><div class="fld">${cb('look.lastLine', L.lastLine, 'Živá cenová čiara (posledná cena)')}<span class="ctl"><select data-live="liveW">${[1, 2, 3, 4].map(w => `<option value="${w}" ${(L.liveW || 2) === w ? 'selected' : ''}>${w} px</option>`).join('')}</select><select data-live="liveStyle">${[['plná', 0], ['bodkovaná', 1], ['čiarkovaná', 2], ['dlhé čiarky', 3]].map(([n, v]) => `<option value="${v}" ${(L.liveStyle ?? 0) === v ? 'selected' : ''}>${n}</option>`).join('')}</select></span></div>
-        <div class="fld"><span>🎯 Farba aktuálnej ceny</span><span class="ctl"><select data-livec>${LIVE_COLORS.map(([v, n]) => `<option value="${v}" ${(L.liveColor || '') === v ? 'selected' : ''}>${n}</option>`).join('')}${L.liveColor && !LIVE_COLORS.some(x => x[0] === L.liveColor) ? `<option value="${L.liveColor}" selected>Vlastná</option>` : ''}</select><input type="color" data-livecc value="${L.liveColor || '#ffd600'}" title="Vlastná farba"></span></div>
+        <div class="fld"><span>🎯 Farba aktuálnej ceny</span><span class="ctl"><select data-livec>${LIVE_COLORS.map(([v, n]) => `<option value="${v}" ${(L.liveColor || '') === v ? 'selected' : ''}>${n}</option>`).join('')}${L.liveColor && !LIVE_COLORS.some(x => x[0] === L.liveColor) ? `<option value="${L.liveColor}" selected>Vlastná</option>` : ''}</select><input type="color" data-livecc value="${/^#/.test(L.liveColor || '') ? L.liveColor : LIVE_DEF}" title="Vlastná farba"></span></div>
         <div class="fld"><span>Voľné miesto vpravo (sviečky)</span>${num('look.rightOffset', L.rightOffset, 0, 200)}</div>
         <div class="fld"><span>Okraj hore / dole (%)</span><span class="ctl">${num('look.marginTop', L.marginTop, 0, 40)}${num('look.marginBottom', L.marginBottom, 0, 40)}</span></div>`,
       canvas: `<div class="sec2">Jas celej stránky</div>
@@ -3096,24 +3125,17 @@
         <div class="sec">✎ Kreslenie</div><div class="tl-grid">${T.filter(t => t.group !== 'text' && t.group !== 'content').map(t => tile(`data-tool="${t.id}"`, t.icon, t.name, draw.mode === t.id)).join('')}</div>
         <div class="sec">T Text a obsah</div><div class="tl-grid">${T.filter(t => t.group === 'text' || t.group === 'content').map(t => tile(`data-tool="${t.id}"`, t.icon, t.name, draw.mode === t.id, 'tx-ic')).join('')}</div>
         <div class="sec">ƒx Indikátory <small class="muted">klik = pridať / odobrať</small></div><div class="tl-grid">${[...fav, ...extra].map(k => tile(`data-st="${k}"`, has(k) ? '✓' : '＋', KS.STUDIES[k].name, has(k))).join('')}${tile('data-allind', 'ƒx', 'Všetky indikátory…')}</div>
-        <div class="sec">💹 Obchod</div><div class="tl-grid">${tile('data-qbuy="1"', '🐂', 'Kúpiť (vyber loty)')}${tile('data-qbuy="-1"', '🐻', 'Predať (vyber loty)')}${tile('data-qlim', '🖱', 'Limit / stop myšou')}
-          ${tile('data-qbar', '⚡', 'Rýchle tlačidlá na grafe', (NEXUS.flags() || {}).quick)}${tile('data-ticket', '🎛', 'Obchodný panel', (NEXUS.flags() || {}).ticket)}</div>
         <div class="sec">🧠 Učenie, roboty, prehľad</div><div class="tl-grid">${tile('data-area', '✂', 'Uložiť oblasť do učenia')}${tile('data-feat', '🎛', 'Prehľad funkcií (on / off)')}${tile('data-alerts', '🔔', 'RSI upozornenia')}
-          ${tile('data-script', '📜', 'Script – roboty')}${tile('data-og', '🌱', 'NOL')}${tile('data-lab', '🧪', 'Nexus Lab')}</div>`;
+          ${tile('data-og', '🌱', 'NOL')}${tile('data-lab', '🧪', 'Nexus Lab')}</div>`;
     };
     const bind = m => {
       $$('[data-tool]', m).forEach(x => x.onclick = () => { closeMenu(); draw.start(x.dataset.tool); });
       $$('[data-st]', m).forEach(x => x.onclick = () => { const k = x.dataset.st; if (studies.some(s => s.type === k)) { studies = studies.filter(s => s.type !== k); studiesChanged(); toast(`Odobrané: ${KS.STUDIES[k].name}`); } else addStudy(k); m.innerHTML = html(); bind(m); });
       $('[data-allind]', m).onclick = () => { closeMenu(); indMenu($('#bInd').style.display === 'none' ? anchor : $('#bInd')); };
       $('[data-area]', m).onclick = () => { closeMenu(); areaLearn(); };
-      $('[data-ticket]', m).onclick = () => { NEXUS.toggleTicket(); m.innerHTML = html(); bind(m); };
       $('[data-lab]', m).onclick = () => { closeMenu(); openPage('lab'); };
-      $$('[data-qbuy]', m).forEach(x => x.onclick = () => { closeMenu(); NEXUS.quickDialog(+x.dataset.qbuy); });
-      $('[data-qlim]', m).onclick = () => { closeMenu(); NEXUS.limitByMouse(null, ((S.nexus || {}).qt || {}).lots || 0.1); };
-      $('[data-qbar]', m).onclick = () => { NEXUS.setFlag('quick', !(NEXUS.flags() || {}).quick); m.innerHTML = html(); bind(m); };
       $('[data-feat]', m).onclick = () => { closeMenu(); featuresDialog(); };
       $('[data-alerts]', m).onclick = () => { closeMenu(); alertsDialog(); };
-      $('[data-script]', m).onclick = () => { closeMenu(); NEXUS.openApp('script'); };
       $('[data-og]', m).onclick = () => { closeMenu(); openPage('og'); };
     };
     openMenu(anchor, html(), bind, { side: side(), cls: 'tools-menu' });
@@ -3133,8 +3155,8 @@
   };
   function applyAll(what, src, add) {
     if (EMBED) { try { parent.NX_applyAll(what, clone(src), add); } catch (e) {} return; }
-    const patch = what === 'func' ? (st => { for (const k in src) st[k] = clone(src[k]); }) : what === 'auto' ? (st => { st.auto = clone(src); }) : what === 'look' ? lookPatch(src) : what === 'cop' ? (st => { st.look = { ...(st.look || {}), cop: src.cop }; }) : studyPatch(src, add);
-    if (what === 'look' || what === 'cop') { const keep = clone(S.look); patch(S); VIEW_KEYS.forEach(k => { S.look[k] = keep[k]; }); }
+    const patch = what === 'func' ? (st => { for (const k in src) st[k] = clone(src[k]); }) : what === 'auto' ? (st => { st.auto = clone(src); }) : what === 'look' ? lookPatch(src) : what === 'live' ? (st => { st.look = { ...(st.look || {}), ...clone(src) }; }) : what === 'cop' ? (st => { st.look = { ...(st.look || {}), cop: src.cop }; }) : studyPatch(src, add);
+    if (what === 'look' || what === 'cop' || what === 'live') { const keep = clone(S.look); patch(S); VIEW_KEYS.forEach(k => { S.look[k] = keep[k]; }); }
     else if (what === 'auto' || what === 'func') { patch(S); tlKey = ''; stKey = ''; const b = $('#bAuto'); if (b) b.classList.toggle('on', !!S.auto.on); }
     else {
       const me = { studies }; patch(me); studies = me.studies.map(KS.normalize).filter(Boolean);
@@ -3462,15 +3484,8 @@
       R('Analýza', 'ideas', 'Živé nápady (značky v grafe)', S.ideas.on, v => { S.ideas.on = v; tlKey = ''; buildChart(); }, 1, '', () => strategiesDialog()),
       R('Analýza', 'bubbles', 'Objemové bubliny', S.bubbles.on, v => { S.bubbles.on = v; save(); bubbles && bubbles.update(); }, 2, '', () => flowMenu($('#bFunc'))),
       R('Analýza', 'draw', 'Kresby', !draw.hidden, v => { draw.hidden = !v; draw.redraw(); }, dn > 40 ? 2 : 1, `${dn} v tomto grafe`),
-      R('Obchod', 'ticket', 'Obchodný panel 🐂 / 🐻', nx.ticket, v => NEXUS.setFlag('ticket', v), 0),
-      R('Obchod', 'quick', 'Rýchle BUY / SELL tlačidlá na grafe', nx.quick, v => NEXUS.setFlag('quick', v), 0),
-      R('Obchod', 'ctl', 'Tlačidlá na čiare pozície (SL / TP / ½ / BE / ✕ myšou)', nx.ctl, v => NEXUS.setFlag('ctl', v), 0),
-      R('Obchod', 'lines', 'Čiara vstupu aj bez tlačidiel', nx.lines, v => NEXUS.setFlag('lines', v), 0),
-      R('Obchod', 'marks', 'Značky obchodov v grafe', S.tradeMarks, v => { S.tradeMarks = v; save(); updateMarkers(); }, 1),
       R('Automatika', 'scan', 'Automatický skener', S.scan.every > 0, v => { S.scan.every = v ? 300 : 0; save(); scheduleScan(); }, 2, S.scan.every ? `každých ${Math.round(S.scan.every / 60)} min` : '', () => scanDialog()),
       R('Automatika', 'alerts', 'RSI upozornenia', alertsOn() > 0, v => { (S.alerts || []).forEach(a => { a.on = v; }); save(); scheduleAlerts(); if (v && !(S.alerts || []).length) alertsDialog(); }, alertsOn() > 3 ? 2 : 1, `${alertsOn()} aktívne`, () => alertsDialog()),
-      R('Automatika', 'robot', 'SMA robot', nx.robot, v => NEXUS.setFlag('robot', v), 1, '', () => NEXUS.openApp('bot')),
-      R('Automatika', 'scripts', '📜 Script roboty', nx.scripts > 0, v => { if (v) NEXUS.openApp('script'); else NEXUS.setFlag('scripts', false); }, nx.scripts ? 2 : 0, `${nx.scripts || 0} beží · ${nx.orders || 0} čakajúcich príkazov`, () => NEXUS.openApp('script')),
       R('Automatika', 'algo', '🧠 Algo živé signály', al > 0, null, al ? 2 : 0, `${al} systémov`, () => toggleAlgo(true)),
     ];
   }
@@ -3500,9 +3515,9 @@
     ['Kreslenie a text', [['bHideInd', '👁', 'Skryť indikátory', 'Skryje / zobrazí indikátory v tomto grafe · Alt+H'], ['bCandles', '🕯', 'Sviečky', 'Typ grafu, tvar a farby sviečok'], ['bDraw', '✎', 'Kreslenie', 'Čiary, Fibonacci, vzory, tvary'], ['bText', 'T', 'Text', 'Poznámky, pin, tabuľka, obrázok, nápad']]],
     ['Analýza', [['bInd', 'ƒx', 'Indikátory', 'RSI, MACD, kĺzavé priemery, vzory'], ['bFunc', '🧩', 'Funkcie', 'Čiary, objem, stratégie, pozadie podľa Technicals'], ['lines', '📐', 'Čiary', 'Auto trendové čiary a úrovne'], ['volume', '🫧', 'Objem', 'Bubliny, delta, tok obchodov'], ['strats', '⚡', 'Stratégie nápadov', 'Zapnúť / vypnúť, R:R, stop'], ['bAlgo', '🧠', 'Algo', 'Overené stratégie, test, živé signály'], ['area', '✂', 'Oblasť do učenia', 'Označ sviečky, ktoré už prebehli: štatistika + indikátory v číslach do Nexus Lab'],
       ['tech', '📊', 'Technicals', 'Súhrn pre všetky timeframy (v Knižnici)'], ['bScan', '🔍', 'Skenovať', 'Hľadá vstupy na trhoch'], ['bFeat', '🎛', 'Prehľad funkcií', 'Všetko, čo je zapnuté – vypni / zapni a pozri, ako zaťažuje graf'], ['alerts', '🔔', 'RSI upozornenia', 'Napr. RSI 80 / 20 na 1 minúte'],
-      ['og', '🌱', 'NOL', 'Nexus Overgrown Lab – tretí grafový systém: trend na všetkých TF, kde sa začína pohyb'], ['script', '📜', 'Script', 'Roboty: Director skenuje, dáva signály, kladie príkazy'], ['bReplay', '⏯', 'Replay', 'Tréning na histórii'],
+      ['og', '🌱', 'NOL', 'Nexus Overgrown Lab – tretí grafový systém: trend na všetkých TF, kde sa začína pohyb'], ['bReplay', '⏯', 'Replay', 'Tréning na histórii'],
       ['lab', '🧪', 'Nexus Lab', 'Druhý grafový systém: karty, skener objemových pohybov, učenie'], ['elec', '🔌', 'Electricals', 'Štatistiky: čo sa stalo pri akej hodnote indikátorov']]],
-    ['Obchod', [['nexus', '◆', 'Nexus', 'Účet, pozície, robot, nástenka'], ['ticket', '🐂', 'Obchodný panel', 'Býk = kúpiť, medveď = predať · SL, TP, čiastočné výstupy']]],
+    ['Nexus', [['nexus', '◆', 'Nexus', 'Nástenka (poznámky, úlohy, nápady), uloženia, knižnica']]],
     ['Komunikácia', [['bChat', '💬', 'Chat', 'Tím, nápady, otázky pre Clauda'], ['news', '📰', 'Správy', 'Novinky, kalendár, odkazy (v okne chatu)']]],
     ['Vzhľad', [['bSettings', '⚙', 'Nastavenia', 'Graf, panel, jas'], ['styles', '🖼', 'Štýly', 'Fotky, videá, animácie, témy (aj v Nastaveniach)'], ['bFull', '⛶', 'Celá obrazovka', 'F11'], ['bUndo', '↶', 'Späť', 'Ctrl+Z'], ['bRedo', '↷', 'Znova', 'Ctrl+Y']]],
     ['Vzdelávanie', [['bLib', '📚', 'Knižnica', 'Formácie, stratégie, tipy']]],
@@ -3583,6 +3598,7 @@
     let d = $('#wsDock');
     const D = dockCfg();
     document.body.classList.remove('ws-top', 'ws-side');
+    document.body.classList.toggle('dock-on', !!D.on);   // with the panel on, its ☰ hides / shows the top panel (the toolbar's own ☰ only without it)
     if (!D.on) { if (d) d.remove(); document.body.style.removeProperty('--ws-dock'); return; }
     if (!d) {
       d = document.createElement('div'); d.id = 'wsDock'; d.className = 'no-chart'; document.body.appendChild(d);
@@ -3600,6 +3616,7 @@
         const pg = e.target.closest('[data-dpg]'); if (pg) return openPage(pg.dataset.dpg);
         if (e.target.closest('[data-dadd]')) { newWorkspace(false); paintDock(); }
         if (e.target.closest('[data-dcfg]')) dockMenu(e.target.closest('[data-dcfg]'));
+        if (e.target.closest('[data-dtopbar]')) { S.topOff = !S.topOff; save(); applyToolbar(); paintDock(); }
         if (e.target.closest('[data-drot]')) { D.vertical = !D.vertical; save(); paintDock(); }
         if (e.target.closest('[data-dmin]')) { D.min = !D.min; save(); paintDock(); }
         if (e.target.closest('[data-dhide]')) { D.on = false; save(); paintDock(); toast('Prepínač plôch skrytý – zapneš ho v ▦ menu'); }
@@ -3636,7 +3653,7 @@
     d.className = `no-chart dock-${D.mode}${!docked && D.vertical ? ' vert' : ''}${D.min ? ' mini' : ''}${dockNames(D) ? '' : ' nonames'}${D.theme === 'light' ? ' light' : ''}`;
     d.innerHTML = `${docked ? '' : '<span class="ws-grip" data-grip title="Potiahni a presuň · pravý klik = nastavenia">⋮⋮</span>'}${S.workspaces.map((w, i) => `<button data-dws="${w.id}" class="${w.id === S.wsId && !pageOn ? 'on' : ''}" title="${esc(w.name)} · Alt+${i + 1}${w.clean ? ' · čistý graf' : ''} · potiahni = zmeniť poradie · pravý klik = možnosti plochy"><b>${i + 1}</b><span>${w.clean ? '◻ ' : ''}${esc(w.name)}</span><small class="ws-n" title="Počet grafov">${w.layout.n}</small></button>`).join('')}
       <button data-dadd title="Nová plocha">＋</button>${Object.entries(PAGES).map(([k, p]) => `<button data-dpg="${k}" class="${pageOn === k ? 'on' : ''}" title="${p[1]} – otvorí sa tu ako karta · stredné tlačidlo myši = nová karta prehliadača"><b>${p[0]}</b><span>${p[1]}</span></button>`).join('')}
-      <button data-dcfg title="Veľkosť, farby, umiestnenie (karty hore / v bočnom paneli)">⚙</button>${docked ? '' : `<button data-drot title="Otočiť (vodorovne / zvislo)">⤾</button><button data-dmin title="Zbaliť / rozbaliť">${D.min ? '▸' : '–'}</button>`}<button data-dhide title="Skryť prepínač plôch (vrátiš ho v ▦ menu)">✕</button>${D.mode === 'side' ? '<span class="ws-rz" data-dwrz title="Potiahni = šírka panela (text ostáva rovnaký) · dvojklik = automatická šírka"></span>' : ''}`;
+      <button data-dcfg title="Veľkosť, farby, umiestnenie (karty hore / v bočnom paneli)">⚙</button><button data-dtopbar class="ws-topbar" title="${S.topOff ? 'Zobraziť' : 'Skryť'} horný panel">☰</button>${docked ? '' : `<button data-drot title="Otočiť (vodorovne / zvislo)">⤾</button><button data-dmin title="Zbaliť / rozbaliť">${D.min ? '▸' : '–'}</button>`}<button data-dhide title="Skryť prepínač plôch (vrátiš ho v ▦ menu)">✕</button>${D.mode === 'side' ? '<span class="ws-rz" data-dwrz title="Potiahni = šírka panela (text ostáva rovnaký) · dvojklik = automatická šírka"></span>' : ''}`;
     placeDock();
   }
   function placeDock() {
@@ -4183,10 +4200,36 @@
   function scaleMenu(ev) {
     const L = S.look, set = v => () => { L.scale = v; save(); buildChart(); };
     ctxMenu(ev, `<div class="sec">Cenová mierka</div>${[['Normálna', 0], ['Logaritmická', 1], ['Percentá', 2], ['Indexovaná na 100', 3]].map(([n, v]) => `<div class="it ${L.scale === v ? 'on' : ''}" data-c="s${v}"><span class="ic">${L.scale === v ? '✓' : ''}</span><span class="grow">${n}</span></div>`).join('')}
-      ${item('inv', L.invert ? '✓' : '', 'Obrátiť mierku')}${item('auto', '⤢', 'Automaticky prispôsobiť')}${item('cfg', '⚙', 'Nastavenia mierky…')}`, m => bindItems(m, {
+      ${item('live', '🎯', 'Aktuálna cena – farba, priehľadnosť…')}<div class="sep"></div>${item('inv', L.invert ? '✓' : '', 'Obrátiť mierku')}${item('auto', '⤢', 'Automaticky prispôsobiť')}${item('cfg', '⚙', 'Nastavenia mierky…')}`, m => bindItems(m, {
       s0: set(0), s1: set(1), s2: set(2), s3: set(3), inv: () => { L.invert = !L.invert; save(); buildChart(); },
-      auto: () => chart.priceScale('right').applyOptions({ autoScale: true }), cfg: () => settings('scale'),
+      auto: () => chart.priceScale('right').applyOptions({ autoScale: true }), cfg: () => settings('scale'), live: () => liveDialog(),
     }));
+  }
+  const LIVE_KEYS = ['liveColor', 'liveLblOp', 'liveLineOp', 'liveW', 'liveStyle', 'lastLine', 'liveLbl', 'liveTx'];
+  function liveDialog() {
+    const L = S.look, before = Object.fromEntries(LIVE_KEYS.map(k => [k, L[k]]));
+    const sl = (k, def, n) => `<div class="fld"><span>${n}</span><span class="op" style="width:230px"><input type="range" min="0" max="100" step="5" data-lv="${k}" value="${L[k] ?? def}"><b>${L[k] ?? def} %</b></span></div>`;
+    const body = () => `<div class="fld"><span>Farba</span><span class="ctl lv-cols">${LIVE_COLORS.map(([v, n]) => `<button class="lv-c ${(L.liveColor || '') === v ? 'on' : ''}" data-lc="${v}" title="${n}" style="background:${v === 'dir' ? 'linear-gradient(90deg,#00c896 50%,#ff3b4e 50%)' : v || LIVE_DEF}"></button>`).join('')}<input type="color" data-lcc value="${/^#/.test(L.liveColor || '') ? L.liveColor : LIVE_DEF}" title="Vlastná farba"></span></div>
+      ${sl('liveLblOp', 35, 'Štítok ceny na mierke – sýtosť')}${sl('liveLineOp', 70, 'Čiara – sýtosť')}
+      <div class="fld"><span>Hrúbka a štýl čiary</span><span class="ctl"><select data-ls="liveW">${[1, 2, 3, 4].map(w => `<option value="${w}" ${(L.liveW || 2) === w ? 'selected' : ''}>${w} px</option>`).join('')}</select><select data-ls="liveStyle">${[['plná', 0], ['bodkovaná', 1], ['čiarkovaná', 2], ['dlhé čiarky', 3]].map(([n, v]) => `<option value="${v}" ${(L.liveStyle ?? 0) === v ? 'selected' : ''}>${n}</option>`).join('')}</select></span></div>
+      <div class="fld"><span>Text na štítku</span><span class="ctl"><select data-ls="liveTx">${[['#ffffff', 'biely'], ['#d1d4dc', 'svetlosivý'], ['#131722', 'tmavý']].map(([v, n]) => `<option value="${v}" ${(L.liveTx || '#ffffff') === v ? 'selected' : ''}>${n}</option>`).join('')}</select></span></div>
+      <div class="fld"><label class="ctl"><input type="checkbox" data-lb="lastLine" ${L.lastLine !== false ? 'checked' : ''}> Čiara aktuálnej ceny</label><label class="ctl"><input type="checkbox" data-lb="liveLbl" ${L.liveLbl !== false ? 'checked' : ''}> Cena na mierke</label></div>`;
+    const d = openDialog(`<div class="dlg-h"><span>🎯 Aktuálna cena</span><button class="ib" data-x>✕</button></div><div class="dlg-b lv-dlg"></div>
+      <div class="dlg-f"><button class="btn" data-lreset title="Jemná modrá, štítok 35 %, čiara 70 %">Predvolené</button><button class="btn" data-lall title="Rovnaké nastavenie aktuálnej ceny dostanú všetky grafy">🔁 Na všetky grafy</button><span class="grow"></span><button class="btn" data-lcancel>Zrušiť</button><button class="btn pri" data-x>OK</button></div>`, () => { Object.assign(L, before); save(); paintLivePL(); }, 'lv-d');
+    const b = $('.lv-dlg', d), ch = () => { save(); paintLivePL(); };
+    const paint = () => {
+      b.innerHTML = body();
+      $$('[data-lc]', b).forEach(x => x.onclick = () => { L.liveColor = x.dataset.lc; ch(); paint(); });
+      $('[data-lcc]', b).oninput = e => { L.liveColor = e.target.value; ch(); $$('[data-lc]', b).forEach(x => x.classList.remove('on')); };
+      $$('[data-lv]', b).forEach(x => x.oninput = () => { L[x.dataset.lv] = +x.value; x.nextElementSibling.textContent = x.value + ' %'; ch(); });
+      $$('[data-ls]', b).forEach(x => x.onchange = () => { const k = x.dataset.ls; L[k] = k === 'liveTx' ? x.value : +x.value; ch(); });
+      $$('[data-lb]', b).forEach(x => x.onchange = () => { L[x.dataset.lb] = x.checked; ch(); });
+    };
+    paint();
+    $$('[data-x]', d).forEach(x => x.onclick = () => closeDialog());
+    $('[data-lcancel]', d).onclick = () => cancelDialog();
+    $('[data-lreset]', d).onclick = () => { LIVE_KEYS.forEach(k => delete L[k]); Object.assign(L, { liveColor: '', liveW: 2, liveStyle: 0, lastLine: true }); ch(); paint(); };
+    $('[data-lall]', d).onclick = () => { applyAll('live', Object.fromEntries(LIVE_KEYS.map(k => [k, L[k]]))); toast('🎯 Aktuálna cena: rovnako na všetkých grafoch'); };
   }
   function timeMenu(ev) {
     ctxMenu(ev, `<div class="sec">Časové pásmo</div>${ZONES.map(z => `<div class="it ${S.tz === z ? 'on' : ''}" data-z="${z}"><span class="ic">${S.tz === z ? '✓' : ''}</span><span class="grow">${z.replace('_', ' ')}</span></div>`).join('')}
