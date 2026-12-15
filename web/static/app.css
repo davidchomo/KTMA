@@ -1261,6 +1261,14 @@ body.tb-fit3 #chartBar .tbtn .tx { display: block; } body:not(.cb-fit).tb-fit3 #
 .pp-save { display: flex; gap: 6px; padding: 8px 12px 2px; border-top: 1px solid var(--border); margin-top: 6px; } .pp-save input { flex: 1; min-width: 0; }
 .tools-menu .pp { padding-bottom: 4px; }
 body.top-off #toolbar { display: none !important; }
-#showTop { display: none; position: fixed; top: 0; left: 50%; transform: translateX(-50%); z-index: 40; background: var(--panel); border: 1px solid var(--border); border-top: 0; border-radius: 0 0 8px 8px; color: var(--muted); padding: 0 18px; font-size: 12px; line-height: 16px; cursor: pointer; opacity: .55; }
-#showTop:hover { opacity: 1; color: var(--text); }
 body.top-off #showTop { display: block; }
+
+/* ---- v65: workspace panel count, quiet resize edge, ☰ top panel toggle in one spot ---- */
+#wsDock button small.ws-n { color: #5d616c; font-size: 10px; font-weight: 400; margin-left: auto; padding-left: 4px; }
+#wsDock button.on small.ws-n { color: #7a7e89; }
+#wsDock.light button small.ws-n { color: #9a9ea8; }
+#wsDock .ws-rz:hover, #wsDock.rz .ws-rz { background: linear-gradient(to left, rgba(255,255,255,.10) 1px, transparent 1px); opacity: 1; }
+#showTop { display: none; position: fixed; z-index: 40; transform: none; background: var(--tb-bg, var(--panel)); border: 1px solid var(--border); border-radius: 5px; color: var(--tb-text, var(--text)); font-size: 15px; line-height: 1; padding: 0; cursor: pointer; opacity: .8; }
+#showTop:hover { opacity: 1; background: var(--panel2); }
+body.top-off #chartBar { padding-left: 38px; }
+body.top-off.cb-off #mainCell #legend { left: 44px; }

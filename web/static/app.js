@@ -75,6 +75,7 @@
   // every start of the app, on every chart: tool panel hidden (unless switched off in its right-click menu) and the
   // indicator list under the symbol folded – shown only after a click on ▸ indikátory / ☰ Panel nástrojov
   function startRules() {
+    if (S.tint) S.tint.on = false;   // Technicals tint removed (v65)
     if (!EMBED) { if ((S.panel || {}).startHidden !== false) S.cbar = false; if (S.toolbar === 'hidden') S.toolbar = S.lastToolbar && S.lastToolbar !== 'hidden' ? S.lastToolbar : 'top'; }
     else if (((EMBED ? (LS.get(NSK, {}) || {}).panel : S.panel) || {}).startHidden !== false && S.toolbar !== 'hidden') { S.lastToolbar = S.toolbar; S.toolbar = 'hidden'; }
     S.legendOpen = false;
@@ -1311,9 +1312,9 @@
     wrap.parentNode.insertBefore(cell, wrap); cell.appendChild(bar); cell.appendChild(wrap);
     bar.appendChild($('#tbLeft'));
     const div = $('.tb-div', tb); if (div) div.remove();
-    const hb = document.createElement('button'); hb.className = 'tbtn sq'; hb.id = 'bHideBar2'; hb.innerHTML = '<span class="ic">▾</span>'; hb.title = 'Skryť horný panel (▴ hore ho vráti)';
-    tb.insertBefore(hb, tb.firstChild); hb.onclick = () => { S.topOff = true; save(); applyToolbar(); };
-    const st = document.createElement('button'); st.id = 'showTop'; st.className = 'no-chart'; st.title = 'Zobraziť horný panel'; st.textContent = '▴';
+    const hb = document.createElement('button'); hb.className = 'tbtn sq'; hb.id = 'bHideBar2'; hb.innerHTML = '<span class="ic">☰</span>'; hb.title = 'Skryť horný panel (rovnaké tlačidlo ho vráti)';
+    tb.insertBefore(hb, tb.firstChild); hb.onclick = () => { const r = hb.getBoundingClientRect(); S.topBtn = { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) }; S.topOff = true; save(); applyToolbar(); };
+    const st = document.createElement('button'); st.id = 'showTop'; st.className = 'no-chart'; st.title = 'Zobraziť horný panel'; st.textContent = '☰';
     document.body.appendChild(st); st.onclick = () => { S.topOff = false; save(); applyToolbar(); };
     if (S.cbar === undefined) S.cbar = false;
   }
@@ -1322,7 +1323,7 @@
     setTimeout(fitToolbar, 30);
   }
   function applyToolbar() {
-    if (!EMBED) { if (S.toolbar === 'hidden') S.toolbar = 'top'; document.body.classList.toggle('cb-off', !S.cbar); document.body.classList.toggle('top-off', !!S.topOff); }
+    if (!EMBED) { if (S.toolbar === 'hidden') S.toolbar = 'top'; document.body.classList.toggle('cb-off', !S.cbar); document.body.classList.toggle('top-off', !!S.topOff); const sT = $('#showTop'), B = S.topBtn || { x: 4, y: 3, w: 30, h: 30 }; if (sT) Object.assign(sT.style, { left: B.x + 'px', top: B.y + 'px', width: B.w + 'px', height: B.h + 'px' }); }
     document.body.classList.remove('tb-top', 'tb-bottom', 'tb-left', 'tb-right', 'tb-hidden'); document.body.classList.add(`tb-${S.toolbar}`); applySide();
     $('#bAuto').classList.toggle('on', S.auto.on);
     $('#symLabel').textContent = sym().name || S.symbol;
@@ -2491,10 +2492,7 @@
       ${it('fork', '⋔', 'Vidly (pitchfork)', 'Automaticky hore v uptrende, dole v downtrende', S.fork.on)}
       <div class="it" data-fnall><span class="ic">🔁</span><span class="grow"><b>Tieto funkcie na všetky grafy</b><br><small>čiary, objem, range, vidly, stratégie a pozadie – každý graf vo všetkých plochách</small></span></div>
       ${it('strats', '⚡', 'Stratégie živých nápadov', `${onIdeas} z ${TL.STRATS.length} zapnutých · R:R, stop, potvrdenia, úspešnosť`, S.ideas.on)}
-      <div class="sep"></div><div class="sec">🎨 Pozadie podľa Technicals</div>
-      <label class="it"><input type="checkbox" data-tn="on" ${T.on ? 'checked' : ''}><span class="grow">Zafarbiť pozadie grafu podľa súhrnu Technicals<br><small>červená = predaj · sivomodrá = neutrál · zelená = nákup; čím istejšie, tým sýtejšie</small></span></label>
-      <div class="lbl" style="padding:0 12px">Sýtosť</div><span class="op" style="padding:0 12px 8px"><input type="range" min="5" max="60" data-tn="opacity" value="${T.opacity}"><b style="min-width:40px">${T.opacity} %</b></span>
-      <label class="it"><input type="checkbox" data-tn="label" ${T.label ? 'checked' : ''}><span class="grow">Ukázať nápis (napr. „Technicals 5m: Silný nákup“)</span></label>`;
+`;
     const bind = m => {
       const fa = $('[data-fnall]', m); if (fa) fa.onclick = () => { closeMenu(); applyAll('func', { auto: S.auto, bubbles: S.bubbles, range: S.range, fork: S.fork, ideas: S.ideas, tint: S.tint }); };
       $$('[data-fn2]', m).forEach(x => x.onclick = () => {
@@ -2638,7 +2636,7 @@
   function applyTint(force) {
     let el = $('#taTint');
     const T = S.tint;
-    if (!T.on || EMBED && !T.on) { if (el) el.style.display = 'none'; return; }
+    if (el) el.remove(); return;   // v65: the Technicals background tint is gone – charts keep the colours you chose
     if (!el) { el = document.createElement('div'); el.id = 'taTint'; el.innerHTML = '<span></span>'; ($('#bgAnim') || $('#bgDim')).after(el); }
     if (!force && Date.now() - tintT < 3000) return;
     tintT = Date.now();
@@ -2994,10 +2992,6 @@
       <div class="it" data-dockcfg><span class="ic">⚙</span><span class="grow">Prepínač plôch: veľkosť, farby, karty hore / v bočnom paneli…</span></div>
       <div class="sec">Zobraziť pri grafoch</div>
       <div class="vw-grid">${[['scale', 'Cenová os', !S.look.hideScale], ['time', 'Čas a dátum', !S.look.hideTime], ['legend', 'Legenda', !S.look.hideLegend], ['bar', 'Panel malých grafov', !L().hideBars]].map(([k, n, on]) => `<label><input type="checkbox" data-vw="${k}" ${on ? 'checked' : ''}> ${n}</label>`).join('')}</div>
-      ${L().n > 1 ? `<label class="it"><input type="checkbox" data-sync ${L().sync ? 'checked' : ''}><span class="grow">Rovnaký symbol vo všetkých grafoch</span></label>
-      <div class="pane-list">${L().panes.slice(0, L().n - 1).map((p, i) => `<div class="pane-row"><b>Graf ${i + 2}</b>
-        <select data-psym="${i}" ${L().sync ? 'disabled' : ''}>${(META.symbols || []).map(s => `<option value="${s.id}" ${(L().sync ? S.symbol : p.symbol) === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>
-        <select data-ptf="${i}">${['1m', '3m', '5m', '15m', '30m', '1h', '4h', '1d', '1w'].map(tf => `<option ${p.tf === tf ? 'selected' : ''}>${tf}</option>`).join('')}</select></div>`).join('')}</div>` : ''}
       <div class="muted" style="font-size:11px;padding:4px 12px 6px">Pravý klik do grafu = skryť / zobraziť osi a panel len v ňom. Obchody, SL / TP aj značky vidíš vo všetkých grafoch.</div>`; };
     const rerender = m => { m.innerHTML = html(); bind(m); };
     const bind = m => {
@@ -3450,7 +3444,6 @@
       R('Graf', 'photo', 'Pozadie – fotka / kreslená scéna', !!bgUrl(), v => { if (v) { if (S.bgImg.prevId) S.bgImg.id = S.bgImg.prevId; else return stylesDialog(); } else { S.bgImg.prevId = S.bgImg.id; S.bgImg.id = 'none'; S.bgImg.auto = false; } applyBg(); buildChart(); }, 1, S.bgImg.id !== 'none' ? S.bgImg.id : '', () => stylesDialog()),
       R('Graf', 'video', 'Video pozadie', !!S.bgImg.video, v => { if (v) return stylesDialog(); S.bgImg.video = ''; applyBg(); applyVideo && applyVideo(); buildChart(); }, 3, '', () => stylesDialog()),
       R('Graf', 'anim', 'Animácia pozadia', S.bgImg.anim && S.bgImg.anim !== 'none', v => { if (v) return stylesDialog(); S.bgImg.anim = 'none'; applyAnim(); }, 2, S.bgImg.anim && S.bgImg.anim !== 'none' ? S.bgImg.anim : '', () => stylesDialog()),
-      R('Graf', 'tint', 'Podfarbenie podľa Technicals', S.tint.on, v => { S.tint.on = v; applyTint(true); }, 1),
       R('Indikátory', 'allind', 'Všetky indikátory', !S.hideStudies, v => setHideStudies(!v), 0, `${studies.filter(s => !s.temp).length} v grafe`),
       ...studies.filter(s => !s.temp).map(s => { const u = unitOf(s), def = KS.STUDIES[s.type];
         return R('Indikátory', 'st:' + s.uid, def.label(s), s.visible !== false && !S.hideStudies, v => { s.visible = v; if (v && S.hideStudies) setHideStudies(false); studiesChanged(); },
@@ -3634,7 +3627,7 @@
     [['--wd-bg', 1], ['--wd-acc', 2], ['--wd-on', 3], ['--wd-tx', 4]].forEach(([v, i]) => d.style.setProperty(v, T[i]));
     d.style.zoom = D.size / 100;
     d.className = `no-chart dock-${D.mode}${!docked && D.vertical ? ' vert' : ''}${D.min ? ' mini' : ''}${dockNames(D) ? '' : ' nonames'}${D.theme === 'light' ? ' light' : ''}`;
-    d.innerHTML = `${docked ? '' : '<span class="ws-grip" data-grip title="Potiahni a presuň · pravý klik = nastavenia">⋮⋮</span>'}${S.workspaces.map((w, i) => `<button data-dws="${w.id}" class="${w.id === S.wsId && !pageOn ? 'on' : ''}" title="${esc(w.name)} · Alt+${i + 1}${w.clean ? ' · čistý graf' : ''} · potiahni = zmeniť poradie · pravý klik = možnosti plochy"><b>${i + 1}</b><span>${w.clean ? '◻ ' : ''}${esc(w.name)}</span></button>`).join('')}
+    d.innerHTML = `${docked ? '' : '<span class="ws-grip" data-grip title="Potiahni a presuň · pravý klik = nastavenia">⋮⋮</span>'}${S.workspaces.map((w, i) => `<button data-dws="${w.id}" class="${w.id === S.wsId && !pageOn ? 'on' : ''}" title="${esc(w.name)} · Alt+${i + 1}${w.clean ? ' · čistý graf' : ''} · potiahni = zmeniť poradie · pravý klik = možnosti plochy"><b>${i + 1}</b><span>${w.clean ? '◻ ' : ''}${esc(w.name)}</span><small class="ws-n" title="Počet grafov">${w.layout.n}</small></button>`).join('')}
       <button data-dadd title="Nová plocha">＋</button>${Object.entries(PAGES).map(([k, p]) => `<button data-dpg="${k}" class="${pageOn === k ? 'on' : ''}" title="${p[1]} – otvorí sa tu ako karta · stredné tlačidlo myši = nová karta prehliadača"><b>${p[0]}</b><span>${p[1]}</span></button>`).join('')}
       <button data-dcfg title="Veľkosť, farby, umiestnenie (karty hore / v bočnom paneli)">⚙</button>${docked ? '' : `<button data-drot title="Otočiť (vodorovne / zvislo)">⤾</button><button data-dmin title="Zbaliť / rozbaliť">${D.min ? '▸' : '–'}</button>`}<button data-dhide title="Skryť prepínač plôch (vrátiš ho v ▦ menu)">✕</button>${D.mode === 'side' ? '<span class="ws-rz" data-dwrz title="Potiahni = šírka panela (text ostáva rovnaký) · dvojklik = automatická šírka"></span>' : ''}`;
     placeDock();
