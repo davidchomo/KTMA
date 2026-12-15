@@ -3300,6 +3300,7 @@
     $('.tfb-tf', b).textContent = S.tf;
     let txt = '', cls = '';
     if (view.replay) txt = 'replay';
+    else if (MILLIS[S.tf]) { txt = ''; cls = ''; }   // a ms bar has no countdown worth showing
     else if (last != null && sec) { const left = Math.round(last + sec - Date.now() / 1000); if (left < 0) { txt = left < -sec ? 'zatvorené' : '00:00'; cls = 'closed'; } else { txt = fmtLeft(left); cls = left <= Math.min(10, sec / 6) ? 'soon' : ''; } }
     const cd = $('.tfb-cd', b); cd.textContent = txt; cd.className = 'tfb-cd ' + cls;
     b.title = `Timeframe ${S.tf}${txt && cls !== 'closed' ? ` · sviečka sa uzavrie o ${txt}` : ''} · potiahni = presunúť · klik = zmeniť timeframe`;
