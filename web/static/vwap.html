@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VWAP Lab</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M1 11c3 0 3-6 7-6s3 4 7 3' fill='none' stroke='%23f5b942' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="static/app.css?v=78">
+<link rel="stylesheet" href="static/vwap.css?v=78">
+</head>
+<body class="vw">
+<div id="vwApp">
+  <header id="vwTop">
+    <a class="vw-logo" href="./" title="Späť na hlavný graf (Chamel)">◆ <b>VWAP Lab</b></a>
+    <span class="muted">XAU/USD</span><b id="vwPx"></b>
+    <div class="vw-chips" id="vwTfs"></div>
+    <span class="grow"></span><span id="vwStatus" class="muted">načítavam…</span>
+  </header>
+  <main id="vwMain">
+    <section id="vwChart"></section>
+    <aside id="vwSide">
+      <div class="vw-card" id="vwNow"></div>
+      <div class="vw-card" id="vwPress"></div>
+      <div class="vw-card" id="vwAlarm"></div>
+      <div class="vw-card" id="vwStats"></div>
+      <div class="vw-card" id="vwLog"></div>
+    </aside>
+  </main>
+</div>
+<div id="modal"></div><div id="pop"></div><div id="toast"></div>
+<script src="lib/lightweight-charts-5.2.1.js"></script>
+<script src="static/studies.js?v=78"></script>
+<script src="static/ui.js?v=78"></script>
+<script src="static/vwap-core.js?v=78"></script>
+<script src="static/vwap.js?v=78"></script>
+</body>
+</html>

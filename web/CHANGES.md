@@ -2,7 +2,12 @@
 
 One entry per version; keep it short and non-technical. The version's commit is the way back ("go back to version N").
 
-## Version 77 – 17 December 2026
+## Version 78 – 17 December 2026
+- New VWAP Lab in the diamond menu (gold): live chart from 1 s to 5 m with VWAP, how long price has not touched it, buying / selling pressure for 10 s / 1 min / 3 min.
+- VWAP alarm: sound, Windows notification and a mark on the charts when price touches VWAP after a long break (30 min – 3 h, you choose). It rings while you are on the normal charts too. It turns on at the first visit to the Lab.
+- Log of every touch, day and night, filled with the last 90 days, with statistics of what price did next.
+
+## Version 77 – 17 December 2026 (commit 1eda4d7)
 - Diamond menu: removing an icon leaves no gap, the others close up under each other.
 - Diamond menu: an icon dropped in open space stays exactly there for good; dropped back in the column it rejoins it. Dragging inside the column changes the order.
 

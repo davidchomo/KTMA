@@ -30,6 +30,7 @@ from ktma.data import gold_market_open
 from ktma.describe import (adx_text, confluence_text, direction_text, rsi_text, setup_text, signal_text,
                            symbol_name, trend_arrow, volume_text)
 from ktma.storage import Store
+from web.vwaplab import SYMS as VWAP_SYMS, VwapLog
 
 STATIC = Path(__file__).parent / "static"
 CFG = load_config(os.environ.get("KTMA_CONFIG") or None)
@@ -718,6 +719,37 @@ def lab_summary_put(value: dict = Body(...)):
 @app.get("/lab")
 def lab_page():
     return FileResponse(STATIC / "lab.html", headers={"Cache-Control": "no-cache"})
+
+
+# ---- VWAP Lab: log of the touches of an untouched VWAP (vwaplab.py), filled by one thread; NX_VWAP_LOG=0 turns it off ----
+def _vwap_klines(symbol: str, end_ms: int | None, limit: int) -> dict:
+    rows = _klines(SYMBOLS[symbol], "1m", end_ms, limit)
+    return {"raw": rows[0][0] if rows else None, "rows": _market_hours(SYMBOLS[symbol], "1m", rows)}
+
+
+def _vwap_seconds(symbol: str, end_ms: int, limit: int) -> list[list]:
+    return (_seconds_remote(symbol, "1s", end_ms, limit) if SEC_FROM else []) or _seconds(SYMBOLS[symbol], 1, end_ms, limit)
+
+
+VWAP_LOG = VwapLog(_rec_file("x").parent, _vwap_klines, _vwap_seconds)
+
+
+@app.on_event("startup")
+def _vwap_start() -> None:
+    if os.environ.get("NX_VWAP_LOG", "1") != "0":
+        VWAP_LOG.start()
+
+
+@app.get("/api/vwap")
+def vwap_log(symbol: str = "XAUUSD"):
+    if symbol not in VWAP_SYMS:
+        raise HTTPException(404, "VWAP Lab tento trh nesleduje")
+    return VWAP_LOG.get(symbol)
+
+
+@app.get("/vwap")
+def vwap_page():
+    return FileResponse(STATIC / "vwap.html", headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/overgrown")

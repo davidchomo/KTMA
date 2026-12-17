@@ -8,7 +8,7 @@
   const MILLIS = { '100ms': 0.1, '250ms': 0.25, '500ms': 0.5 };   // bar time = whole ms / 1000 (a fraction of a second)
   const SECONDS = { ...MILLIS, '1s': 1, '5s': 5, '15s': 15, '30s': 30 };
   // 🌱 NOL (Chamel Overgrown Lab) and 🧪 Chamel Lab as tabs of the workspace panel (open over the chart area, stay loaded when hidden)
-  const PAGES = { og: ['🌱', 'NOL', 'overgrown'], lab: ['🧪', 'Chamel Lab', 'lab'] };
+  const PAGES = { og: ['🌱', 'NOL', 'overgrown'], lab: ['🧪', 'Chamel Lab', 'lab'], vwap: ['🧲', 'VWAP Lab', 'vwap'] };
   let pageOn = null;
   const TF_SEC = { ...SECONDS, '1m': 60, '3m': 180, '5m': 300, '15m': 900, '30m': 1800, '1h': 3600, '2h': 7200, '4h': 14400, '6h': 21600,
                    '8h': 28800, '12h': 43200, '1d': 86400, '3d': 259200, '1w': 604800, '1M': 2592000 };
@@ -1166,6 +1166,12 @@
       }
     }
     m.push(...algoMarks());
+    if (D && D.t.length && TF_SEC[S.tf] <= 900) {   // 🧲 VWAP Lab: touches of an untouched VWAP
+      let V = []; try { V = EMBED ? parent.NX_vwMarks(S.symbol) : window.NX_vwMarks(S.symbol); } catch (e) {}
+      const T = D.t, end = T[T.length - 1] + TF_SEC[S.tf];
+      for (const x of V) { if (x.t < T[0] || x.t >= end) continue; let lo = 0, hi = T.length - 1; while (lo < hi) { const k = (lo + hi + 1) >> 1; if (T[k] <= x.t) lo = k; else hi = k - 1; }
+        m.push({ time: T[lo], position: x.side > 0 ? 'belowBar' : 'aboveBar', color: '#f5b942', shape: 'circle', text: 'VWAP ' + VW.dur(x.age), size: 1 }); }
+    }
     if (alertMark) {
       const i = disp.findIndex(b => b.time >= alertMark.time);
       if (i >= 0) m.push({ time: disp[i].time, position: alertMark.bull ? 'belowBar' : 'aboveBar', color: alertMark.bull ? S.look.up : S.look.down, shape: alertMark.bull ? 'arrowUp' : 'arrowDown', text: alertMark.text, size: 2 });
@@ -3504,6 +3510,26 @@
     paintAlerts(d);
   }
 
+  // ---- 🧲 VWAP Lab alarm: runs here (main chart), so it works while the Lab page is closed; settings are shared through VW.cfg() ----
+  let vwFeed = null, vwLog = [], vwT = null;
+  window.NX_vwMarks = s => { const c = VW.cfg(); return c.on && c.mark && s === 'XAUUSD' ? vwLog.filter(e => e.age >= c.min) : []; };
+  window.NX_vwPaint = () => { if (markersApi) updateMarkers(); };
+  async function vwapAlarm() {
+    if (EMBED) return;
+    const c = VW.cfg(), all = () => { NX_vwPaint(); eachPane(w => w.NX_vwPaint && w.NX_vwPaint()); };
+    clearInterval(vwT); vwT = null;
+    if (!c.on) { if (vwFeed) vwFeed.stop(); vwFeed = null; vwLog = []; all(); return; }
+    const pull = async () => { try { const r = await (await fetch('api/vwap?symbol=XAUUSD')).json(), live = vwLog.filter(x => x.live && !r.events.some(e => Math.abs(e.t - x.t) < 90)); vwLog = r.events.concat(live); all(); } catch (e) {} };
+    vwT = setInterval(pull, 300000); await pull();
+    if (!vwFeed && VW.cfg().on && SYM.XAUUSD) vwFeed = VW.feed({ sym: SYM.XAUUSD, onTouch: x => {
+      const k = VW.cfg(); if (x.age < k.min) return;
+      vwLog.push({ ...x, live: true }); all();
+      if (!VW.claim(x.t)) return;                               // another Chamel tab already rang
+      const t = VW.text(x); toast('🧲 ' + t, 10000); if (k.sound) beep(1); if (k.notify) notifyOS('🧲 XAU/USD – dotyk VWAP', t);
+    } });
+  }
+  window.addEventListener('storage', e => { if (e.key === VW.KEY) vwapAlarm(); });
+
   // ---- 🎛 overview of every function: on / off in one place, with how much each one costs the chart ------------------------
   // cost: 0 nothing … 3 heavy (fixed by what the function does) + what we measured (ms per redraw of each indicator)
   const perf = { build: 0, tick: 0 };
@@ -4540,7 +4566,7 @@
     if (!SYM[S.symbol]) S.symbol = 'XAUUSD';
     if (S.labeler && !S.savedAt) { await pullPrefs(S.labeler); startRules(); }   // only a fresh browser takes the server copy – your own last state always wins
     applyPanel(); applyBg(); applyBright(); applyToolbar(); applyView(); applyAnim();
-    applyLayout(); paintDock(); applyHiddenButtons(); paintHideBtn(); scheduleAlerts();
+    applyLayout(); paintDock(); applyHiddenButtons(); paintHideBtn(); scheduleAlerts(); vwapAlarm();
     { let lg = S.lang; if (EMBED) try { lg = JSON.parse(localStorage.getItem(NSK)).lang; } catch (e) {} if (lg === 'en') I18N.set('en'); }
     await load();
     if (EMBED) { hist = [snap()]; hpos = 0; paintHist(); return; }

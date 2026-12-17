@@ -1119,6 +1119,7 @@ api.log(text)  api.notify(text)  api.every(ms, async fn)  api.state (pamäť skr
     elec: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
     lab: '<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3"/><path d="M7 15h10"/>',
     script: '<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/>',
+    vwap: '<path d="M3 16c3 0 4-9 8-9s4 6 10 5"/><circle cx="11" cy="7" r="2.2"/><path d="M3 20h18"/>',
     og: '<path d="M12 21c0-7-6-8-8-14 5 0 8 3 8 8 0-6 3-10 8-10-1 7-8 8-8 16z"/>',
   };
   const APPS = {
@@ -1136,10 +1137,11 @@ api.log(text)  api.notify(text)  api.every(ms, async fn)  api.state (pamäť skr
     lab: ['Chamel Lab', 'linear-gradient(135deg,#34d399,#0f766e)', 'Druhý grafový systém: karty grafov, skener pohybov, učenie (otvorí sa v novej karte)'],
     script: ['Script', 'linear-gradient(135deg,#0ea5e9,#312e81)', 'Tvoje roboty v JavaScripte: 🎬 Director skenuje trhy, dáva signály BUY / SELL a môže sám klásť príkazy so SL, TP a BE'],
     og: ['NOL', 'linear-gradient(135deg,#a3e635,#166534)', 'Chamel Overgrown Lab – trend a čiary na všetkých timeframoch, kde sa začína pohyb, živá cena, vlastné plochy s 1 – 10 grafmi'],
+    vwap: ['VWAP Lab', 'linear-gradient(135deg,#fbbf24,#b45309)', 'Alarm, keď sa cena po dlhšom čase dotkne VWAP, tlak kupujúcich / predávajúcich a denník, čo bolo potom'],
     saves: ['Uloženia', 'linear-gradient(135deg,#818cf8,#312e81)', 'Uložené rozloženia grafov – každé s vlastným názvom, dátumom a časom (Ctrl+S)'],
   };
   if (CHARTS_ONLY) ['acc', 'pos', 'hist', 'bot', 'ideas', 'ticket', 'script'].forEach(k => delete APPS[k]);
-  const ACTIONS = { og: () => window.NX_page ? (close(), window.NX_page('og')) : window.open('overgrown', '_blank'), lab: () => window.NX_page ? (close(), window.NX_page('lab')) : window.open('lab', '_blank'), chat: () => ctx.openChat(), lib: () => { close(); LIB.open(); }, ticket: () => { const P = PL(); P.open = !P.open; ctx.save(); paintTicket(); ctx.onTrades(); ctx.toast(P.open ? '💹 Obchodný panel zobrazený v grafe' : 'Obchodný panel skrytý'); } };
+  const ACTIONS = { vwap: () => window.NX_page ? (close(), window.NX_page('vwap')) : window.open('vwap', '_blank'), og: () => window.NX_page ? (close(), window.NX_page('og')) : window.open('overgrown', '_blank'), lab: () => window.NX_page ? (close(), window.NX_page('lab')) : window.open('lab', '_blank'), chat: () => ctx.openChat(), lib: () => { close(); LIB.open(); }, ticket: () => { const P = PL(); P.open = !P.open; ctx.save(); paintTicket(); ctx.onTrades(); ctx.toast(P.open ? '💹 Obchodný panel zobrazený v grafe' : 'Obchodný panel skrytý'); } };
   const DK = () => {
     const N = S().nexus, d = N.desk = N.desk || {};
     d.icons = d.icons || {}; d.wins = d.wins || {}; d.z = d.z || 10;
