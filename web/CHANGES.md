@@ -2,7 +2,14 @@
 
 One entry per version; keep it short and non-technical. The version's commit is the way back ("go back to version N").
 
-## Version 83 – 17 December 2026
+## Version 84 – 17 December 2026
+- ⟳ Refresh button next to the tools, also for full screen (after the reload the first click brings the full screen back). A green dot on it = a newer version is ready.
+- 💾 Save button next to it: save all settings under your own name (colours, background, charts, workspaces, presets, indicators, algorithms, drawings). Click a save: load all, load only colours and look, overwrite, rename, download as a file, delete. Load from a file too.
+- Automatic backups (⏱): at the first start of each new version and before a save is loaded; the newest three are kept.
+- Right click on the price scale: numbers, kind of scale, colour, visibility, line, hide, default, to all charts – same as the time.
+- Fixed: „Predvolené“ could do nothing until the page was reloaded. Loading a save could keep old settings of the small charts.
+
+## Version 83 – 17 December 2026 (commit 743204b)
 - Right click works on every indicator: on its line, on its columns, and on the empty space of its strip (MACD, RSI… also laid over the chart), and on order blocks, ranges and pitchforks → Nastavenia. „Menu grafu…“ in that menu opens the chart menu.
 - Fixed: menus opened near the bottom of the screen were squeezed to one line. Right click in the indicator list could open another indicator when some were hidden.
 - Settings → Veľkosť textu: bigger text in all menus and setting windows (90–175 %), the charts stay the same.

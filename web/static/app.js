@@ -29,7 +29,7 @@
     symbol: 'XAUUSD', tf: '5m', type: 'candles', toolbar: 'top', tz: 'Europe/Bratislava', lang: 'sk', hours: true, spot: true, bars: 1000, tradeMarks: false, tfBadge: { on: true, x: null, y: null, size: 100 },
     look: { up: '#089981', down: '#f23645', borderUp: '#089981', borderDown: '#f23645', wickUp: '#089981', wickDown: '#f23645',
             body: true, borders: true, wicks: true, line: '#2962ff', lineWidth: 2, bg: '#161a25', text: '#d1d4dc', grid: true, gridColor: '#1f2433',
-            timeColor: '', timeOp: 100, timeLine: false, scale: 0, scaleNum: '', invert: false, lastLine: true, liveW: 2, liveStyle: 0, rightOffset: 8,
+            scaleColor: '', scaleOp: 100, scaleEdge: true, timeColor: '', timeOp: 100, timeLine: false, scale: 0, scaleNum: '', invert: false, lastLine: true, liveW: 2, liveStyle: 0, rightOffset: 8,
             bgType: 'solid', bg2: '#0f121a', gridV: { on: true, color: '#1f2433', opacity: 100, style: 0 }, gridH: { on: true, color: '#1f2433', opacity: 100, style: 0 },
             sepColor: '#2a2e39', scaleLine: '#2a2e39', fontSize: 11, font: 'system', marginTop: 8, marginBottom: 8,
             candle: { preset: 'std', body: 80, wick: 1, radius: 0, spacing: 6 }, bright: 100 },
@@ -63,7 +63,9 @@
     alerts: [], scripts: [], addons: { follow: false, always: false, float: false, floatBg: 35, scroll: false, scrollH: 75, scrollCols: 1 },
     savedAt: 0,
   };
-  const merge = (a, b) => { const o = { ...a }; for (const k in b || {}) o[k] = a && a[k] && typeof a[k] === 'object' && !Array.isArray(a[k]) && b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) ? merge(a[k], b[k]) : b[k]; return o; };
+  // the defaults are copied, never shared: otherwise a changed setting would change its own default (and „Predvolené“ did nothing)
+  const own1 = v => (v && typeof v === 'object' ? JSON.parse(JSON.stringify(v)) : v);
+  const merge = (a, b) => { const o = {}; for (const k in a || {}) o[k] = own1(a[k]); for (const k in b || {}) o[k] = a && a[k] && typeof a[k] === 'object' && !Array.isArray(a[k]) && b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) ? merge(a[k], b[k]) : b[k]; return o; };
   // ?embed=2..4 = one of the extra charts of the multi-chart layout: its own settings key, no chat / robot / server sync
   // prod (/), /v2/ and /v3/ share one browser storage (same site) – each version keeps its settings under its own name,
   // otherwise opening an older version brings its old save back here. First start: take over the old shared one once.
@@ -486,7 +488,7 @@
       layout: { background: bg, textColor: rgba(L.timeColor || L.text, L.timeOp ?? 100), fontSize: L.fontSize, fontFamily: fontCss(L.font), attributionLogo: false, panes: { separatorColor: L.sepColor, enableResize: true } },
       grid: { vertLines: G(L.gridV), horzLines: G(L.gridH) },
       crosshair: { mode: C.mode === 2 ? LW.CrosshairMode.Hidden : C.mode === 1 ? LW.CrosshairMode.Magnet : C.mode === 3 ? (LW.CrosshairMode.MagnetOHLC ?? 1) : LW.CrosshairMode.Normal, vertLine: ch, horzLine: ch },
-      rightPriceScale: { textColor: L.text, visible: !L.hideScale, borderColor: L.scaleLine, mode: L.scale, invertScale: L.invert, scaleMargins: { top: L.marginTop / 100, bottom: L.marginBottom / 100 } },
+      rightPriceScale: { textColor: rgba(L.scaleColor || L.text, L.scaleOp ?? 100), borderVisible: L.scaleEdge !== false, visible: !L.hideScale, borderColor: L.scaleLine, mode: L.scale, invertScale: L.invert, scaleMargins: { top: L.marginTop / 100, bottom: L.marginBottom / 100 } },
       timeScale: { maxBarSpacing: CS_LIM.spacing[1], visible: !L.hideTime, borderVisible: !!L.timeLine, borderColor: L.scaleLine, timeVisible: true, secondsVisible: TF_SEC[S.tf] < 60, rightOffset: L.rightOffset,
                    tickMarkFormatter: (t, type) => tzf([{ year: 'numeric' }, { month: 'short' }, { day: 'numeric', month: 'short' }, { hour: '2-digit', minute: '2-digit' },
                                                        { hour: '2-digit', minute: '2-digit', second: '2-digit', ...(MILLIS[S.tf] ? { fractionalSecondDigits: 1 } : {}) }][type] || { hour: '2-digit', minute: '2-digit' }).format(new Date(t * 1000)) },
@@ -1779,6 +1781,21 @@
     paint();
   }
   $('#bSettings').onclick = settings;
+  // v84: ⟳ refresh the page, also in full screen (F11 is easy to miss there). A reload always ends the full screen started by the
+  // button and the browser allows it again only after a click, so the first click / key after the reload brings it back.
+  if (!EMBED) {
+    const b = $('#bReload'), FS = 'nx-fs-back', ver = (($('script[src*="app.js"]') || {}).src || '').match(/v=(\d+)/);
+    b.onclick = () => { save(); try { if (document.fullscreenElement) sessionStorage.setItem(FS, '1'); } catch (e) {} location.reload(); };
+    let back = false; try { back = !!sessionStorage.getItem(FS); sessionStorage.removeItem(FS); } catch (e) {}
+    if (back) {
+      const go = () => { ['pointerup', 'keydown'].forEach(t => window.removeEventListener(t, go, true)); if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {}); };
+      ['pointerup', 'keydown'].forEach(t => window.addEventListener(t, go, true));
+      setTimeout(() => toast('⛶ Klikni kamkoľvek – vrátim celú obrazovku', 4000), 1200);
+    }
+    // a newer version on the server: the button gets a dot (it never reloads on its own)
+    const check = async () => { if (document.hidden || !ver) return; try { const t = await (await fetch('./', { cache: 'no-store' })).text(), m = t.match(/app\.js\?v=(\d+)/); if (m && +m[1] > +ver[1]) { b.classList.add('fresh'); b.title = `Je tu nová verzia ${m[1]} – klikni a načíta sa (nastavenia ostanú)`; } } catch (e) {} };
+    setInterval(check, 120000); document.addEventListener('visibilitychange', check); window.NX_verCheck = check;
+  }
 
   // ---- trading idea window: the scanner's alerts, labelled for training ---------------------------
   const idea = $('#idea');
@@ -3231,7 +3248,7 @@
     for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (ids.some(p => k.startsWith(p))) panes[k] = localStorage.getItem(k); }
     const info = { symbol: S.symbol, tf: S.tf, ws: S.workspaces.length, charts: S.workspaces.reduce((n, w) => n + (w.layout.n || 1), 0),
       studies: studies.filter(s => !s.temp).length, drawings: Object.values(S.drawings || {}).reduce((n, a) => n + (Array.isArray(a) ? a.length : 0), 0) };
-    return { data: { v: 1, state, panes }, info };
+    return { data: { v: 1, state, panes, presets: clone(S.wsPresets || []) }, info };
   }
   const SV = {
     remote: () => !!S.labeler,
@@ -3255,6 +3272,18 @@
     },
     async del(id) { if (SV.remote()) return SV.req('DELETE', id); LS.set('nxsaves', SV.local().filter(x => x.id !== id)); },
   };
+  // ⏱ automatic backups: before a save is loaded and at the first start of a new version; only the newest three of these are kept
+  const AUTO = '⏱ ';
+  async function backup(name) {
+    const x = await SV.put(null, { name: `${name} · ${new Date().toLocaleString('sk-SK', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })}`, ...snapSave() });
+    const old = (await SV.list()).filter(y => y.name.startsWith(AUTO) && y.id !== x.id).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))).slice(2);
+    for (const y of old) await SV.del(y.id);
+    return x;
+  }
+  if (!EMBED) setTimeout(() => {
+    const v = ((($('script[src*="app.js"]') || {}).src || '').match(/v=(\d+)/) || [])[1], k = NSK + ':ver';
+    if (v && LS.get(k, '') !== v) backup(`${AUTO}Verzia ${v}`).then(() => LS.set(k, v)).catch(() => {});
+  }, 12000);
   const saves = {
     remote: SV.remote, list: SV.list, defaultName: saveName,
     async create(name) { const x = await SV.put(null, { name: (name || '').trim().slice(0, 60) || saveName(), ...snapSave() }); toast(`💾 Uložené: ${x.name}`); return x; },
@@ -3264,7 +3293,10 @@
     async load(id) {
       const x = await SV.get(id); if (!x || !x.data || !x.data.state) throw new Error('uloženie je prázdne');
       if (mirror) { clearInterval(mirror.t); Object.assign(S, mirror.own); mirror = null; }
+      await backup('⏱ Pred načítaním').catch(() => {});                             // a wrong click can always be taken back
+      $$('#paneGrid iframe.pane').forEach(f => f.remove());                          // closed first, so they cannot save over the loaded settings
       const keep = Object.fromEntries(SAVE_SKIP.filter(k => k in S).map(k => [k, S[k]]));
+      keep.wsPresets = [...(S.wsPresets || []), ...(x.data.presets || []).filter(p => !(S.wsPresets || []).some(q => q.id === p.id))];   // presets are only added, never lost
       S = merge(DEF, { ...x.data.state, ...keep, mirrorOf: '', savedAt: Date.now() });
       studies = (S.studies || []).map(KS.normalize).filter(Boolean);
       Object.keys(localStorage).filter(k => k.startsWith(NSK + ':pane')).forEach(k => localStorage.removeItem(k));
@@ -3274,6 +3306,48 @@
       toast(`↺ Načítavam: ${x.name}…`); setTimeout(() => location.reload(), 300);
     },
   };
+  // ---- 💾 in the top panel: name it and save; a save opens its own small window (load all / only the look, overwrite, rename, file, delete)
+  const svWhen = x => { const d = new Date(x.updated_at || x.created_at); return isNaN(d) ? '' : d.toLocaleString('sk-SK', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }); };
+  const svFail = e => toast('⚠ ' + (e.message || e), 4000);
+  function savesMenu(anchor) {
+    let list = null;
+    const html = () => `<div class="sec">Uložiť nastavenia stránky</div><div class="pz-new"><input data-svn maxlength="60" placeholder="Názov, napr. Tmavé zlato"><button class="btn sm pri" data-svs>Uložiť</button></div>
+      <div class="muted pz-no">Farby, pozadie, grafy, plochy, presety, indikátory, algoritmy aj kresby. ${SV.remote() ? 'Uložené na serveri pod menom ' + esc(S.labeler) + '.' : 'Uložené v tomto prehliadači.'}</div>
+      <div class="sec">Uložené</div>${list === null ? '<div class="muted pz-no">Načítavam…</div>' : list.map(x => `<div class="it" data-svi="${esc(x.id)}"><span class="grow">${esc(x.name)}</span><small>${svWhen(x)}</small><span class="car-r">›</span></div>`).join('') || '<div class="muted pz-no">Zatiaľ nič.</div>'}
+      <div class="sep"></div><div class="it" data-svf><span class="ic">📂</span><span class="grow">Načítať zo súboru…</span></div>`;
+    const bind = m => {
+      const inp = $('[data-svn]', m), add = () => saves.create(inp.value).then(refresh).catch(svFail);
+      $('[data-svs]', m).onclick = add; inp.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') add(); };
+      $$('[data-svi]', m).forEach(x => x.onclick = x.oncontextmenu = e => { e.preventDefault(); e.stopPropagation(); const s = list.find(y => String(y.id) === x.dataset.svi); closeMenu(); if (s) saveDetail(anchor, s); });
+      $('[data-svf]', m).onclick = () => { closeMenu(); saveFromFile(anchor); };
+    };
+    const m = openMenu(anchor, html(), bind, { cls: 'pz-menu sv-menu' });
+    const refresh = async () => { list = await SV.list(); if (m && m.isConnected) { const v = $('[data-svn]', m), keep = list.length && v ? '' : v && v.value; m.innerHTML = html(); bind(m); if (keep) $('[data-svn]', m).value = keep; } };
+    if (m) refresh().catch(e => { list = []; m.innerHTML = html(); bind(m); svFail(e); });
+  }
+  function saveDetail(anchor, s) {
+    const i = s.info || {}, n = (v, a, b, c) => `${v} ${v === 1 ? a : v > 1 && v < 5 ? b : c}`;
+    openMenu(anchor, `<div class="it alg-back" data-c="back"><span class="ic">‹</span><span class="grow">Uloženia</span></div><div class="pz-h"><b>${esc(s.name)}</b><small>${svWhen(s)}</small></div>
+      <div class="muted pz-no">${n(i.ws || 1, 'plocha', 'plochy', 'plôch')} · ${grafov(i.charts || 1)} · ${n(i.studies || 0, 'indikátor', 'indikátory', 'indikátorov')} · ${n(i.drawings || 0, 'kresba', 'kresby', 'kresieb')}</div>
+      ${item('load', '↺', 'Načítať všetko')}${item('look', '🎨', 'Načítať iba farby a vzhľad')}<div class="sep"></div>${item('over', '⟳', 'Prepísať terajším nastavením')}${item('ren', '✎', 'Premenovať')}${item('file', '⬇', 'Stiahnuť do súboru')}${item('del', '🗑', 'Zmazať')}`, m => bindItems(m, {
+      back: () => savesMenu(anchor),
+      load: () => { if (confirm(`Načítať „${s.name}“? Terajšie nastavenie sa najprv samo zálohuje.`)) saves.load(s.id).catch(svFail); },
+      look: () => SV.get(s.id).then(x => { const st = x.data && x.data.state; if (!st) throw new Error('uloženie je prázdne'); lookPatch(merge(Object.fromEntries(LOOK_KEYS.map(k => [k, DEF[k]])), Object.fromEntries(LOOK_KEYS.filter(k => k in st).map(k => [k, st[k]]))))(S); save(); applyBg(); applyBright(); applyToolbar(); applyView(); applyLegendScale(); buildChart(); toast(`🎨 Vzhľad z „${s.name}“ · späť: ↶`); }).catch(svFail),
+      over: () => { if (confirm(`Prepísať „${s.name}“ terajším nastavením?`)) saves.overwrite(s.id).then(() => savesMenu(anchor)).catch(svFail); },
+      ren: () => { const v = prompt('Nový názov', s.name); if (v && v.trim()) SV.put(s.id, { name: v.trim().slice(0, 60) }).then(() => savesMenu(anchor)).catch(svFail); },
+      file: () => SV.get(s.id).then(x => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ chamel: 1, name: x.name, info: x.info, data: x.data })], { type: 'application/json' })); a.download = `chamel-${x.name.replace(/[^\p{L}\p{N}]+/gu, '-').slice(0, 40)}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }).catch(svFail),
+      del: () => { if (confirm(`Zmazať uloženie „${s.name}“?`)) SV.del(s.id).then(() => savesMenu(anchor)).catch(svFail); },
+    }), { cls: 'pz-menu sv-menu' });
+  }
+  async function saveTextIn(text, anchor) {
+    let j; try { j = JSON.parse(text); } catch (e) { throw new Error('toto nie je súbor s nastavením'); }
+    if (!j || !j.data || !j.data.state || typeof j.data.state !== 'object') throw new Error('toto nie je súbor s nastavením');
+    await SV.put(null, { name: String(j.name || 'Zo súboru').slice(0, 60), info: j.info || {}, data: j.data }); savesMenu(anchor); toast('📂 Pridané medzi uloženia – klikni naň a načítaj');
+  }
+  function saveFromFile(anchor) { const f = document.createElement('input'); f.type = 'file'; f.accept = '.json,application/json'; f.onchange = () => { if (f.files[0]) f.files[0].text().then(t => saveTextIn(t, anchor)).catch(svFail); }; f.click(); }
+  window.NX_saveText = t => saveTextIn(t, $('#bSave'));
+  $('#bSave').onclick = e => savesMenu(e.currentTarget);
+
   // ---- Text: notes, pins, a table, callouts, pictures, posts and ideas on the chart ---------------------------
   $('#bText').onclick = e => {
     const sec = (g, name) => `<div class="sec">${name}</div>${Object.values(DR.TOOLS).filter(t => t.group === g).map(t => `<div class="it ${draw.mode === t.id ? 'on' : ''}" data-tool="${t.id}"><span class="ic tx-ic">${t.icon}</span><span class="grow">${esc(t.name)}</span></div>`).join('')}`;
@@ -4492,15 +4566,35 @@
       panel: () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'p', code: 'KeyP', altKey: true })),
     }));
   }
+  // right click on the price scale: the same look settings as the time, plus the kind of scale and its numbers
+  const PS_KEYS = ['scaleColor', 'scaleOp', 'scaleEdge', 'scaleNum'];
+  const paintScale = () => { save(); const o = chartOptions().rightPriceScale; chart.applyOptions({ rightPriceScale: { textColor: o.textColor, borderVisible: o.borderVisible } }); };
   function scaleMenu(ev) {
-    const L = S.look, set = v => () => { L.scale = v; save(); buildChart(); };
-    ctxMenu(ev, `<div class="sec">Cenová mierka</div>${[['Normálna', 0], ['Logaritmická', 1], ['Percentá', 2], ['Indexovaná na 100', 3]].map(([n, v]) => `<div class="it ${L.scale === v ? 'on' : ''}" data-c="s${v}"><span class="ic">${L.scale === v ? '✓' : ''}</span><span class="grow">${n}</span></div>`).join('')}
-      <div class="sec">Čísla na mierke</div>${SCALE_NUM.map(([v, n]) => `<div class="it ${(L.scaleNum || '') === v ? 'on' : ''}" data-c="n${v}"><span class="ic">${(L.scaleNum || '') === v ? '✓' : ''}</span><span class="grow">${n}</span></div>`).join('')}
-      <div class="sep"></div>${item('live', '🎯', 'Aktuálna cena – farba, priehľadnosť…')}<div class="sep"></div>${item('inv', L.invert ? '✓' : '', 'Obrátiť mierku')}${item('auto', '⤢', 'Automaticky prispôsobiť')}${item('cfg', '⚙', 'Nastavenia mierky…')}`, m => bindItems(m, {
-      ...Object.fromEntries(SCALE_NUM.map(([v]) => ['n' + v, () => { L.scaleNum = v; save(); buildChart(); }])),
-      s0: set(0), s1: set(1), s2: set(2), s3: set(3), inv: () => { L.invert = !L.invert; save(); buildChart(); },
-      auto: () => chart.priceScale('right').applyOptions({ autoScale: true }), cfg: () => settings('scale'), live: () => liveDialog(),
-    }));
+    const L = S.look;
+    const html = () => `<div class="sec">Cenová mierka</div>
+      <div class="it" style="cursor:default"><span class="grow">Čísla</span><select data-psn>${opts(SCALE_NUM.map(([v, n]) => [n, v]), L.scaleNum || '')}</select></div>
+      <div class="it" style="cursor:default"><span class="grow">Typ mierky</span><select data-psm>${opts([['Normálna', 0], ['Logaritmická', 1], ['Percentá', 2], ['Indexovaná na 100', 3]], L.scale)}</select></div>
+      <div class="sep"></div>
+      <div class="it" style="cursor:default"><span class="grow">Farba</span>${swatch('pscol', L.scaleColor || L.text, L.scaleOp ?? 100)}</div>
+      <div class="it" style="cursor:default"><span class="grow">Viditeľnosť</span><span class="op" style="width:170px"><input type="range" min="10" max="100" step="5" data-psop value="${L.scaleOp ?? 100}"><b>${L.scaleOp ?? 100} %</b></span></div>
+      <label class="it"><input type="checkbox" data-psline ${L.scaleEdge !== false ? 'checked' : ''}><span class="grow">Čiara vedľa mierky</span></label>
+      <label class="it"><input type="checkbox" data-psinv ${L.invert ? 'checked' : ''}><span class="grow">Obrátiť mierku</span></label>
+      ${item('hide', '🙈', 'Skryť cenovú mierku')}<div class="sep"></div>${item('live', '🎯', 'Aktuálna cena – farba, priehľadnosť…')}${item('auto', '⤢', 'Automaticky prispôsobiť')}${item('cfg', '⚙', 'Ďalšie nastavenia mierky…')}
+      ${item('def', '↺', 'Predvolený vzhľad mierky')}${item('all', '🔁', 'Tento vzhľad mierky na všetky grafy')}`;
+    const bind = m => {
+      const op = $('[data-psop]', m), sw = $('[data-sw=pscol]', m);
+      $('[data-psn]', m).onchange = e => { L.scaleNum = e.target.value; save(); buildChart(); };
+      $('[data-psm]', m).onchange = e => { L.scale = +e.target.value; save(); buildChart(); };
+      $('[data-psline]', m).onchange = e => { L.scaleEdge = e.target.checked; paintScale(); };
+      $('[data-psinv]', m).onchange = e => { L.invert = e.target.checked; save(); buildChart(); };
+      op.oninput = () => { L.scaleOp = +op.value; op.nextElementSibling.textContent = op.value + ' %'; paintScale(); };
+      sw.onclick = () => { if (!L.scaleColor) L.scaleColor = L.text; if (L.scaleOp === undefined) L.scaleOp = 100; colorPopover(sw, L, {}, () => { paintScale(); op.value = L.scaleOp; op.nextElementSibling.textContent = L.scaleOp + ' %'; }, { color: 'scaleColor', opacity: 'scaleOp' }); };
+      bindItems(m, { hide: () => { setView({ scale: false }); toast('Mierka skrytá · späť: pravý klik do grafu → Zobraziť cenovú os', 4000); }, live: () => liveDialog(), cfg: () => settings('scale'),
+        auto: () => chart.priceScale('right').applyOptions({ autoScale: true }),
+        all: () => { applyAll('live', Object.fromEntries(PS_KEYS.map(k => [k, L[k] ?? DEF.look[k]]))); toast('🔁 Vzhľad mierky: rovnako na všetkých grafoch'); } });
+      $('[data-c=def]', m).onclick = () => { PS_KEYS.forEach(k => { L[k] = DEF.look[k]; }); save(); buildChart(); m.innerHTML = html(); bind(m); };
+    };
+    ctxMenu(ev, html(), bind);
   }
   const LIVE_KEYS = ['liveColor', 'liveLblOp', 'liveLineOp', 'liveW', 'liveStyle', 'lastLine', 'liveLbl', 'liveTx'];
   function liveDialog() {
