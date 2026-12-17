@@ -2643,12 +2643,12 @@
       ${it('heat', '🔥', 'Heatmapa', 'Kde sa najviac obchodovalo, alebo kde čakajú veľké príkazy', S.heat.on)}
       ${it('range', '▭', 'Range a BOS', 'Bočné pásmo – vrch, spodok a prerazenie štruktúry', S.range.on)}
       ${it('fork', '⋔', 'Vidly (pitchfork)', 'Automaticky hore v uptrende, dole v downtrende', S.fork.on)}
-      ${it('prob', '🎲', 'Long / short pravdepodobnosť', 'Kam išla cena po 25 najpodobnejších pohyboch · živé', S.prob.on)}
+      ${EMBED === 'lab' ? it('prob', '🎲', 'Long / short pravdepodobnosť', 'Kam išla cena po 25 najpodobnejších pohyboch · živé', S.prob.on) : ''}
       ${it('vwap', '🧲', 'VWAP alarm', 'Dotyk VWAP po dlhom čase (zlato) · spoločný pre všetky grafy', VW.cfg().on)}
-      <div class="sep"></div><div class="it" data-fnall><span class="ic">🔁</span><span class="grow"><b>Tieto algoritmy na všetky grafy</b><br><small>čiary, order bloky, heatmapa, range, vidly a long / short – každý graf vo všetkých plochách</small></span></div>
+      <div class="sep"></div><div class="it" data-fnall><span class="ic">🔁</span><span class="grow"><b>Tieto algoritmy na všetky grafy</b><br><small>čiary, order bloky, heatmapa, range a vidly – každý graf vo všetkých plochách</small></span></div>
 `;
     const bind = m => {
-      const fa = $('[data-fnall]', m); if (fa) fa.onclick = () => { closeMenu(); applyAll('func', { auto: S.auto, bubbles: S.bubbles, range: S.range, ob: S.ob, heat: S.heat, prob: S.prob, fork: S.fork, ideas: S.ideas, tint: S.tint }); };
+      const fa = $('[data-fnall]', m); if (fa) fa.onclick = () => { closeMenu(); applyAll('func', { auto: S.auto, bubbles: S.bubbles, range: S.range, ob: S.ob, heat: S.heat, fork: S.fork, ideas: S.ideas, tint: S.tint }); };
       $$('[data-fnon]', m).forEach(x => x.onchange = () => {
         const k = x.dataset.fnon, v = x.checked;
         if (k === 'lines') toggleAuto(v);
@@ -2680,7 +2680,7 @@
           setTimeout(() => { if (k === 'rp') $('#bReplay').onclick({ currentTarget: kit }); else if (k === 'fn') funcMenu(kit); else $('#bLib').onclick(); }, 0); });
       }); }
 
-  // ---- 🎲 long / short probability (v98): counted in prob.js (one worker per page, small charts ask the main page) -------------
+  // ---- 🎲 long / short probability (v98; since v99 only on the chart of the Chamel Lab, EMBED === 'lab'): counted in prob.js (one worker per page, small charts ask the main page) -------------
   // A new closed candle = new number + track record on this chart; the running candle is looked at every 15 s.
   const PB = window.NX_prob || (() => {
     let w = null, id = 0; const wait = new Map();
@@ -2700,7 +2700,7 @@
   // how often it was right on this chart when it was at least this sure
   const pbRec = th => { const a = ((pbR || {}).rec || []).filter(([p]) => Math.max(p, 100 - p) >= th), ok = a.filter(([p, w]) => (p > 50) === (w > 0)).length; return { n: a.length, pct: a.length ? Math.round(100 * ok / a.length) : 0 }; };
   function probTick() {
-    const P = S.prob;
+    const P = S.prob; if (EMBED !== 'lab') return;
     if (!P.on) { pbR = null; pbKey = ''; return paintProb(); }
     if (loadedKey !== `${S.symbol}|${S.tf}`) return;
     const all = src(), n = view.mode === 'live' && !view.replay ? all.length - 1 : all.length;
@@ -2718,7 +2718,7 @@
   }
   function paintProb() {
     const P = S.prob; let b = $('#probBox');
-    if (!P.on || hideL.auto) { if (b) b.remove(); return; }
+    if (EMBED !== 'lab' || !P.on || hideL.auto) { if (b) b.remove(); return; }
     if (!b) {
       b = document.createElement('div'); b.id = 'probBox'; b.className = 'no-chart'; $('#chartWrap').appendChild(b);
       let d = null;
@@ -2754,7 +2754,7 @@
       <p><b>Ako sa to darilo na tomto grafe:</b><br>od ${P.th} %: ${t.n ? `trafené ${t.pct} % z ${t.n} prípadov` : 'žiadny prípad'}<br>všetky odhady: ${t0.n ? `${t0.pct} % z ${t0.n}` : '–'}</p>
       <p class="muted">50 % = hod mincou. V teste na 6 trhoch (5m až 4h) bolo od 70 % trafených asi 56 %, pod 70 % iba asi 50 %. Je to pomôcka, nie istota.</p>
       <p class="muted">${r.near.map(x => `${x.up ? '▲' : '▼'} ${esc(x.symbol)} ${esc(fmtTime(x.t0))} · ${x.sim} %`).join('<br>')}</p></div>
-      ${item('cfg', '⚙', 'Nastavenia…')}${item('lab', '🧪', 'Otvoriť Chamel Lab')}${item('off', '🙈', 'Vypnúť')}`, m => bindItems(m, { cfg: () => probMenu(ptAnchor(ev)), lab: () => (EMBED === 'lab' ? null : openPage('lab')), off: () => { S.prob.on = false; save(); probTick(); } }));
+      ${item('cfg', '⚙', 'Nastavenia…')}${item('off', '🙈', 'Vypnúť')}`, m => bindItems(m, { cfg: () => probMenu(ptAnchor(ev)), off: () => { S.prob.on = false; save(); probTick(); } }));
   }
   function probMenu(anchor) {
     const html = () => { const P = S.prob; return `${algBack()}<div class="sec">🎲 Long / short pravdepodobnosť</div>
@@ -2765,7 +2765,7 @@
       ${item('pos', '↺', 'Pôvodné miesto')}<div class="muted" style="font-size:11px;padding:4px 12px;max-width:330px">Porovná všetky indikátory s minulosťou a nájde 25 najpodobnejších pohybov. V teste mali zmysel až odhady od 70 %.</div>${algFoot('prob')}`; };
     const bind = m => {
       const after = () => { save(); probTick(); paintProb(); m.innerHTML = html(); bind(m); };
-      algBind(m, anchor, 'prob', after);
+      algBind(m, anchor, 'prob', after); $('[data-algall]', m).remove();      // no other chart has it
       $$('[data-pb]', m).forEach(x => x[x.type === 'range' ? 'oninput' : 'onchange'] = () => { const k = x.dataset.pb; S.prob[k] = x.type === 'checkbox' ? x.checked : +x.value; if (k === 'size') x.nextElementSibling.textContent = x.value + ' %'; if (k === 'live') pbLive = null; save(); probTick(); paintProb(); });
       $('[data-c=pos]', m).onclick = () => { S.prob.x = S.prob.y = null; save(); placeProb(); };
     };
@@ -3973,7 +3973,6 @@
       R('Analýza', 'range', 'Range + BOS', S.range.on, v => { S.range.on = v; stKey = ''; computeStruct(); structLayer && structLayer.update(); }, 2, '', () => structMenu($('#bAlgos'), 'range')),
       R('Analýza', 'ob', 'Order bloky', S.ob.on, v => { S.ob.on = v; stKey = ''; computeStruct(); structLayer && structLayer.update(); }, 1, '', () => structMenu($('#bAlgos'), 'ob')),
       R('Analýza', 'heat', 'Heatmapa', S.heat.on, v => { S.heat.on = v; structLayer && structLayer.update(); }, 1, '', () => structMenu($('#bAlgos'), 'heat')),
-      R('Analýza', 'prob', 'Long / short pravdepodobnosť', S.prob.on, v => { S.prob.on = v; probTick(); }, 1, '', () => probMenu($('#bAlgos'))),
       R('Analýza', 'fork', 'Vidly (pitchfork)', S.fork.on, v => { S.fork.on = v; stKey = ''; computeStruct(); structLayer && structLayer.update(); }, 1, '', () => structMenu($('#bAlgos'), 'fork')),
       R('Analýza', 'ideas', 'Živé nápady (značky v grafe)', S.ideas.on, v => { S.ideas.on = v; tlKey = ''; buildChart(); }, 1, '', () => strategiesDialog()),
       R('Analýza', 'bubbles', 'Objemové bubliny', S.bubbles.on, v => { S.bubbles.on = v; save(); bubbles && bubbles.update(); }, 2, '', () => flowMenu($('#bAlgos'))),

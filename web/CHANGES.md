@@ -2,7 +2,10 @@
 
 One entry per version; keep it short and non-technical. The version's commit is the way back ("go back to version N").
 
-## Version 98 – 17 December 2026
+## Version 99 – 17 December 2026
+- 🎲 Long / short probability is gone from the normal charts and stays only in the Chamel Lab: the panel on the right as before, and the small box can be switched on in the Lab chart (🧩 Algoritmy). The Lab keeps its chart settings.
+
+## Version 98 – 17 December 2026 (commit 2243d8c)
 - New algorithm 🎲 Long / short pravdepodobnosť (🧩 Algoritmy, every chart on its own, off by default). A small box on the chart shows how many of the 25 most similar past moves went up and down. New number with every closed candle, the running candle every 15 seconds. It counts in the background, so the charts stay smooth.
 - The box also shows how often it was right on that chart. Click = details (entry, stop, target), drag = move it, right click = settings (from which % a direction is shown, size…).
 - Tested on past data of 6 markets: under 70 % it was right only about half of the time, from 70 % about 56 %. So a direction is shown from 70 %, also in the Lab (was 62 %).
