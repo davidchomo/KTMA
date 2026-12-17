@@ -20,8 +20,11 @@ const UI = (() => {
   const rgba = (hex, op) => KS.rgba(hex, op);
 
   // ---- dropdown menu anchored to a toolbar button ----------------------------------------------
-  let menuEl = null, menuAnchor = null;
-  function closeMenu() { if (menuEl) { menuEl.remove(); menuEl = null; } if (menuAnchor) menuAnchor.classList.remove('open'); menuAnchor = null; }
+  // Every menu (except right-click ones, cls 'ctx') has a grip bar: drag = move it anywhere; a moved menu behaves like a small
+  // window – it stays open while you work on the chart (✕ / Esc / its button closes it) and opens there next time. ↺ / double click = back under the button.
+  let menuEl = null, menuAnchor = null, menuPin = false;
+  const MENU_KEY = 'nx-menupos', menuMem = window === window.top ? LS.get(MENU_KEY, {}) : {};   // extra charts (iframes): only until reload
+  function closeMenu() { menuPin = false; if (menuEl) { menuEl.remove(); menuEl = null; } if (menuAnchor) menuAnchor.classList.remove('open'); menuAnchor = null; }
   function openMenu(anchor, html, bind, opts = {}) {
     if (menuAnchor === anchor) { closeMenu(); return null; }
     closeMenu();
@@ -31,10 +34,48 @@ const UI = (() => {
     document.body.appendChild(menuEl);
     menuAnchor = anchor;
     anchor.classList.add('open');
-    place(menuEl, anchor, opts.side);
+    if (opts.cls !== 'ctx') movable(menuEl, anchor, opts);
+    else place(menuEl, anchor, opts.side);
     if (bind) bind(menuEl);
     return menuEl;
   }
+  function moveMenu(el, x, y) {
+    x = Math.max(60 - el.offsetWidth, Math.min(innerWidth - 60, x)); y = Math.max(0, Math.min(innerHeight - 30, y));
+    el.style.left = x + 'px'; el.style.top = y + 'px';
+    el.style.maxHeight = Math.max(160, innerHeight - y - 6) + 'px';
+  }
+  function movable(el, anchor, opts) {
+    const key = anchor.id ? (opts.cls || '') + ':' + anchor.id : null;      // menus without a fixed button are not remembered
+    const store = () => { if (window === window.top) LS.set(MENU_KEY, menuMem); };
+    const grip = document.createElement('div');
+    grip.className = 'dd-grip';
+    grip.title = 'Potiahni = presunúť kamkoľvek · dvojklik = späť pod tlačidlo';
+    grip.innerHTML = '<i>⠿</i><span class="dd-rst" title="Späť pod tlačidlo">↺</span><span class="dd-x" title="Zavrieť">✕</span>';
+    const keep = () => { if (el.firstChild !== grip) el.prepend(grip); };
+    keep();
+    new MutationObserver(keep).observe(el, { childList: true });             // menus repaint themselves with innerHTML
+    const pin = on => { menuPin = on; el.classList.toggle('moved', on); };
+    const back = () => { pin(false); if (key) { delete menuMem[key]; store(); } if (anchor.isConnected) place(el, anchor, opts.side); };
+    const p = key && menuMem[key];
+    if (p) { pin(true); moveMenu(el, p.x, p.y); } else place(el, anchor, opts.side);
+    let g = null;
+    grip.addEventListener('pointerdown', e => {
+      if (e.button !== 0 || e.target.closest('span')) return;
+      const r = el.getBoundingClientRect(); g = { x: e.clientX, y: e.clientY, l: r.left, t: r.top, on: false };
+      grip.setPointerCapture(e.pointerId); e.preventDefault();
+    });
+    grip.addEventListener('pointermove', e => {
+      if (!g) return;
+      if (!g.on) { if (Math.hypot(e.clientX - g.x, e.clientY - g.y) < 4) return; g.on = true; pin(true); }
+      moveMenu(el, g.l + e.clientX - g.x, g.t + e.clientY - g.y);
+    });
+    const end = () => { if (g && g.on && key) { const r = el.getBoundingClientRect(); menuMem[key] = { x: Math.round(r.left), y: Math.round(r.top) }; store(); } g = null; };
+    grip.addEventListener('pointerup', end); grip.addEventListener('pointercancel', end);
+    grip.addEventListener('dblclick', e => { if (!e.target.closest('span')) back(); });
+    grip.querySelector('.dd-rst').onclick = back;
+    grip.querySelector('.dd-x').onclick = () => closeMenu();
+  }
+  window.addEventListener('resize', () => { if (menuEl && menuPin) { const r = menuEl.getBoundingClientRect(); moveMenu(menuEl, r.left, r.top); } });
   function place(el, anchor, side) {
     const a = anchor.getBoundingClientRect(), W = innerWidth, Hh = innerHeight;
     el.style.maxHeight = '';
@@ -52,7 +93,7 @@ const UI = (() => {
     }
   }
   document.addEventListener('mousedown', e => {
-    if (menuEl && !menuEl.contains(e.target) && !(menuAnchor && menuAnchor.contains(e.target)) && !e.target.closest('#pop')) closeMenu();
+    if (menuEl && !menuPin && !menuEl.contains(e.target) && !(menuAnchor && menuAnchor.contains(e.target)) && !e.target.closest('#pop')) closeMenu();
   }, true);
 
   // ---- modal dialog ------------------------------------------------------------------------------

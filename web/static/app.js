@@ -3065,7 +3065,7 @@
     const L = () => S.layout;
     const html = () => { const ws = workspaces(), cur = layoutKey(L());
       return `<div class="sec">Plochy <small class="muted">(Alt+1…9)</small></div>
-      <div class="ws-list">${S.workspaces.map((w, k) => `<div class="ws-it ${w === ws ? 'on' : ''}" data-ws="${w.id}"><b>${k + 1}</b><span class="grow">${w.clean ? '◻ ' : ''}${esc(w.name)}</span><small>${w.layout.n} ${w.layout.n === 1 ? 'graf' : 'gr.'}</small>
+      <div class="ws-list">${S.workspaces.map((w, k) => `<div class="ws-it ${w === ws ? 'on' : ''}" data-ws="${w.id}"><b${w.color ? ` style="color:${esc(w.color)}"` : ""}>${k + 1}</b><span class="grow">${w.clean ? '◻ ' : ''}${esc(w.name)}</span><small>${w.layout.n} ${w.layout.n === 1 ? 'graf' : 'gr.'}</small>
         <button class="ib" data-wsr="${w.id}" title="Premenovať">✎</button>${S.workspaces.length > 1 ? `<button class="ib" data-wsd="${w.id}" title="Zmazať plochu">🗑</button>` : ''}</div>`).join('')}
         <div class="ws-it add" data-wsnew>＋ Nová plocha</div>
         <div class="ws-it add" data-wssave>💾 Uložiť / načítať rozloženie… <small class="muted">Ctrl+S</small></div></div>
@@ -3564,9 +3564,7 @@
     ['Graf', [['bSymbol', '◆', 'Symbol', 'Vyber trh'], ['bTf', '⏱', 'Timeframe', '1 s až 1 mesiac'], ['bLayout', '▦', 'Rozloženie a plochy', '1–10 grafov, prepínanie plôch'], ['saves', '💾', 'Uloženia', 'Ulož rozloženie pod názvom (s dátumom a časom), načítaj neskôr · Ctrl+S']]],
     ['Kreslenie a text', [['bHideInd', '👁', 'Skryť indikátory', 'Skryje / zobrazí indikátory v tomto grafe · Alt+H'], ['bCandles', '🕯', 'Sviečky', 'Typ grafu, tvar a farby sviečok'], ['bDraw', '✎', 'Kreslenie', 'Čiary, Fibonacci, vzory, tvary'], ['bText', 'T', 'Text', 'Poznámky, pin, tabuľka, obrázok, nápad']]],
     ['Analýza', [['bInd', 'ƒx', 'Indikátory', 'RSI, MACD, kĺzavé priemery, vzory'], ['bFunc', '🧩', 'Funkcie', 'Čiary, objem, stratégie, pozadie podľa Technicals'], ['lines', '📐', 'Čiary', 'Auto trendové čiary a úrovne'], ['volume', '🫧', 'Objem', 'Bubliny, delta, tok obchodov'], ['strats', '⚡', 'Stratégie nápadov', 'Zapnúť / vypnúť, R:R, stop'], ['bAlgo', '🧠', 'Algo', 'Overené stratégie, test, živé signály'], ['area', '✂', 'Oblasť do učenia', 'Označ sviečky, ktoré už prebehli: štatistika + indikátory v číslach do Chamel Lab'],
-      ['tech', '📊', 'Technicals', 'Súhrn pre všetky timeframy (v Knižnici)'], ['bScan', '🔍', 'Skenovať', 'Hľadá vstupy na trhoch'], ['bFeat', '🎛', 'Prehľad funkcií', 'Všetko, čo je zapnuté – vypni / zapni a pozri, ako zaťažuje graf'], ['alerts', '🔔', 'RSI upozornenia', 'Napr. RSI 80 / 20 na 1 minúte'],
-      ['og', '🌱', 'NOL', 'Chamel Overgrown Lab – tretí grafový systém: trend na všetkých TF, kde sa začína pohyb'], ['bReplay', '⏯', 'Replay', 'Tréning na histórii'],
-      ['lab', '🧪', 'Chamel Lab', 'Druhý grafový systém: karty, skener objemových pohybov, učenie'], ['elec', '🔌', 'Electricals', 'Štatistiky: čo sa stalo pri akej hodnote indikátorov']]],
+      ['tech', '📊', 'Technicals', 'Súhrn pre všetky timeframy (v Knižnici)'], ['bScan', '🔍', 'Skenovať', 'Hľadá vstupy na trhoch'], ['bFeat', '🎛', 'Prehľad funkcií', 'Všetko, čo je zapnuté – vypni / zapni a pozri, ako zaťažuje graf'], ['alerts', '🔔', 'RSI upozornenia', 'Napr. RSI 80 / 20 na 1 minúte'], ['bReplay', '⏯', 'Replay', 'Tréning na histórii'], ['elec', '🔌', 'Electricals', 'Štatistiky: čo sa stalo pri akej hodnote indikátorov']]],
     ['Chamel', [['nexus', '◆', 'Chamel', 'Nástenka (poznámky, úlohy, nápady), uloženia, knižnica']]],
     ['Komunikácia', [['bChat', '💬', 'Chat', 'Tím, nápady, otázky pre Clauda'], ['news', '📰', 'Správy', 'Novinky, kalendár, odkazy (v okne chatu)']]],
     ['Vzhľad', [['bSettings', '⚙', 'Nastavenia', 'Graf, panel, jas'], ['styles', '🖼', 'Štýly', 'Fotky, videá, animácie, témy (aj v Nastaveniach)'], ['bFull', '⛶', 'Celá obrazovka', 'F11'], ['bUndo', '↶', 'Späť', 'Ctrl+Z'], ['bRedo', '↷', 'Znova', 'Ctrl+Y']]],
@@ -3582,12 +3580,10 @@
       $$('[data-fn]', m).forEach(x => x.onclick = () => {
         const id = x.dataset.fn; closeMenu();
         if (id === 'nexus') return NEXUS.open();
-        if (id === 'lab') return window.open('lab', '_blank');
         if (id === 'elec') return NEXUS.openApp('elec');
         if (id === 'saves') return NEXUS.openApp('saves');
         if (id === 'area') return areaLearn();
         if (id === 'alerts') return alertsDialog();
-        if (id === 'og') return openPage('og');
         if (id === 'script') return NEXUS.openApp('script');
         if (id === 'ticket') return NEXUS.toggleTicket();
         if (id === 'styles') return stylesDialog();
@@ -3663,7 +3659,6 @@
       d.addEventListener('pointerup', () => { if (g) { g = null; save(); } });
       d.addEventListener('click', e => {
         const D = dockCfg(), w = e.target.closest('[data-dws]'); if (w) { if (pageOn) openPage(null); if (w.dataset.dws !== S.wsId) switchWorkspace(w.dataset.dws); paintDock(); return; }
-        const pg = e.target.closest('[data-dpg]'); if (pg) return openPage(pg.dataset.dpg);
         if (e.target.closest('[data-dadd]')) { newWorkspace(false); paintDock(); }
         if (e.target.closest('[data-dcfg]')) dockMenu(e.target.closest('[data-dcfg]'));
         if (e.target.closest('[data-dtopbar]')) { S.topOff = !S.topOff; save(); applyToolbar(); paintDock(); }
@@ -3693,7 +3688,6 @@
       };
       d.addEventListener('pointerup', endDrag); d.addEventListener('pointercancel', endDrag);
       d.addEventListener('click', e => { if (Date.now() - dropped < 300) { e.stopImmediatePropagation(); dropped = 0; } }, true);
-      d.addEventListener('auxclick', e => { const pg = e.target.closest('[data-dpg]'); if (pg && e.button === 1) window.open(PAGES[pg.dataset.dpg][2], '_blank'); });
     }
     workspaces();
     const T = DOCK_THEMES[D.theme] || DOCK_THEMES.blue, docked = D.mode !== 'float';
@@ -3701,8 +3695,8 @@
     document.body.style.setProperty('--dock-bg', T[1]); document.body.style.setProperty('--dock-tx', T[4]);   // the top panel's ☰ (when hidden) matches this panel
     d.style.zoom = D.size / 100;
     d.className = `no-chart dock-${D.mode}${!docked && D.vertical ? ' vert' : ''}${D.min ? ' mini' : ''}${dockNames(D) ? '' : ' nonames'}${D.theme === 'light' ? ' light' : ''}`;
-    d.innerHTML = `${docked ? '' : '<span class="ws-grip" data-grip title="Potiahni a presuň · pravý klik = nastavenia">⋮⋮</span>'}${S.workspaces.map((w, i) => `<button data-dws="${w.id}" class="${w.id === S.wsId && !pageOn ? 'on' : ''}" title="${esc(w.name)} · Alt+${i + 1}${w.clean ? ' · čistý graf' : ''} · potiahni = zmeniť poradie · pravý klik = možnosti plochy"><b>${i + 1}</b><span>${w.clean ? '◻ ' : ''}${esc(w.name)}</span><small class="ws-n" title="Počet grafov">${w.layout.n}</small></button>`).join('')}
-      <button data-dadd title="Nová plocha">＋</button>${Object.entries(PAGES).map(([k, p]) => `<button data-dpg="${k}" class="${pageOn === k ? 'on' : ''}" title="${p[1]} – otvorí sa tu ako karta · stredné tlačidlo myši = nová karta prehliadača"><b>${p[0]}</b><span>${p[1]}</span></button>`).join('')}
+    d.innerHTML = `${docked ? '' : '<span class="ws-grip" data-grip title="Potiahni a presuň · pravý klik = nastavenia">⋮⋮</span>'}${S.workspaces.map((w, i) => `<button data-dws="${w.id}" class="${w.id === S.wsId && !pageOn ? 'on' : ''}${w.color ? ' ws-col' : ''}"${w.color ? ` style="--wc:${esc(w.color)}"` : ''} title="${esc(w.name)} · Alt+${i + 1}${w.clean ? ' · čistý graf' : ''} · potiahni = zmeniť poradie · pravý klik = možnosti plochy"><b>${i + 1}</b><span>${w.clean ? '◻ ' : ''}${esc(w.name)}</span><small class="ws-n" title="Počet grafov">${w.layout.n}</small></button>`).join('')}
+      <button data-dadd title="Nová plocha">＋</button>
       <button data-dcfg title="Veľkosť, farby, umiestnenie (karty hore / v bočnom paneli)">⚙</button><button data-dtopbar class="ws-topbar" title="${S.topOff ? 'Zobraziť' : 'Skryť'} horný panel">☰</button>${docked ? '' : `<button data-drot title="Otočiť (vodorovne / zvislo)">⤾</button><button data-dmin title="Zbaliť / rozbaliť">${D.min ? '▸' : '–'}</button>`}<button data-dhide title="Skryť prepínač plôch (vrátiš ho v ▦ menu)">✕</button>${D.mode === 'side' ? '<span class="ws-rz" data-dwrz title="Potiahni = šírka panela (text ostáva rovnaký) · dvojklik = automatická šírka"></span>' : ''}`;
     placeDock();
   }
@@ -3728,6 +3722,8 @@
   window.addEventListener('resize', () => { placeDock(); placePage(); });
   // right click on a workspace in the dock: rename, market, timeframe, chart count, duplicate, order, delete – for that one workspace
   const WS_TFS = ['1m', '5m', '15m', '30m', '1h', '4h', '1d'];
+  // soft highlight of one workspace in the dock (w.color); null = none
+  const WS_COLORS = [['Modrá', '#5b8def'], ['Tyrkysová', '#3fb6b2'], ['Zelená', '#5fb174'], ['Žltá', '#d9b64a'], ['Oranžová', '#e0905a'], ['Červená', '#d96c6c'], ['Ružová', '#cf7bab'], ['Fialová', '#9a80d8']];
   const paneKey = (id, k) => NSK + ':pane' + id + '-' + k;            // settings of the extra chart k (2…10) of a workspace
   function wsMenu(anchor, id) {
     const W = () => S.workspaces.find(x => x.id === id), cur = () => S.wsId === id;
@@ -3737,6 +3733,8 @@
       return `<div class="sec">${i + 1} · ${esc(w.name)} · ${n} ${n === 1 ? 'graf' : n < 5 ? 'grafy' : 'grafov'}${cur() ? ' · otvorená' : ''}</div>
         ${cur() && !pageOn ? '' : `<div class="it" data-wo><span class="ic">▶</span><span class="grow">Otvoriť plochu</span><small class="muted">Alt+${i + 1}</small></div>`}
         <div class="it" data-wr><span class="ic">✎</span><span class="grow">Premenovať</span></div>
+        <div class="sec">Zvýraznenie plochy</div>
+        <div class="ws-cols"><span data-wcol="" class="none ${w.color ? '' : 'on'}" title="Bez farby">✕</span>${WS_COLORS.map(([t, c]) => `<span data-wcol="${c}" class="${w.color === c ? 'on' : ''}" style="--wc:${c}" title="${t}"></span>`).join('')}</div>
         <div class="sec">Trh${n > 1 ? ' – všetky grafy plochy' : ''}</div>
         <div class="ws-chips">${(META.symbols || []).map(x => `<span data-wsym="${x.id}" class="${main.symbol === x.id ? 'on' : ''}">${esc(x.name)}</span>`).join('')}</div>
         <div class="sec">Timeframe hlavného grafu</div>
@@ -3758,6 +3756,7 @@
       const on = (sel, fn) => $$(sel, m).forEach(x => x.onclick = () => fn(x));
       on('[data-wo]', () => { closeMenu(); if (pageOn) openPage(null); if (!cur()) switchWorkspace(id); paintDock(); });
       on('[data-wr]', () => { const v = prompt('Názov plochy', w.name); if (v && v.trim()) { w.name = v.trim().slice(0, 30); save(); redo(m); } });
+      on('[data-wcol]', x => { if (x.dataset.wcol) w.color = x.dataset.wcol; else delete w.color; save(); redo(m); });
       on('[data-wsym]', x => {
         const sy = x.dataset.wsym;
         (w.layout.panes || []).forEach(p => { p.symbol = sy; });
@@ -3799,9 +3798,7 @@
       ${D.mode === 'side' ? `<div class="sec">Šírka bočného panela</div><div class="it" style="cursor:default"><span class="op" style="width:100%"><input type="range" min="40" max="420" step="5" data-dsw value="${D.sideW || 140}"><b>${D.sideW ? D.sideW + ' px' : 'auto'}</b></span></div>
       <div class="it" data-dswa><span class="ic">↺</span><span class="grow">Automatická šírka <small class="muted">· alebo potiahni pravý okraj panela</small></span></div>` : ''}
       <div class="sec">Farebná téma</div><div class="dock-themes">${Object.entries(DOCK_THEMES).map(([k, t]) => `<span data-dt="${k}" class="${D.theme === k ? 'on' : ''}" style="background:${t[1]};border-color:${t[2]};color:${t[4]}" title="${t[0]}"><i style="background:${t[2]}"></i>${t[0]}</span>`).join('')}</div>
-      <div class="sep"></div><div class="it" data-dnew><span class="ic">＋</span><span class="grow">Nová plocha</span></div><div class="it" data-dnclean><span class="ic">◻</span><span class="grow">Čistý graf (prázdne plátno, vlastné nastavenia)</span></div>
-      <div class="it" data-dnog><span class="ic">🌱</span><span class="grow">NOL – Chamel Overgrown Lab (všetky timeframy naraz)</span></div>
-      <div class="it" data-dnlab><span class="ic">🧪</span><span class="grow">Chamel Lab (druhý grafový systém)</span></div>`;
+      <div class="sep"></div><div class="it" data-dnew><span class="ic">＋</span><span class="grow">Nová plocha</span></div><div class="it" data-dnclean><span class="ic">◻</span><span class="grow">Čistý graf (prázdne plátno, vlastné nastavenia)</span></div>`;
     const bind = m => {
       $$('[data-dm]', m).forEach(x => x.onclick = () => { D.mode = x.dataset.dm; save(); paintDock(); m.innerHTML = html(); bind(m); });
       const sz = $('[data-dsz]', m); sz.oninput = () => { D.size = +sz.value; sz.nextElementSibling.textContent = D.size + ' %'; paintDock(); clearTimeout(sz._t); sz._t = setTimeout(save, 300); };
@@ -3811,8 +3808,6 @@
       $$('[data-dt]', m).forEach(x => x.onclick = () => { D.theme = x.dataset.dt; save(); paintDock(); m.innerHTML = html(); bind(m); });
       $('[data-dnew]', m).onclick = () => { closeMenu(); newWorkspace(false); };
       $('[data-dnclean]', m).onclick = () => { closeMenu(); newWorkspace(true); };
-      $('[data-dnlab]', m).onclick = () => { closeMenu(); openPage('lab'); };
-      $('[data-dnog]', m).onclick = () => { closeMenu(); openPage('og'); };
     };
     openMenu(anchor, html(), bind, { cls: 'dock-menu' });
   }
