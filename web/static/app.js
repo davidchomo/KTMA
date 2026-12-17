@@ -1721,22 +1721,17 @@
         <div class="fld"><span>Vzhľad panelu na predvolený</span><button class="btn sm" data-preset>Predvolené</button></div>`; })(),
       lang: `<div class="fld"><span>Jazyk aplikácie / App language</span><select data-k="lang">${opts([['Slovenčina', 'sk'], ['English', 'en']], S.lang)}</select></div>
         <div class="fld"><span>Časové pásmo / Time zone</span><select data-k="tz">${opts(ZONES.map(z => [z === 'UTC' ? 'UTC' : z.replace('_', ' '), z]), S.tz)}</select></div>
-        <div class="muted" style="font-size:11px">English prekladá menu, tlačidlá, okná a nastavenia. Dlhšie texty (Knižnica, tipy, správy, chat) zostávajú po slovensky. / English covers menus, buttons, windows and settings; long texts (library, tips, news, chat) stay Slovak.</div>`,
+        <div class="muted" style="font-size:11px">English prekladá menu, tlačidlá, okná a nastavenia. Dlhšie texty (Knižnica, tipy, správy, chat) zostávajú po slovensky. / English covers menus, buttons, windows and settings; long texts (library, tips, news, chat) stay Slovak.</div>
+        <div class="muted" style="margin-top:14px;font-size:11px">Grafy: <a href="https://www.tradingview.com/lightweight-charts/" target="_blank" rel="noopener" style="color:inherit">TradingView Lightweight Charts™</a> · Dáta: Binance</div>`,
       size: `<div class="sec2">Text v menu a v nastaveniach</div>
         <div class="fld"><span class="ctl" style="flex-wrap:wrap">${[90, 100, 115, 130, 150, 175].map(v => `<button class="btn sm ${UI.textZ() === v ? 'pri' : ''}" data-tz="${v}">${v} %</button>`).join('')}</span></div>
         <div class="muted" style="font-size:12px">Zväčší všetky menu a okná s nastaveniami, aj na ostatných grafoch. Samotné grafy a stránka ostanú rovnaké. Jedno okno zvlášť zmeníš tlačidlami A− / A+ v jeho záhlaví.</div>`,
-      data: `<div class="fld">${cb('hours', S.hours, 'Zlato a striebro: iba obchodné hodiny (bez víkendu a dennej pauzy)')}</div>
-        <div class="fld">${cb('spot', S.spot !== false, 'Spot cena ako na TradingView (zlato, striebro, forex) – Binance futures sú o pár dolárov inde, ceny posunieme o rozdiel')}</div>
-        <div class="muted" style="font-size:11px;margin:-4px 0 8px">Teraz posun ${esc(sym().name || S.symbol)}: ${(sym().off || 0) >= 0 ? '+' : ''}${(sym().off || 0).toFixed(sym().digits || 2)} (spot podľa Swissquote, kontrola raz za minútu)</div>
-        <div class="fld"><span>Sviečok načítať</span>${num('bars', S.bars, 50, 10000, 50)}</div>
-        <div class="fld"><span>Tvoje meno (nastavenia na všetkých zariadeniach)</span><input type="text" data-k="labeler" value="${esc(S.labeler)}"></div>
-        <div class="muted" style="margin-top:14px;font-size:11px">Grafy: <a href="https://www.tradingview.com/lightweight-charts/" target="_blank" rel="noopener" style="color:inherit">TradingView Lightweight Charts™</a> · Dáta: Binance</div>`,
     })[tab];
     const rng = (k, min, max, unit) => `<span class="op" style="width:300px"><input type="range" min="${min}" max="${max}" data-cs="${k}" value="${Math.min(max, L.candle[k])}"><input type="number" class="cs-n" min="${CS_LIM[k][0]}" max="${CS_LIM[k][1]}" data-csn="${k}" value="${L.candle[k]}"><b>${unit}</b></span>`;
     const set = (path, v) => { const ks = path.split('.'); let o = S; while (ks.length > 1) o = o[ks.shift()]; o[ks[0]] = v; };
     const paint = () => {
       const d = openDialog(`<div class="dlg-h"><span>${tab === 'panel' ? 'Panel nástrojov' : 'Nastavenia grafu'}</span><small class="dlg-of">${esc(sym().name || S.symbol)} · ${S.tf}</small><button class="ib" data-x>✕</button></div><div class="dlg-b">
-        <div class="tabs" ${tab === 'panel' ? 'style="display:none"' : ''}>${[['bars', 'Sviečky'], ['canvas', 'Plátno'], ['scale', 'Mierka'], ['cross', 'Kurzor'], ['size', '🔎 Veľkosť textu'], ['styles', '🖼 Štýly a pozadia'], ['lang', '🌐 Jazyk / Language'], ['data', 'Dáta']].map(([k, n]) => `<span class="tab ${tab === k ? 'on' : ''}" data-tab="${k}">${n}</span>`).join('')}</div>${body()}</div>
+        <div class="tabs" ${tab === 'panel' ? 'style="display:none"' : ''}>${[['bars', 'Sviečky'], ['canvas', 'Plátno'], ['scale', 'Mierka'], ['cross', 'Kurzor'], ['size', '🔎 Veľkosť textu'], ['styles', '🖼 Štýly a pozadia'], ['lang', '🌐 Jazyk / Language']].map(([k, n]) => `<span class="tab ${tab === k ? 'on' : ''}" data-tab="${k}">${n}</span>`).join('')}</div>${body()}</div>
         <div class="dlg-f"><button class="btn" data-defmenu ${tab === 'panel' ? 'style="display:none"' : ''}>Predvolené ▾</button><button class="btn" data-allc ${tab === 'panel' ? 'style="display:none"' : ''} title="Sviečky, farby, pozadie, mriežka, kurzor, legenda a typ grafu aj vo všetkých ostatných grafoch a plochách">🔁 Na všetky grafy</button><span class="grow"></span><button class="btn pri" data-x>Hotovo</button></div>`, null, 'wide');
       $$('[data-tab]', d).forEach(x => x.onclick = () => { if (x.dataset.tab === 'styles') { closeDialog(); stylesDialog(); return; } tab = x.dataset.tab; paint(); });
       $$('[data-live]', d).forEach(x => x.onchange = () => { L[x.dataset.live] = +x.value; save(); buildChart(); });
@@ -1762,8 +1757,7 @@
         const k = x.dataset.k, v = x.type === 'checkbox' ? x.checked : x.type === 'number' || x.tagName === 'SELECT' && /^-?\d+(\.\d+)?$/.test(x.value) ? +x.value : x.value;
         set(k, v); save();
         if (k === 'lang') { I18N.set(v); return; }
-        if (k === 'labeler' && v) { if (await pullPrefs(v)) { closeDialog(); applyToolbar(); load(); } else save(); }
-        else if (k === 'hours' || k === 'bars' || k === 'spot') load(); else { Object.keys(tzFmt).forEach(z => delete tzFmt[z]); applyBg(); buildChart(k.startsWith('renko.') ? null : undefined); if (k === 'look.bgType') paint(); }
+        Object.keys(tzFmt).forEach(z => delete tzFmt[z]); applyBg(); buildChart(k.startsWith('renko.') ? null : undefined); if (k === 'look.bgType') paint();
       });
       const sw = (k, st, keys, o) => { const b = $(`[data-sw="${k}"]`, d); if (b) b.onclick = () => colorPopover(b, st, o || { noOpacity: true }, () => { save(); applyBg(); buildChart(); }, keys); };
       for (const k of ['up', 'down', 'borderUp', 'borderDown', 'wickUp', 'wickDown', 'line', 'bg', 'bg2', 'text', 'sepColor', 'scaleLine']) sw(k, L, { color: k, opacity: '_o' + k });

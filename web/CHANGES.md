@@ -2,7 +2,10 @@
 
 One entry per version; keep it short and non-technical. The version's commit is the way back ("go back to version N").
 
-## Version 95 – 17 December 2026
+## Version 96 – 17 December 2026
+- The „Dáta“ tab is gone from the chart settings. Gold, silver and forex prices stay adjusted to the normal market price (like TradingView) and the weekend gaps of gold and silver stay left out, always as before. Number of candles: its own menu; your name: Chamel → Účet.
+
+## Version 95 – 17 December 2026 (commit 550c911)
 - Gone from the right-click menu of the chart: „Plátno a mriežka“ and „Legenda (čo sa zobrazí vľavo hore)“. Canvas and grid are still in the chart settings.
 - The „Legenda“ tab is gone from the chart settings. „Symbol“ and „Zoznam indikátorov“ moved to the workspace menu (▦) → „Zobraziť pri grafoch“ and apply to all charts of the open workspace. The other legend options (timeframe, kind of chart, prices, change, indicator values) have no switch now and stay as they were set.
 - The switch of the trade markers moved to the chart settings → Sviečky (bottom).
