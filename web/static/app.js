@@ -1678,7 +1678,8 @@
         <div class="fld"><span>Telo (% šírky sviečky, 100 = bez medzery)</span>${rng('body', 5, 100, '%')}</div>
         <div class="fld"><span>Hrúbka knôtu</span>${rng('wick', 1, 30, 'px')}</div>
         <div class="fld"><span>Zaoblenie rohov</span>${rng('radius', 0, 50, '')}</div>
-        <div class="muted" style="font-size:11px">Do políčka môžeš napísať aj viac (šírka až ${CS_LIM.spacing[1]} px). Platí pre sviečky, duté sviečky, Heikin Ashi a Renko. Šírku mení aj koliesko myši a ➖ / ➕ v menu sviečok.</div>`,
+        <div class="muted" style="font-size:11px">Do políčka môžeš napísať aj viac (šírka až ${CS_LIM.spacing[1]} px). Platí pre sviečky, duté sviečky, Heikin Ashi a Renko. Šírku mení aj koliesko myši a ➖ / ➕ v menu sviečok.</div>
+        <div class="sec2">V grafe</div><div class="fld">${cb('tradeMarks', S.tradeMarks, 'Značky obchodov (BUY / SELL / ✕)')}</div>`,
       scale: `<div class="fld"><span>Mierka</span><select data-k="look.scale">${opts([['Normálna', 0], ['Logaritmická', 1], ['Percentá', 2], ['Indexovaná na 100', 3]], L.scale)}</select></div>
         <div class="fld"><span>Čísla na mierke</span><select data-k="look.scaleNum">${opts(SCALE_NUM.map(([v, n]) => [n, v]), L.scaleNum || '')}</select></div>
         <div class="fld">${cb('look.invert', L.invert, 'Obrátiť mierku')}</div><div class="fld">${cb('look.lastLine', L.lastLine, 'Živá cenová čiara (posledná cena)')}<span class="ctl"><select data-live="liveW">${[1, 2, 3, 4].map(w => `<option value="${w}" ${(L.liveW || 2) === w ? 'selected' : ''}>${w} px</option>`).join('')}</select><select data-live="liveStyle">${[['plná', 0], ['bodkovaná', 1], ['čiarkovaná', 2], ['dlhé čiarky', 3]].map(([n, v]) => `<option value="${v}" ${(L.liveStyle ?? 0) === v ? 'selected' : ''}>${n}</option>`).join('')}</select></span></div>
@@ -1702,12 +1703,6 @@
       cross: `<div class="fld"><span>Režim</span><select data-k="crosshair.mode">${opts([['Normálny', 0], ['Magnet (close)', 1], ['Magnet (OHLC)', 3], ['Skrytý', 2]], C.mode)}</select></div>
         <div class="fld"><span>Čiary kurzora</span>${swatch('cross', C.color, C.opacity)}</div>
         <div class="fld">${cb('crosshair.labels', C.labels, 'Popisy na osiach')}${swatch('labelBg', C.labelBg)}</div>`,
-      legend: `<div class="muted" style="margin:4px 0 8px">Čo sa zobrazí vľavo hore v grafe. Predvolené je iba skratka symbolu.</div>
-        <div class="fld">${cb('legend.symbol', S.legend.symbol, 'Symbol')}<select data-k="legend.name">${opts([['Skratka (XAUUSD)', 'short'], ['Názov (XAU/USD)', 'name'], ['Názov + popis', 'full']], S.legend.name)}</select></div>
-        <div class="fld">${cb('legend.tf', S.legend.tf, 'Timeframe')}</div><div class="fld">${cb('legend.type', S.legend.type, 'Typ grafu')}</div>
-        <div class="fld">${cb('legend.ohlc', S.legend.ohlc, 'Ceny O H L C sviečky pod kurzorom')}</div><div class="fld">${cb('legend.change', S.legend.change, 'Zmena a percentuálna zmena')}</div>
-        <div class="fld">${cb('legend.studies', S.legend.studies, 'Zoznam indikátorov (s tlačidlami 👁 ⚙ ✕)')}</div><div class="fld">${cb('legend.values', S.legend.values, 'Hodnoty indikátorov')}</div>
-        <div class="sec2">V grafe</div><div class="fld">${cb('tradeMarks', S.tradeMarks, 'Značky obchodov (BUY / SELL / ✕)')}</div>`,
       panel: (() => { const P = S.panel, rng = (k, min, max) => `<span class="op" style="width:250px"><input type="range" min="${min}" max="${max}" data-pl="${k}" value="${P[k]}"><b>${P[k]} px</b></span>`;
         return `<div class="sec2">Poloha panelu</div>
         <div class="fld"><span class="ctl" style="flex-wrap:wrap">${[['top', '⬆ Hore'], ['bottom', '⬇ Dole'], ['left', '⬅ Vľavo'], ['right', '➡ Vpravo'], ['hidden', '🙈 Skryť']].filter(([k]) => EMBED || k !== 'hidden').map(([k, n]) => `<button class="btn sm ${S.toolbar === k ? 'pri' : ''}" data-pos="${k}">${n}</button>`).join('')}</span></div>
@@ -1741,7 +1736,7 @@
     const set = (path, v) => { const ks = path.split('.'); let o = S; while (ks.length > 1) o = o[ks.shift()]; o[ks[0]] = v; };
     const paint = () => {
       const d = openDialog(`<div class="dlg-h"><span>${tab === 'panel' ? 'Panel nástrojov' : 'Nastavenia grafu'}</span><small class="dlg-of">${esc(sym().name || S.symbol)} · ${S.tf}</small><button class="ib" data-x>✕</button></div><div class="dlg-b">
-        <div class="tabs" ${tab === 'panel' ? 'style="display:none"' : ''}>${[['bars', 'Sviečky'], ['canvas', 'Plátno'], ['legend', 'Legenda'], ['scale', 'Mierka'], ['cross', 'Kurzor'], ['size', '🔎 Veľkosť textu'], ['styles', '🖼 Štýly a pozadia'], ['lang', '🌐 Jazyk / Language'], ['data', 'Dáta']].map(([k, n]) => `<span class="tab ${tab === k ? 'on' : ''}" data-tab="${k}">${n}</span>`).join('')}</div>${body()}</div>
+        <div class="tabs" ${tab === 'panel' ? 'style="display:none"' : ''}>${[['bars', 'Sviečky'], ['canvas', 'Plátno'], ['scale', 'Mierka'], ['cross', 'Kurzor'], ['size', '🔎 Veľkosť textu'], ['styles', '🖼 Štýly a pozadia'], ['lang', '🌐 Jazyk / Language'], ['data', 'Dáta']].map(([k, n]) => `<span class="tab ${tab === k ? 'on' : ''}" data-tab="${k}">${n}</span>`).join('')}</div>${body()}</div>
         <div class="dlg-f"><button class="btn" data-defmenu ${tab === 'panel' ? 'style="display:none"' : ''}>Predvolené ▾</button><button class="btn" data-allc ${tab === 'panel' ? 'style="display:none"' : ''} title="Sviečky, farby, pozadie, mriežka, kurzor, legenda a typ grafu aj vo všetkých ostatných grafoch a plochách">🔁 Na všetky grafy</button><span class="grow"></span><button class="btn pri" data-x>Hotovo</button></div>`, null, 'wide');
       $$('[data-tab]', d).forEach(x => x.onclick = () => { if (x.dataset.tab === 'styles') { closeDialog(); stylesDialog(); return; } tab = x.dataset.tab; paint(); });
       $$('[data-live]', d).forEach(x => x.onchange = () => { L[x.dataset.live] = +x.value; save(); buildChart(); });
@@ -3282,7 +3277,9 @@
     if ('legend' in o) S.look.hideLegend = !o.legend;
     if ('bar' in o && !EMBED && all === 'main') { S.cbar = !!o.bar; applyToolbar(); }
     else if ('bar' in o && EMBED) { if (o.bar) { if (S.toolbar === 'hidden') S.toolbar = S.lastToolbar && S.lastToolbar !== 'hidden' ? S.lastToolbar : 'top'; } else if (S.toolbar !== 'hidden') { S.lastToolbar = S.toolbar; S.toolbar = 'hidden'; } applyToolbar(); }
-    save(); applyView();
+    if ('symbol' in o) S.legend.symbol = !!o.symbol;
+    if ('studies' in o) S.legend.studies = !!o.studies;
+    save(); applyView(); if ('symbol' in o || 'studies' in o) buildChart();
     if (all === true) eachPane(w => w.NX_view(o));
   }
   window.NX_view = o => setView(o);
@@ -3300,7 +3297,7 @@
       <label class="it"><input type="checkbox" data-dock ${(S.wsDock || {}).on !== false ? 'checked' : ''}><span class="grow">Prepínač plôch priamo na obrazovke (dok)</span></label>
       <div class="it" data-dockcfg><span class="ic">⚙</span><span class="grow">Prepínač plôch: veľkosť, farby, karty hore / v bočnom paneli…</span></div>
       <div class="sec">Zobraziť pri grafoch</div>
-      <div class="vw-grid">${[['scale', 'Cenová os', !S.look.hideScale], ['time', 'Čas a dátum', !S.look.hideTime], ['legend', 'Legenda', !S.look.hideLegend], ['bar', 'Panel malých grafov', !L().hideBars]].map(([k, n, on]) => `<label><input type="checkbox" data-vw="${k}" ${on ? 'checked' : ''}> ${n}</label>`).join('')}</div>
+      <div class="vw-grid">${[['scale', 'Cenová os', !S.look.hideScale], ['time', 'Čas a dátum', !S.look.hideTime], ['legend', 'Legenda', !S.look.hideLegend], ['bar', 'Panel malých grafov', !L().hideBars], ['symbol', 'Symbol', S.legend.symbol], ['studies', 'Zoznam indikátorov', S.legend.studies]].map(([k, n, on]) => `<label><input type="checkbox" data-vw="${k}" ${on ? 'checked' : ''}> ${n}</label>`).join('')}</div>
       <div class="muted" style="font-size:11px;padding:4px 12px 6px">Pravý klik do grafu = skryť / zobraziť osi a panel len v ňom. Obchody, SL / TP aj značky vidíš vo všetkých grafoch.</div>`; };
     const rerender = m => { m.innerHTML = html(); bind(m); };
     const bind = m => {
@@ -3325,6 +3322,7 @@
     openMenu(anchor, html(), bind, { side: side(), cls: 'lay-menu' });
   }
   $('#bLayout').onclick = e => layoutMenu(e.currentTarget);
+  window.NX_layoutMenu = () => { closeMenu(); layoutMenu($('#bLayout')); };
   // ---- 💾 saves: the whole chart setup (workspaces, charts, indicators, drawings, look) under a name and date/time ------
   // On the server per name (api/saves/{labeler}); without a name only in this browser (localStorage nxsaves).
   // Accounts, chat, board, robot and window positions are not part of a save and stay as they are when one is loaded.
@@ -4677,12 +4675,12 @@
     });
   }
   function chartMenu(ev) {
-    ctxMenu(ev, `${item('settings', '⚙', 'Nastavenia grafu…')}${item('canvas', '▦', 'Plátno a mriežka…')}${item('legend', '🏷', 'Legenda (čo sa zobrazí vľavo hore)…')}
+    ctxMenu(ev, `${item('settings', '⚙', 'Nastavenia grafu…')}
       ${item('styles', '🖼', 'Štýly, pozadia a farby sviečok…')}<div class="sep"></div>
       ${item('reset', '⤢', 'Resetovať zobrazenie')}
       ${item('vscale', '↕', S.look.hideScale ? 'Zobraziť cenovú os' : 'Skryť cenovú os')}${item('vtime', '↔', S.look.hideTime ? 'Zobraziť čas a dátum' : 'Skryť čas a dátum')}${item('vleg', '🏷', S.look.hideLegend ? 'Zobraziť legendu' : 'Skryť legendu')}`, m => bindItems(m, {
       vscale: () => setView({ scale: !!S.look.hideScale }), vtime: () => setView({ time: !!S.look.hideTime }), vleg: () => setView({ legend: !!S.look.hideLegend }),
-      settings: () => settings(), canvas: () => settings('canvas'), legend: () => settings('legend'), styles: () => stylesDialog(),
+      settings: () => settings(), styles: () => stylesDialog(),
       reset: () => { chart.priceScale('right').applyOptions({ autoScale: true }); chart.timeScale().setVisibleLogicalRange({ from: disp.length - 150, to: disp.length + 5 }); },
     }));
   }
@@ -4810,7 +4808,7 @@
     const row = e.target.closest('.lg-row');
     if (row) { const q = legRows[+row.dataset.n]; if (q) return studyMenu(e, q.s); }
     ctxMenu(e, `${item('legend', '🏷', 'Čo zobraziť v legende…')}${item('sym', S.legend.symbol ? '🙈' : '👁', S.legend.symbol ? 'Skryť symbol' : 'Zobraziť symbol')}`,
-      m => bindItems(m, { legend: () => settings('legend'), sym: () => { S.legend.symbol = !S.legend.symbol; save(); showOHLC(); } }));
+      m => bindItems(m, { legend: () => { closeMenu(); (EMBED ? parent : window).NX_layoutMenu(); }, sym: () => { S.legend.symbol = !S.legend.symbol; save(); showOHLC(); } }));
   });
 
   // ---- news, economic calendar and important links ------------------------------------------------------

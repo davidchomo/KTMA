@@ -2,7 +2,12 @@
 
 One entry per version; keep it short and non-technical. The version's commit is the way back ("go back to version N").
 
-## Version 94 – 17 December 2026
+## Version 95 – 17 December 2026
+- Gone from the right-click menu of the chart: „Plátno a mriežka“ and „Legenda (čo sa zobrazí vľavo hore)“. Canvas and grid are still in the chart settings.
+- The „Legenda“ tab is gone from the chart settings. „Symbol“ and „Zoznam indikátorov“ moved to the workspace menu (▦) → „Zobraziť pri grafoch“ and apply to all charts of the open workspace. The other legend options (timeframe, kind of chart, prices, change, indicator values) have no switch now and stay as they were set.
+- The switch of the trade markers moved to the chart settings → Sviečky (bottom).
+
+## Version 94 – 17 December 2026 (commit 51e64f6)
 - Shorter right-click menu of the chart. Gone from it: add indicator, auto lines on/off, draw trend line, technicals of this symbol, show/hide tools panel, show/hide trade markers. The functions themselves stay in the toolbar and on their keys (Alt+A auto lines, Alt+T trend line, Alt+P tools panel).
 - Trade markers (BUY / SELL / ✕) are now switched in the chart settings → Legenda.
 

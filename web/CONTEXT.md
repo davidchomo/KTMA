@@ -129,5 +129,6 @@ app.js sections (grep `// ---- `): state/save/undo · data (fetchBars, live WS) 
 - [x] v92 (branch3): v89–v91 (candle width: sideHold / setSpacing / lock) reverted on request, app.js = v88 + spacing slider max 200; startRules `tidy` cleans candle.lock, zoom.side, body > 100 from saved charts.
 - [x] v93 (branch3): chart settings without the `panel` tab; `settings('panel')` opens it as its own window from the toolbar right-click menu, which now also works in EMBED.
 - [x] v94 (branch3): `chartMenu` without ind / auto / draw / tech / panel / tmarks; the `S.tradeMarks` checkbox is in settings('legend').
+- [x] v95 (branch3): `chartMenu` without canvas / legend; settings tab `legend` removed, `S.legend.symbol` / `.studies` are in `layoutMenu` (`setView({ symbol, studies }, true)`), the other `S.legend` keys have no UI; `S.tradeMarks` checkbox now in tab `bars`.
 - [ ] Lab ideas: honest walk-forward check of the kNN suggestions (only records older than the bar), live alerts when the last bar matches a saved move, more move types (gaps, sweeps of highs/lows).
 - [ ] Ideas: walk-forward parameter check per market; algo signals as alerts in the scanner; per-member permissions UI (owner can change roles via PUT members).
