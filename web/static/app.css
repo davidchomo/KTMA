@@ -1116,6 +1116,8 @@ table.al-t tr.bad { opacity: .62; }
 .fm-top { margin-bottom: 6px; } .fm-load { display: flex; align-items: center; gap: 10px; margin-bottom: 3px; }
 .fm-bar { flex: 1; height: 8px; border-radius: 4px; background: rgba(255,255,255,.08); overflow: hidden; } .fm-bar i { display: block; height: 100%; background: linear-gradient(90deg, #26a69a, #ffb300, #f23645); }
 .fm-row { display: flex; align-items: center; gap: 8px; padding: 4px 2px; border-bottom: 1px solid var(--border); opacity: .6; } .fm-row.on { opacity: 1; }
+.fm-cols { display: flex; gap: 8px; position: sticky; top: 0; z-index: 2; padding: 4px 2px; font-size: 11px; color: var(--muted); background: var(--panel, #1e222d); } .fm-cols span { width: 74px; } .fm-cols ~ .fm-row > .ctl:first-child { width: 74px; flex: none; }
+.fm-all { width: 74px; flex: none; display: flex; align-items: center; gap: 5px; }
 .fm-row .grow { display: flex; flex-direction: column; min-width: 0; } .fm-row small { color: var(--muted); font-size: 11px; }
 .fm-cost { font-size: 11px; letter-spacing: -1px; min-width: 34px; text-align: right; color: #555b6e; }
 .fm-cost.c1 { color: #26a69a; } .fm-cost.c2 { color: #ffb300; } .fm-cost.c3, .fm-cost.c4 { color: #f23645; }

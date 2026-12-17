@@ -3951,11 +3951,56 @@
   // cost: 0 nothing … 3 heavy (fixed by what the function does) + what we measured (ms per redraw of each indicator)
   const perf = { build: 0, tick: 0 };
   const COST_TXT = ['žiadna', 'nízka', 'stredná', 'vysoká', 'veľmi vysoká'];
+  // second switch of 🎛 (v101): the same function on / off on every chart of this workspace. Only the on / off changes, the
+  // other settings of each chart stay. p = { path, inv | vals } | { bg } | { draw } | { study, label }
+  const FEAT_P = { cop: { path: 'look.cop', vals: [100, 70] }, tfb: { path: 'tfBadge.on' }, follow: { path: 'addons.follow' }, live: { path: 'look.lastLine' }, legend: { path: 'look.hideLegend', inv: true },
+    photo: { bg: 'id', none: 'none' }, video: { bg: 'video', none: '' }, anim: { bg: 'anim', none: 'none' }, allind: { path: 'hideStudies', inv: true }, draw: { draw: true },
+    auto: { path: 'auto.on' }, major: { path: 'auto.major' }, ...Object.fromEntries(['range', 'ob', 'heat', 'prob', 'fork', 'ideas', 'bubbles'].map(k => [k, { path: k + '.on' }])) };
+  const stLabel = s => { try { return KS.STUDIES[s.type].label(s); } catch (e) { return s.type; } };
+  const bgPrev = k => k === 'id' ? 'prevId' : 'prev_' + k;
+  function featGet(st, p) {
+    if (p.study) return !st.hideStudies && (st.studies || []).some(x => x && x.type === p.study.type && stLabel(x) === p.label && x.visible !== false);
+    if (p.bg) { const v = (st.bgImg || {})[p.bg]; return !!v && v !== p.none; }
+    const v = getPath(st, p.path); return p.vals ? (v ?? p.vals[0]) !== p.vals[0] : p.inv ? !v : !!v;
+  }
+  const featPatch = (p, v) => st => {
+    if (featGet(st, p) === v) return;
+    if (p.study) {
+      const list = Array.isArray(st.studies) ? st.studies : (st.studies = []), same = list.filter(x => x && x.type === p.study.type && stLabel(x) === p.label);
+      same.forEach(x => { x.visible = v; }); if (v) { st.hideStudies = false; if (!same.length) list.push({ ...clone(p.study.set), type: p.study.type, visible: true }); }
+    } else if (p.bg) {
+      const B = st.bgImg = st.bgImg || {}, was = bgPrev(p.bg);
+      if (!v) { B[was] = B[p.bg]; B[p.bg] = p.none; if (p.bg === 'id') B.auto = false; } else if (B[was] && B[was] !== p.none) B[p.bg] = B[was]; else if (p.src) Object.assign(B, clone(p.src));
+    } else setPath(st, p.path, p.vals ? p.vals[v ? 1 : 0] : p.inv ? !v : v);
+  };
+  window.NX_key = KEY;
+  window.NX_featGet = p => p.draw ? !draw.hidden : featGet({ ...S, studies: studies.filter(s => !s.temp) }, p);
+  window.NX_featPut = (p, v) => {
+    if (window.NX_featGet(p) === v) return;
+    if (p.draw) { draw.hidden = !v; draw.redraw(); return; }
+    if (p.study) { const me = { studies, hideStudies: S.hideStudies }; featPatch(p, v)(me); studies = me.studies.map(KS.normalize).filter(Boolean); S.hideStudies = me.hideStudies; }
+    else featPatch(p, v)(S);
+    save(); tlKey = ''; stKey = ''; followPaused = false;
+    if (p.bg) { applyBg(); applyVideo && applyVideo(); applyAnim(); }
+    applyView(); buildChart(); paintTfBadge(); paintHideBtn(); paintAddonsBtn(); $('#bAuto').classList.toggle('on', !!S.auto.on);
+  };
+  // the open charts of this workspace: the main one and the small ones
+  const featWins = () => { const a = [window]; eachPane(w => { if (w.NX_featGet) a.push(w); }); return a; };
+  window.NX_featAll = ps => { const ws = featWins(); return { n: ws.length, on: ps.map(p => ws.filter(w => w.NX_featGet(p)).length) }; };
+  window.NX_featStudies = () => { const m = new Map(); for (const w of featWins()) for (const s of w.NX_studyList()) if (!m.has(s.type + '|' + s.label)) m.set(s.type + '|' + s.label, s); return [...m.values()]; };
+  window.NX_studyList = () => studies.filter(s => !s.temp).map(s => ({ label: stLabel(s), study: studyStyle(s), type: s.type }));
+  window.NX_featAllPut = (p, v) => {
+    const ws = featWins(), open = ws.map(w => w.NX_key);
+    for (const k of wsPaneKeys()) if (!open.includes(k)) { const st = LS.get(k, null); if (st && typeof st === 'object' && !p.draw) { featPatch(p, v)(st); LS.set(k, st); } }      // charts not shown right now
+    ws.forEach(w => { try { w.NX_featPut(clone(p), v); } catch (e) { console.error(e); } });
+    return ws.length;
+  };
+  const featTop = () => { try { const w = EMBED ? parent : window; return w.NX_featAll ? w : null; } catch (e) { return null; } };      // null = the Lab: one chart only
   function featRows() {
     const nx = (NEXUS.flags && NEXUS.flags()) || {}, al = ((S.algo || {}).live || []).length, dn = currentDrawings().length;
     const R = (g, k, name, on, set, cost, info, cfg) => ({ g, k, name, on: !!on, set, cost, info: info || '', cfg });
-    const unitOf = s => units.find(u => u.s === s);
-    return [
+    const unitOf = s => units.find(u => u.s === s), top = featTop(), mine = new Set(studies.filter(s => !s.temp).map(s => s.type + '|' + stLabel(s)));
+    const rows = [
       R('Graf', 'cop', `🔆 Jas sviečok ${S.look.cop ?? 100} %`, (S.look.cop ?? 100) < 100, v => applyAll('cop', { cop: v ? 70 : 100 }), 0, 'vypnuté = plné farby; presety v 🕯 Sviečky / 🧩 Add-ons', () => candlesMenu($('#bCandles'))),
       R('Graf', 'scroll', '📜 Stránka grafov (rolovať nadol)', SCR().on, v => setPageScroll(v), 0, SCR().on ? `${S.layout.n} grafov · ${SCR().h} % výšky` : '', () => candlesMenu($('#bCandles'))),
       R('Graf', 'tfb', '⏱ Timeframe a odpočet sviečky', tfB().on, v => setTfBadge(v), 0, '', () => candlesMenu($('#bCandles'))),
@@ -3970,6 +4015,7 @@
         return R('Indikátory', 'st:' + s.uid, def.label(s), s.visible !== false && !S.hideStudies, v => { s.visible = v; if (v && S.hideStudies) setHideStudies(false); studiesChanged(); },
           def.custom ? 3 : def.pattern ? 1 : 1 + (u && u.ms > 12 ? 2 : u && u.ms > 4 ? 1 : 0),
           `${u && Number.isFinite(u.ms) ? u.ms.toFixed(1) + ' ms' : 'vypnutý'}${(s.alpha ?? 100) < 100 ? ` · priehľadnosť ${s.alpha} %` : ''}${s.overlay ? ' · prekrýva graf' : def.pane === true ? ' · vlastný panel' : ' · v grafe'}`, () => studySettings(s)); }),
+      ...(top ? top.NX_featStudies() : []).filter(x => !mine.has(x.type + '|' + x.label)).map(x => ({ ...R('Indikátory', 'xs:' + x.type + '|' + x.label, x.label, false, v => window.NX_featPut({ study: x.study, label: x.label }, v), 1, 'je len v inom grafe'), p: { study: x.study, label: x.label } })),
       R('Analýza', 'auto', 'Auto trendové čiary a úrovne', S.auto.on, v => toggleAuto(v), 2, S.auto.on && tlR ? `${(tlR.lines || []).filter(x => x.ended == null).length} čiar` : '', () => autoMenu($('#bAlgos'))),
       R('Analýza', 'major', 'Veľké (major) čiary', S.auto.major, v => { S.auto.major = v; tlKey = ''; computeTL(); autoLayer && autoLayer.update(); }, 2),
       R('Analýza', 'range', 'Range + BOS', S.range.on, v => { S.range.on = v; stKey = ''; computeStruct(); structLayer && structLayer.update(); }, 2, '', () => structMenu($('#bAlgos'), 'range')),
@@ -3984,6 +4030,10 @@
       R('Automatika', 'alerts', 'RSI upozornenia', alertsOn() > 0, v => { (S.alerts || []).forEach(a => { a.on = v; }); save(); scheduleAlerts(); if (v && !(S.alerts || []).length) alertsDialog(); }, alertsOn() > 3 ? 2 : 1, `${alertsOn()} aktívne`, () => alertsDialog()),
       R('Automatika', 'algo', '🧠 Algo živé signály', al > 0, null, al ? 2 : 0, `${al} systémov`, () => toggleAlgo(true)),
     ];
+    for (const r of rows) { const s = r.k.startsWith('st:') && studies.find(x => 'st:' + x.uid === r.k); if (s) r.p = { study: studyStyle(s), label: stLabel(s) }; else if (FEAT_P[r.k]) r.p = { ...FEAT_P[r.k], ...(FEAT_P[r.k].bg && r.on ? { src: clone(S.bgImg) } : {}) }; }
+    const ps = rows.filter(r => r.p), A = top && ps.length ? top.NX_featAll(ps.map(r => clone(r.p))) : null;
+    if (A && A.n > 1) ps.forEach((r, i) => { r.all = [A.on[i], A.n]; });
+    return rows;
   }
   function featuresDialog() {
     const d = openDialog(`<div class="dlg-h"><span>🎛 Prehľad funkcií – čo je zapnuté</span><button class="ib" data-x>✕</button></div><div class="dlg-b fm-dlg"><div class="fm-top"></div><div class="fm-body"></div></div>
@@ -3994,11 +4044,17 @@
       const series = units.reduce((n, u) => n + Object.keys(u.hists).length + Object.values(u.lines).reduce((m, l) => m + l.length, 0), 0);
       $('.fm-top', d).innerHTML = `<div class="fm-load c${lvl}"><b>Zaťaženie grafu: ${COST_TXT[lvl]}</b><span class="fm-bar"><i style="width:${Math.min(100, load * 5)}%"></i></span></div>
         <div class="muted">Zapnuté ${on.length} z ${rows.length} · prekreslenie grafu ${perf.build.toFixed(0)} ms · živý tik ${perf.tick.toFixed(1)} ms · ${series} čiar indikátorov · ${(disp || []).length} sviečok</div>`;
-      const groups = [...new Set(rows.map(r => r.g))];
-      $('.fm-body', d).innerHTML = groups.map(g => `<div class="sec2">${g}</div>` + rows.filter(r => r.g === g).map(r => `<div class="fm-row ${r.on ? 'on' : ''}"><label class="ctl"><input type="checkbox" data-fk="${esc(r.k)}" ${r.on ? 'checked' : ''} ${r.set ? '' : 'disabled'}></label>
+      const groups = [...new Set(rows.map(r => r.g))], many = rows.some(r => r.all);
+      $('.fm-body', d).innerHTML = (many ? '<div class="fm-cols"><span>Tento graf</span><span>Všetky grafy</span></div>' : '') + groups.map(g => `<div class="sec2">${g}</div>` + rows.filter(r => r.g === g).map(r => `<div class="fm-row ${r.on ? 'on' : ''}"><label class="ctl"><input type="checkbox" data-fk="${esc(r.k)}" ${r.on ? 'checked' : ''} ${r.set ? '' : 'disabled'}></label>
+        ${!many ? '' : r.all ? `<label class="ctl fm-all" title="Zapnúť / vypnúť vo všetkých grafoch tejto plochy"><input type="checkbox" data-fa="${esc(r.k)}" ${r.all[0] === r.all[1] ? 'checked' : ''}><small>${r.all[0]}/${r.all[1]}</small></label>` : '<span class="fm-all"></span>'}
         <span class="grow"><b>${esc(r.name)}</b>${r.info ? `<small>${esc(r.info)}</small>` : ''}</span><span class="fm-cost c${r.on ? Math.min(4, r.cost) : 0}" title="Zaťaženie: ${COST_TXT[Math.min(4, r.cost)]}">${'▮'.repeat(Math.max(1, Math.min(4, r.cost)))}</span>
         ${r.cfg ? `<button class="ib" data-fc="${esc(r.k)}" title="Nastavenia">⚙</button>` : '<span class="ib"></span>'}</div>`).join('')).join('');
       $$('[data-fk]', d).forEach(x => x.onchange = () => { const r = featRows().find(y => y.k === x.dataset.fk); if (r && r.set) { r.set(x.checked); save(); } setTimeout(paint, 250); });
+      $$('[data-fa]', d).forEach(x => { const row = rows.find(y => y.k === x.dataset.fa); x.indeterminate = row.all[0] > 0 && row.all[0] < row.all[1];
+        x.onchange = () => { const v = x.checked, top = featTop(); if (!top) return;
+          if (v && row.p.bg && !row.on && !S.bgImg[bgPrev(row.p.bg)]) { paint(); return toast('Najprv vyber pozadie v tomto grafe (⚙), potom ho zapni na všetky'); }
+          if (v && row.p.bg && !row.on) row.p.src = { ...clone(S.bgImg), [row.p.bg]: S.bgImg[bgPrev(row.p.bg)] };
+          const n = top.NX_featAllPut(clone(row.p), v); toast(`${row.name}: ${v ? 'zapnuté' : 'vypnuté'} vo všetkých grafoch plochy (${n})`); setTimeout(paint, 250); }; });
       $$('[data-fc]', d).forEach(x => x.onclick = () => { const r = featRows().find(y => y.k === x.dataset.fc); if (r && r.cfg) { closeDialog(); r.cfg(); } });
     };
     $('[data-fmoff]', d).onclick = () => { for (const r of featRows()) if (r.on && r.set && ['photo', 'video', 'anim', 'tint', 'auto', 'major', 'range', 'fork', 'bubbles', 'scan'].includes(r.k)) r.set(false); save(); setTimeout(paint, 300); toast('🪶 Graf odľahčený'); };

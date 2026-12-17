@@ -2,7 +2,10 @@
 
 One entry per version; keep it short and non-technical. The version's commit is the way back ("go back to version N").
 
-## Version 100 – 17 December 2026
+## Version 101 – 17 December 2026
+- 🎛 Prehľad funkcií has a second switch for each function: „Všetky grafy“. One click turns it on or off in every chart of the open workspace; the number (e.g. 2/4) says in how many charts it is on. Only on / off changes, each chart keeps its own settings. Indicators that are only in another chart are listed too.
+
+## Version 100 – 17 December 2026 (commit e9ed2ad)
 - 🎲 Long / short probability is back on every chart (🧩 Algoritmy). Fixed: on candles under 1 minute (1s, 5s, 15s, 30s) it only said „od timeframu 1m“. Now it counts there too, every 15 seconds.
 - With a direction, the box also shows entry, stop and target like the Lab.
 
