@@ -34,7 +34,8 @@
             sepColor: '#2a2e39', scaleLine: '#2a2e39', fontSize: 11, font: 'system', marginTop: 8, marginBottom: 8,
             candle: { preset: 'std', body: 80, wick: 1, radius: 0, spacing: 6 }, bright: 100 },
     bubbles: { on: false, group: 0, minPct: 70, scale: 100, opacity: 70, style: 'pie', labels: true },
-    panel: { w: 118, h: 30, fs: 13, font: 'system', bg: '#1e222d', text: '#d1d4dc', accent: '#2962ff', show: 'both', opacity: 100 },
+    wsPresets: [],
+    panel: { topZ: 100, w: 118, h: 30, fs: 13, font: 'system', bg: '#1e222d', text: '#d1d4dc', accent: '#2962ff', show: 'both', opacity: 100 },
     bgImg: { id: 'none', auto: false, autoKind: 'photo', dim: 55, blur: 0, url: '', anim: 'none', animSpeed: 100, animOpacity: 70 },
     auto: { on: false, maxLines: 3, maxLevels: 8, reach: 1, major: false, lines: true, channels: false, levels: true, pivots: false, ended: false, touches: true, labels: true, k: 0, ext: 30,
             sup: { color: '#26a69a', opacity: 90, width: 2, style: 0 }, res: { color: '#ef5350', opacity: 90, width: 2, style: 0 },
@@ -92,6 +93,7 @@
   }
   startRules();
   if (EMBED) {
+    S.wsPresets = [];                                   // belong to the main page only
     if (QS.get('symbol')) S.symbol = QS.get('symbol');
     if (QS.get('tf')) S.tf = QS.get('tf');
     if (QS.get('bar') === '0' || S.toolbar !== 'top') S.toolbar = 'hidden'; S.chat.open = S.news.open = S.idea.open = S.flow.open = false; S.robot = { ...S.robot, on: false };
@@ -1398,7 +1400,19 @@
     S.cbar = on ?? !S.cbar; save(); applyToolbar();
     setTimeout(fitToolbar, 30);
   }
+  // v82: the top panel is made bigger / smaller by its lower edge (like the side panel), double click = 100 %
+  const topPanel = () => !EMBED && ['top', 'bottom'].includes(S.toolbar);
+  const applyTopSize = () => { $('#toolbar').style.zoom = topPanel() && S.panel.topZ !== 100 ? S.panel.topZ / 100 : ''; };
+  if (!EMBED) {
+    const tb = $('#toolbar'), h = document.createElement('span'); h.id = 'tbRz'; h.title = 'Potiahni = väčší / menší panel · dvojklik = 100 %'; tb.appendChild(h);
+    let g = null;
+    h.onpointerdown = e => { if (e.button) return; e.preventDefault(); e.stopPropagation(); g = { y: e.clientY, h: tb.getBoundingClientRect().height, z: S.panel.topZ || 100 }; h.setPointerCapture(e.pointerId); h.classList.add('on'); };
+    h.onpointermove = e => { if (!g) return; const d = (e.clientY - g.y) * (S.toolbar === 'bottom' ? -1 : 1); S.panel.topZ = Math.round(clampN(70, g.z * (g.h + d) / g.h, 220)); applyTopSize(); };
+    h.onpointerup = h.onpointercancel = () => { if (!g) return; g = null; h.classList.remove('on'); save(); fitToolbar(); };
+    h.ondblclick = () => { S.panel.topZ = 100; applyTopSize(); save(); fitToolbar(); };
+  }
   function applyToolbar() {
+    applyTopSize();
     if (!EMBED) { if (S.toolbar === 'hidden') S.toolbar = 'top'; document.body.classList.toggle('cb-off', !S.cbar); document.body.classList.toggle('top-off', !!S.topOff); const sT = $('#showTop'), B = S.topBtn || { x: 4, y: 3, w: 30, h: 30 }; if (sT) Object.assign(sT.style, { left: B.x + 'px', top: B.y + 'px', width: B.w + 'px', height: B.h + 'px' }); }
     document.body.classList.remove('tb-top', 'tb-bottom', 'tb-left', 'tb-right', 'tb-hidden'); document.body.classList.add(`tb-${S.toolbar}`); applySide();
     $('#bAuto').classList.toggle('on', S.auto.on);
@@ -1407,7 +1421,7 @@
     fitToolbar();
   }
   // ---- undo / redo: drawings, indicators, symbol, timeframe, chart type, look… (not window positions) ----
-  const HIST_SKIP = ['symbol', 'tf', 'zoom', 'tfBadge', 'addons', 'alerts', 'scripts', 'wsShared', 'wsDock', 'algo', 'board', 'accounts', 'accountId', 'workspaces', 'wsId', 'layout', 'savedAt', 'chat', 'news', 'idea', 'labeler', 'legendOpen', 'lastToolbar', 'flow', 'folders', 'nexus', 'account', 'robot'];
+  const HIST_SKIP = ['symbol', 'tf', 'zoom', 'tfBadge', 'addons', 'alerts', 'scripts', 'wsShared', 'wsDock', 'algo', 'board', 'accounts', 'accountId', 'workspaces', 'wsPresets', 'wsId', 'layout', 'savedAt', 'chat', 'news', 'idea', 'labeler', 'legendOpen', 'lastToolbar', 'flow', 'folders', 'nexus', 'account', 'robot'];
   // keys sorted: a restored state (built again by merge) must compare equal to the step it came from, otherwise the rebuild
   // after ↶ looked like a new change and threw the ↷ steps away
   const canon = o => JSON.stringify(o, (k, v) => (k[0] === '_' ? undefined : v && typeof v === 'object' && !Array.isArray(v) ? Object.keys(v).sort().reduce((a, x) => { a[x] = v[x]; return a; }, {}) : v));
@@ -3119,12 +3133,17 @@
     const cur = workspaces();
     cur.main = { symbol: S.symbol, tf: S.tf };
     cur.own = snapOwn();
+    loadWs(id);
+  }
+  function loadWs(id) {
     S.wsId = id;
     const ws = workspaces();
     if (!ws.own) ws.own = snapOwn();
     applyOwn(ws.own); colorsSent = JSON.stringify(colorsOf(S));   // the new workspace's colours are not pushed to the old one's charts
+    const m = ws.main, go = m && (m.symbol !== S.symbol || m.tf !== S.tf);
+    if (go) Object.assign(S, { symbol: m.symbol || S.symbol, tf: m.tf || S.tf });      // before the layout: synced charts open with this symbol
     save(); applyLayout();
-    if (ws.main && (ws.main.symbol !== S.symbol || ws.main.tf !== S.tf)) setAndReload({ symbol: ws.main.symbol || S.symbol, tf: ws.main.tf || S.tf });
+    if (go) setAndReload({ symbol: S.symbol, tf: S.tf });
     else { applyToolbar(); tlKey = ''; buildChart(); }
     applyBg(); applyBright(); applyView(); applyLegendScale();
     paintDock();
@@ -3187,7 +3206,7 @@
   // ---- 💾 saves: the whole chart setup (workspaces, charts, indicators, drawings, look) under a name and date/time ------
   // On the server per name (api/saves/{labeler}); without a name only in this browser (localStorage nxsaves).
   // Accounts, chat, board, robot and window positions are not part of a save and stay as they are when one is loaded.
-  const SAVE_SKIP = ['alerts', 'scripts', 'accounts', 'accountId', 'account', 'chat', 'news', 'board', 'robot', 'labeler', 'savedAt', 'idea', 'folders', 'nexus', 'algo', 'mirrorOf', 'flow'];
+  const SAVE_SKIP = ['wsPresets', 'alerts', 'scripts', 'accounts', 'accountId', 'account', 'chat', 'news', 'board', 'robot', 'labeler', 'savedAt', 'idea', 'folders', 'nexus', 'algo', 'mirrorOf', 'flow'];
   const saveName = () => `Uloženie ${new Date().toLocaleString('sk-SK', { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' })}`;
   function snapSave() {
     const cur = workspaces(); cur.main = { symbol: S.symbol, tf: S.tf }; cur.own = snapOwn();
@@ -3342,6 +3361,7 @@
     if (e.key !== KEY || !e.newValue) return;
     let st; try { st = JSON.parse(e.newValue); } catch (x) { return; }
     if (!EMBED && Array.isArray(st.workspaces)) for (const w of st.workspaces) { const m = (S.workspaces || []).find(x => x.id === w.id); if (m && w.id !== S.wsId && w.own) m.own = w.own; }
+    if (!EMBED && Array.isArray(st.wsPresets)) S.wsPresets = st.wsPresets;
     if (!EMBED && st.wsId && st.wsId !== S.wsId) return;
     clearTimeout(adoptT); adoptT = setTimeout(() => adoptState(st), 200);
   });
@@ -3766,6 +3786,7 @@
       d.addEventListener('click', e => {
         const D = dockCfg(), w = e.target.closest('[data-dws]'); if (w) { if (pageOn) openPage(null); if (w.dataset.dws !== S.wsId) switchWorkspace(w.dataset.dws); paintDock(); return; }
         if (e.target.closest('[data-dadd]')) { newWorkspace(false); paintDock(); }
+        if (e.target.closest('[data-dpz]')) presetsMenu(e.target.closest('[data-dpz]'));
         if (e.target.closest('[data-dcfg]')) dockMenu(e.target.closest('[data-dcfg]'));
         if (e.target.closest('[data-dtopbar]')) { S.topOff = !S.topOff; save(); applyToolbar(); paintDock(); }
         if (e.target.closest('[data-drot]')) { D.vertical = !D.vertical; save(); paintDock(); }
@@ -3802,7 +3823,7 @@
     d.style.zoom = D.size / 100;
     d.className = `no-chart dock-${D.mode}${!docked && D.vertical ? ' vert' : ''}${D.min ? ' mini' : ''}${dockNames(D) ? '' : ' nonames'}${D.theme === 'light' ? ' light' : ''}`;
     d.innerHTML = `${docked ? '' : '<span class="ws-grip" data-grip title="Potiahni a presuň · pravý klik = nastavenia">⋮⋮</span>'}${S.workspaces.map((w, i) => `<button data-dws="${w.id}" class="${w.id === S.wsId && !pageOn ? 'on' : ''}${w.color ? ' ws-col' : ''}"${w.color ? ` style="--wc:${esc(w.color)}"` : ''} title="${esc(w.name)} · Alt+${i + 1}${w.clean ? ' · čistý graf' : ''} · potiahni = zmeniť poradie · pravý klik = možnosti plochy"><b>${i + 1}</b><span>${w.clean ? '◻ ' : ''}${esc(w.name)}</span><small class="ws-n" title="Počet grafov">${w.layout.n}</small></button>`).join('')}
-      <button data-dadd title="Nová plocha">＋</button>
+      <button data-dadd title="Nová plocha">＋</button><button data-dpz id="bWsPresets" title="Presety plôch: uložené rozloženia grafov s timeframami a nastaveniami">★</button>
       <button data-dcfg title="Veľkosť, farby, umiestnenie (karty hore / v bočnom paneli)">⚙</button><button data-dtopbar class="ws-topbar" title="${S.topOff ? 'Zobraziť' : 'Skryť'} horný panel">☰</button>${docked ? '' : `<button data-drot title="Otočiť (vodorovne / zvislo)">⤾</button><button data-dmin title="Zbaliť / rozbaliť">${D.min ? '▸' : '–'}</button>`}<button data-dhide title="Skryť prepínač plôch (vrátiš ho v ▦ menu)">✕</button>${D.mode === 'side' ? '<span class="ws-rz" data-dwrz title="Potiahni = šírka panela (text ostáva rovnaký) · dvojklik = automatická šírka"></span>' : ''}`;
     placeDock();
   }
@@ -3851,6 +3872,7 @@
         <label class="it"><input type="checkbox" data-wscr ${SCR(w.layout).on ? 'checked' : ''}><span class="grow">📜 Grafy pod sebou – rolovať nadol<br><small class="muted">veľké grafy, napr. 1m · 15m · 1h · 4h pod sebou na jednej ploche</small></span></label>
         ${SCR(w.layout).on ? `<div class="ws-chips">${[50, 75, 100, 125].map(v => `<span data-wsh="${v}" class="${SCR(w.layout).h === v ? 'on' : ''}">${v} %</span>`).join('')}<span class="muted" style="background:none;cursor:default">výška grafu</span></div>` : ''}
         <div class="sep"></div>
+        <div class="it" data-wpz><span class="ic">★</span><span class="grow">Uložiť ako preset…</span></div>
         <div class="it" data-wdup><span class="ic">⧉</span><span class="grow">Duplikovať plochu</span></div>
         ${i > 0 ? '<div class="it" data-wmv="-1"><span class="ic">↑</span><span class="grow">Posunúť vyššie</span></div>' : ''}
         ${i < S.workspaces.length - 1 ? '<div class="it" data-wmv="1"><span class="ic">↓</span><span class="grow">Posunúť nižšie</span></div>' : ''}
@@ -3875,6 +3897,7 @@
       const sc = $('[data-wscr]', m); sc.onchange = () => { setPageScroll(sc.checked, w.layout); redo(m); };
       on('[data-wsh]', x => { w.layout.scrollH = +x.dataset.wsh; save(); if (cur()) applyLayout(); redo(m); });
       const sy = $('[data-wsync]', m); if (sy) sy.onchange = () => { w.layout.sync = sy.checked; save(); if (cur() && sy.checked) eachPane(f => f.NX_setSymbol && f.NX_setSymbol(S.symbol)); };
+      on('[data-wpz]', () => { const v = prompt('Názov presetu', w.name); if (v && v.trim()) { savePreset(v, w); redo(m); } });
       on('[data-wdup]', () => {
         const nid = 'w' + Date.now().toString(36), c = JSON.parse(JSON.stringify(w));
         Object.assign(c, { id: nid, name: (w.name + ' (kópia)').slice(0, 30) });
@@ -3894,6 +3917,86 @@
     };
     const D = dockCfg();
     openMenu(anchor, html(), bind, { cls: 'dock-menu ws-menu', side: D.mode === 'side' || (D.mode === 'float' && D.vertical) ? 'right' : D.mode === 'float' ? 'up' : undefined });
+  }
+  // ---- ★ presets of a workspace: layout, symbol and timeframe of every chart, indicators, algorithms and look. Drawings are never
+  // stored or changed. Click = use it on the open workspace (can be taken back), right click = a small picture of it
+  let pzUndo = null;
+  const PZ_KEYS = OWN_KEYS.filter(k => k !== 'drawings' && k !== 'zoom');
+  const pickKeys = st => clone(Object.fromEntries(PZ_KEYS.filter(k => st[k] !== undefined).map(k => [k, st[k]])));
+  const grafov = n => `${n} ${n === 1 ? 'graf' : n < 5 ? 'grafy' : 'grafov'}`;
+  function capturePreset(w) {
+    const cur = w.id === S.wsId, layout = clone(w.layout), panes = {};
+    layout.panes = (layout.panes || []).slice(0, Math.max(0, nTotal(layout) - 1));
+    for (let k = 2; k <= nTotal(layout); k++) { const st = LS.get(paneKey(w.id, k), null); if (st) panes[k] = pickKeys(st); }
+    return { layout, main: cur ? { symbol: S.symbol, tf: S.tf } : clone(w.main || { symbol: S.symbol, tf: S.tf }), own: pickKeys(cur || !w.own ? snapOwn() : w.own), panes };
+  }
+  function savePreset(name, w = workspaces(), old) {
+    const p = { id: old ? old.id : 'p' + Date.now().toString(36), name: String(name).trim().slice(0, 30), ...capturePreset(w) }, L = S.wsPresets;
+    if (old) L[L.indexOf(old)] = p; else L.push(p);
+    save(); toast(`★ Preset „${p.name}“ uložený · ${grafov(nTotal(p.layout))}`);
+    return p;
+  }
+  function writePanes(id, p) {
+    let base = null;
+    for (const k in p.panes) {
+      const st = LS.get(paneKey(id, k), null) || (base = base || (() => { const b = clone(S); ['workspaces', 'wsPresets', 'drawings', 'nexus'].forEach(x => delete b[x]); return b; })());
+      LS.set(paneKey(id, k), { ...st, ...clone(p.panes[k]) });
+    }
+  }
+  function usePreset(p, undo) {
+    if (pageOn) openPage(null);
+    const w = workspaces(), before = { ws: w.id, ...capturePreset(w) };
+    $$('#paneGrid iframe.pane').forEach(f => f.remove());       // closed first, so they cannot save over the new settings
+    writePanes(w.id, p);
+    w.layout = clone(p.layout); w.main = clone(p.main); w.own = { ...snapOwn(), ...clone(p.own) };
+    pzUndo = undo ? null : before;
+    loadWs(w.id);
+    toast(undo ? '↩ Plocha je späť ako pred presetom' : `★ ${p.name} · späť: ★ → Vrátiť`);
+  }
+  function presetAsNew(p) {
+    if (pageOn) openPage(null);
+    const id = 'w' + Date.now().toString(36);
+    writePanes(id, p);
+    S.workspaces.push({ id, name: p.name, layout: clone(p.layout), main: clone(p.main), own: { ...snapOwn(), drawings: {}, ...clone(p.own) } });
+    switchWorkspace(id);
+  }
+  // the charts as small boxes in the real proportions; full = with timeframe and symbol
+  function presetPic(p, full) {
+    const L = p.layout, [cols, rows, span] = GRIDS[layoutKey(L)] || GRIDS[1], g = gridSizes(L, cols, rows), n = nTotal(L), fr = a => a.map(v => `minmax(0,${+v.toFixed(2)}fr)`).join(' ');
+    const extra = Math.max(0, Math.ceil((n - L.n) / g.c.length)), cell = i => (i ? (L.panes || [])[i - 1] || {} : p.main), sy = i => (i && L.sync ? p.main.symbol : cell(i).symbol);
+    return `<div class="pz-pic${full ? ' full' : ''}" style="grid-template-columns:${fr(g.c)};grid-template-rows:${fr([...g.r, ...Array(extra).fill(1)])}">${Array.from({ length: n }, (_, i) => `<i${!i && span ? ' style="grid-row:span 2"' : ''}>${full ? `<b>${esc(cell(i).tf || '?')}</b><small>${esc((SYM[sy(i)] || {}).name || sy(i) || '')}</small>` : ''}</i>`).join('')}</div>`;
+  }
+  const pzSide = () => { const D = dockCfg(); return D.mode === 'side' || (D.mode === 'float' && D.vertical) ? 'right' : D.mode === 'float' ? 'up' : undefined; };
+  function presetsMenu(anchor) {
+    const html = () => `<div class="sec">★ Presety plôch</div>${S.wsPresets.map(p => `<div class="it" data-pz="${p.id}" title="Klik = použiť na otvorenú plochu · pravý klik = náhľad">${presetPic(p)}<span class="grow">${esc(p.name)}</span><small>${grafov(nTotal(p.layout))}</small></div>`).join('') || '<div class="muted pz-no">Zatiaľ žiadny. Nastav si plochu a ulož ju sem.</div>'}
+      ${pzUndo && pzUndo.ws === S.wsId ? '<div class="it" data-pzundo><span class="ic">↩</span><span class="grow">Vrátiť plochu pred presetom</span></div>' : ''}
+      <div class="sep"></div><div class="sec">Uložiť otvorenú plochu</div><div class="pz-new"><input data-pzn maxlength="30" placeholder="Názov presetu"><button class="btn sm" data-pzs>Uložiť</button></div>
+      ${S.wsPresets.length ? '<div class="muted pz-no">Klik = použiť · pravý klik = náhľad a úpravy</div>' : ''}`;
+    const bind = m => {
+      const find = x => S.wsPresets.find(p => p.id === x.dataset.pz), inp = $('[data-pzn]', m);
+      $$('[data-pz]', m).forEach(x => { x.onclick = () => { const p = find(x); closeMenu(); if (p) usePreset(p); }; x.oncontextmenu = e => { e.preventDefault(); e.stopPropagation(); const p = find(x); closeMenu(); if (p) presetPreview(anchor, p.id); }; });
+      const u = $('[data-pzundo]', m); if (u) u.onclick = () => { const p = pzUndo; closeMenu(); usePreset(p, true); };
+      const add = () => { const v = inp.value.trim(); if (!v) { inp.focus(); return toast('Napíš názov presetu'); } savePreset(v); m.innerHTML = html(); bind(m); };
+      $('[data-pzs]', m).onclick = add; inp.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') add(); };
+    };
+    openMenu(anchor, html(), bind, { cls: 'dock-menu pz-menu', side: pzSide() });
+  }
+  function presetPreview(anchor, id) {
+    const P = () => S.wsPresets.find(p => p.id === id);
+    const html = () => { const p = P(); return `<div class="it alg-back" data-pzb><span class="ic">‹</span><span class="grow">Presety</span></div><div class="pz-h"><b>${esc(p.name)}</b><small>${grafov(nTotal(p.layout))}</small></div>${presetPic(p, true)}
+      <div class="it" data-pa="use"><span class="ic">▶</span><span class="grow">Použiť na otvorenú plochu</span></div><div class="it" data-pa="new"><span class="ic">＋</span><span class="grow">Otvoriť ako novú plochu</span></div><div class="sep"></div>
+      <div class="it" data-pa="upd"><span class="ic">⟳</span><span class="grow">Prepísať podľa otvorenej plochy</span></div><div class="it" data-pa="ren"><span class="ic">✎</span><span class="grow">Premenovať</span></div><div class="it ws-del" data-pa="del"><span class="ic">🗑</span><span class="grow">Zmazať preset</span></div>`; };
+    const bind = m => {
+      $('[data-pzb]', m).onclick = () => { closeMenu(); presetsMenu(anchor); };
+      $$('[data-pa]', m).forEach(x => x.onclick = () => {
+        const p = P(), k = x.dataset.pa; if (!p) return closeMenu();
+        if (k === 'use') { closeMenu(); usePreset(p); } else if (k === 'new') { closeMenu(); presetAsNew(p); }
+        else if (k === 'upd') { if (confirm(`Prepísať preset „${p.name}“ podľa otvorenej plochy?`)) { savePreset(p.name, undefined, p); m.innerHTML = html(); bind(m); } }
+        else if (k === 'ren') { const v = prompt('Názov presetu', p.name); if (v && v.trim()) { p.name = v.trim().slice(0, 30); save(); m.innerHTML = html(); bind(m); } }
+        else if (confirm(`Zmazať preset „${p.name}“? Plochy ostanú, ako sú.`)) { S.wsPresets = S.wsPresets.filter(y => y !== p); save(); closeMenu(); presetsMenu(anchor); }
+      });
+    };
+    openMenu(anchor, html(), bind, { cls: 'dock-menu pz-menu', side: pzSide() });
   }
   function dockMenu(anchor) {
     const D = dockCfg();
@@ -3929,12 +4032,13 @@
       <div class="it" style="cursor:default"><span class="grow">Šírka</span><span class="op" style="width:150px"><input type="range" min="20" max="64" data-tbs="sideW" value="${P.sideW || 30}"><b>${P.sideW || 30} px</b></span></div>
       <div class="it" style="cursor:default"><span class="grow">Krytie</span><span class="op" style="width:150px"><input type="range" min="0" max="100" data-tbs="sideOpacity" value="${P.sideOpacity ?? 100}"><b>${P.sideOpacity ?? 100} %</b></span></div>
       <label class="it"><input type="checkbox" data-tbf ${P.sideFloat ? 'checked' : ''}><span class="grow">Plávať nad grafom (graf sa nezúži)</span></label>` : ''}
+      ${topPanel() ? `<div class="it" style="cursor:default"><span class="grow">Veľkosť</span><span class="op" style="width:170px"><input type="range" min="70" max="220" step="5" data-tbs="topZ" value="${P.topZ || 100}"><b>${P.topZ || 100} %</b></span></div>` : ''}
       <label class="it"><input type="checkbox" data-tbstart ${P.startHidden !== false ? 'checked' : ''}><span class="grow">Pri štarte aplikácie panel skryť (všetky grafy)</span></label>
       <div class="sep"></div><div class="it" data-tbset><span class="ic">⚙</span><span class="grow">Ďalšie nastavenia panela…</span></div>
       ${dockCfg().on ? '' : '<div class="it" data-tbdock><span class="ic">▦</span><span class="grow">Zobraziť prepínač plôch</span></div>'}`;
     const bind = m => {
       $$('[data-tbp]', m).forEach(x => x.onclick = () => { const k = x.dataset.tbp; if (k === 'hidden') { S.lastToolbar = S.toolbar; closeMenu(); } S.toolbar = k; save(); applyToolbar(); applySide(); if (k !== 'hidden') { m.innerHTML = html(); bind(m); } });
-      $$('[data-tbs]', m).forEach(x => x.oninput = () => { P[x.dataset.tbs] = +x.value; x.nextElementSibling.textContent = x.value + (x.dataset.tbs === 'sideW' ? ' px' : ' %'); applySide(); clearTimeout(x._t); x._t = setTimeout(save, 300); });
+      $$('[data-tbs]', m).forEach(x => x.oninput = () => { P[x.dataset.tbs] = +x.value; x.nextElementSibling.textContent = x.value + (x.dataset.tbs === 'sideW' ? ' px' : ' %'); applySide(); applyTopSize(); clearTimeout(x._t); x._t = setTimeout(save, 300); });
       const st = $('[data-tbstart]', m); if (st) st.onchange = () => { P.startHidden = st.checked; save(); toast(st.checked ? 'Panel nástrojov bude pri štarte skrytý na všetkých grafoch' : 'Panel nástrojov zostane pri štarte tak, ako ho necháš'); };
       const fl = $('[data-tbf]', m); if (fl) fl.onchange = () => { P.sideFloat = fl.checked; save(); applySide(); };
       $('[data-tbset]', m).onclick = () => { closeMenu(); settings('panel'); };

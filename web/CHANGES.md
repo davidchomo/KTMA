@@ -2,7 +2,12 @@
 
 One entry per version; keep it short and non-technical. The version's commit is the way back ("go back to version N").
 
-## Version 81 – 17 December 2026
+## Version 82 – 17 December 2026
+- Presets of workspaces: ★ in the panel with the workspaces (or right click on a workspace → Uložiť ako preset). A preset keeps the layout, symbol and timeframe of every chart, indicators, algorithms and look. Click = use on the open workspace (can be taken back), right click = small picture of the layout with timeframes, plus open as new, overwrite, rename, delete. Drawings are never stored or changed.
+- The top panel can be made bigger / smaller: drag its lower edge, double click = 100 %. Also in its right-click menu.
+- Fixed: opening a workspace with another symbol could leave its synced small charts on the old symbol.
+
+## Version 81 – 17 December 2026 (commit 6c17a55)
 - The symbol name in the chart (with the ◢ grip) has one size for all charts of the open workspace: drag it on any chart and the others follow live. Each workspace keeps its own size.
 - Click the symbol name in a chart to change its symbol (the toolbar button stays).
 
