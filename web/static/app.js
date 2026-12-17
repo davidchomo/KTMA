@@ -1706,7 +1706,8 @@
         <div class="fld">${cb('legend.symbol', S.legend.symbol, 'Symbol')}<select data-k="legend.name">${opts([['Skratka (XAUUSD)', 'short'], ['Názov (XAU/USD)', 'name'], ['Názov + popis', 'full']], S.legend.name)}</select></div>
         <div class="fld">${cb('legend.tf', S.legend.tf, 'Timeframe')}</div><div class="fld">${cb('legend.type', S.legend.type, 'Typ grafu')}</div>
         <div class="fld">${cb('legend.ohlc', S.legend.ohlc, 'Ceny O H L C sviečky pod kurzorom')}</div><div class="fld">${cb('legend.change', S.legend.change, 'Zmena a percentuálna zmena')}</div>
-        <div class="fld">${cb('legend.studies', S.legend.studies, 'Zoznam indikátorov (s tlačidlami 👁 ⚙ ✕)')}</div><div class="fld">${cb('legend.values', S.legend.values, 'Hodnoty indikátorov')}</div>`,
+        <div class="fld">${cb('legend.studies', S.legend.studies, 'Zoznam indikátorov (s tlačidlami 👁 ⚙ ✕)')}</div><div class="fld">${cb('legend.values', S.legend.values, 'Hodnoty indikátorov')}</div>
+        <div class="sec2">V grafe</div><div class="fld">${cb('tradeMarks', S.tradeMarks, 'Značky obchodov (BUY / SELL / ✕)')}</div>`,
       panel: (() => { const P = S.panel, rng = (k, min, max) => `<span class="op" style="width:250px"><input type="range" min="${min}" max="${max}" data-pl="${k}" value="${P[k]}"><b>${P[k]} px</b></span>`;
         return `<div class="sec2">Poloha panelu</div>
         <div class="fld"><span class="ctl" style="flex-wrap:wrap">${[['top', '⬆ Hore'], ['bottom', '⬇ Dole'], ['left', '⬅ Vľavo'], ['right', '➡ Vpravo'], ['hidden', '🙈 Skryť']].filter(([k]) => EMBED || k !== 'hidden').map(([k, n]) => `<button class="btn sm ${S.toolbar === k ? 'pri' : ''}" data-pos="${k}">${n}</button>`).join('')}</span></div>
@@ -4677,17 +4678,12 @@
   }
   function chartMenu(ev) {
     ctxMenu(ev, `${item('settings', '⚙', 'Nastavenia grafu…')}${item('canvas', '▦', 'Plátno a mriežka…')}${item('legend', '🏷', 'Legenda (čo sa zobrazí vľavo hore)…')}
-      ${item('styles', '🖼', 'Štýly, pozadia a farby sviečok…')}<div class="sep"></div>${item('ind', 'ƒx', 'Pridať indikátor…')}${item('auto', '📐', S.auto.on ? 'Vypnúť auto čiary' : 'Zapnúť auto čiary', 'Alt+A')}
-      ${item('draw', '✎', 'Kresliť trendovú čiaru', 'Alt+T')}${item('tech', '📊', 'Technicals tohto symbolu')}<div class="sep"></div>
-      ${item('reset', '⤢', 'Resetovať zobrazenie')}${item('panel', '☰', (EMBED ? S.toolbar === 'hidden' : !S.cbar) ? 'Zobraziť panel nástrojov' : 'Skryť panel nástrojov', 'Alt+P')}
-      ${item('vscale', '↕', S.look.hideScale ? 'Zobraziť cenovú os' : 'Skryť cenovú os')}${item('vtime', '↔', S.look.hideTime ? 'Zobraziť čas a dátum' : 'Skryť čas a dátum')}${item('vleg', '🏷', S.look.hideLegend ? 'Zobraziť legendu' : 'Skryť legendu')}
-      ${item('tmarks', S.tradeMarks ? '✓' : '◆', S.tradeMarks ? 'Skryť značky obchodov (BUY / SELL / ✕)' : 'Zobraziť značky obchodov (BUY / SELL / ✕)')}`, m => bindItems(m, {
-      tmarks: () => { S.tradeMarks = !S.tradeMarks; save(); updateMarkers(); toast(S.tradeMarks ? 'Značky obchodov zobrazené' : 'Značky obchodov skryté'); },
+      ${item('styles', '🖼', 'Štýly, pozadia a farby sviečok…')}<div class="sep"></div>
+      ${item('reset', '⤢', 'Resetovať zobrazenie')}
+      ${item('vscale', '↕', S.look.hideScale ? 'Zobraziť cenovú os' : 'Skryť cenovú os')}${item('vtime', '↔', S.look.hideTime ? 'Zobraziť čas a dátum' : 'Skryť čas a dátum')}${item('vleg', '🏷', S.look.hideLegend ? 'Zobraziť legendu' : 'Skryť legendu')}`, m => bindItems(m, {
       vscale: () => setView({ scale: !!S.look.hideScale }), vtime: () => setView({ time: !!S.look.hideTime }), vleg: () => setView({ legend: !!S.look.hideLegend }),
-      settings: () => settings(), canvas: () => settings('canvas'), legend: () => settings('legend'), styles: () => stylesDialog(), ind: () => $('#bInd').click(),
-      auto: () => toggleAuto(), draw: () => draw.start('trend'), tech: () => openTech(),
+      settings: () => settings(), canvas: () => settings('canvas'), legend: () => settings('legend'), styles: () => stylesDialog(),
       reset: () => { chart.priceScale('right').applyOptions({ autoScale: true }); chart.timeScale().setVisibleLogicalRange({ from: disp.length - 150, to: disp.length + 5 }); },
-      panel: () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'p', code: 'KeyP', altKey: true })),
     }));
   }
   // right click on the price scale: the same look settings as the time, plus the kind of scale and its numbers

@@ -73,7 +73,7 @@ const I18N = (() => {
     'Auto trendové čiary · nastavenia': 'Auto trendlines · settings', 'Podpora': 'Support', 'Rezistencia': 'Resistance', 'S/R úrovne': 'S/R levels', 'Spoločné': 'Common',
     'Predĺžiť doľava': 'Extend left', 'Predĺžiť doprava': 'Extend right', 'Popisy': 'Labels', 'Ako tvoja kreslená čiara': 'Like your drawn line', '✎ Prevziať štýl mojej trendovej čiary': '✎ Use the style of my trendline',
     'Uložiť ako predvolené': 'Save as default', 'Predvolené': 'Defaults', 'Umiestnenie panelu': 'Panel position', '⬇ Pod grafom': '⬇ Below the chart', '⬆ Nad grafom (hore)': '⬆ Above the chart (top)',
-    'Skryť značky obchodov (BUY / SELL / ✕)': 'Hide trade markers (BUY / SELL / ✕)', 'Zobraziť značky obchodov (BUY / SELL / ✕)': 'Show trade markers (BUY / SELL / ✕)',
+    'Značky obchodov (BUY / SELL / ✕)': 'Trade markers (BUY / SELL / ✕)', 'V grafe': 'On the chart',
     'Panel nad graf': 'Panel above the chart', 'Panel pod graf': 'Panel below the chart', 'Posunúť panel vyššie': 'Move panel up', 'Posunúť panel nižšie': 'Move panel down',
     'Druhý grafový systém: karty, skener objemových pohybov, učenie': 'Second chart system: tabs, volume move scanner, learning',
     'Štatistiky: čo sa stalo pri akej hodnote indikátorov': 'Statistics: what happened at which indicator values',

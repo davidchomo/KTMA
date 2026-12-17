@@ -2,7 +2,11 @@
 
 One entry per version; keep it short and non-technical. The version's commit is the way back ("go back to version N").
 
-## Version 93 – 17 December 2026
+## Version 94 – 17 December 2026
+- Shorter right-click menu of the chart. Gone from it: add indicator, auto lines on/off, draw trend line, technicals of this symbol, show/hide tools panel, show/hide trade markers. The functions themselves stay in the toolbar and on their keys (Alt+A auto lines, Alt+T trend line, Alt+P tools panel).
+- Trade markers (BUY / SELL / ✕) are now switched in the chart settings → Legenda.
+
+## Version 93 – 17 December 2026 (commit bb48169)
 - The „Panel“ tab (toolbar options) is gone from the chart settings. The options are in the right-click menu of the toolbar itself, now on small charts too.
 
 ## Version 92 – 17 December 2026 (commit 2653a16)
