@@ -2,7 +2,12 @@
 
 One entry per version; keep it short and non-technical. The version's commit is the way back ("go back to version N").
 
-## Version 96 – 17 December 2026
+## Version 97 – 17 December 2026
+- Chat / News / Board window: A− / A+ now also changes the tabs, the cross and the size buttons, and goes up to 300 % (was 180 %). The same for the other floating windows (idea, volume tape, algo).
+- Chamel Lab: the chart is now the same one as the main charts – same settings, right-click menus, indicators, algorithms, drawings, tools and live candles. The Lab's own things stay on top of it: long / short probability, volume moves, touches, ranges, saved moves and similar moves. Colours are shared with the main charts, the rest of the settings is the Lab's own (it starts as a copy of the main chart).
+- The Lab counts again by itself when a candle closes (at most once a minute). Button „⚙ Nastavenia grafu“ in its bar.
+
+## Version 96 – 17 December 2026 (commit 5cceb13)
 - The „Dáta“ tab is gone from the chart settings. Gold, silver and forex prices stay adjusted to the normal market price (like TradingView) and the weekend gaps of gold and silver stay left out, always as before. Number of candles: its own menu; your name: Chamel → Účet.
 
 ## Version 95 – 17 December 2026 (commit 550c911)

@@ -1006,7 +1006,8 @@ table.al-t tr.bad { opacity: .62; }
 #bAlgo.badge-on::after { content: "•"; position: absolute; top: -6px; right: 4px; color: #ff9100; font-size: 22px; text-shadow: 0 0 6px #ff9100; }
 
 /* ---- chat + news in one window ---- */
-.cw-tabs { display: inline-flex; gap: 2px; font-weight: 600; }
+#chatHead, #ideaHead, #flowHead, #algoHead { flex-wrap: wrap; }   /* big text: the buttons go to a second line instead of out of the window */
+.cw-tabs { display: inline-flex; flex-wrap: wrap; gap: 2px; font-weight: 600; }
 #chatWin.news-tab #chatBody, #chatWin.news-tab #chatFoot, #chatWin.news-tab #chatFilter { display: none; }
 #chatWin:not(.news-tab) #newsTabs, #chatWin:not(.news-tab) #newsBody { display: none; }
 #chatWin #newsBody { flex: 1; overflow-y: auto; }

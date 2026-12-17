@@ -131,5 +131,7 @@ app.js sections (grep `// ---- `): state/save/undo · data (fetchBars, live WS) 
 - [x] v94 (branch3): `chartMenu` without ind / auto / draw / tech / panel / tmarks; the `S.tradeMarks` checkbox is in settings('legend').
 - [x] v95 (branch3): `chartMenu` without canvas / legend; settings tab `legend` removed, `S.legend.symbol` / `.studies` are in `layoutMenu` (`setView({ symbol, studies }, true)`), the other `S.legend` keys have no UI; `S.tradeMarks` checkbox now in tab `bars`.
 - [x] v96 (branch3): settings tab `data` removed; `S.spot` / `S.hours` have no UI (default true), `S.bars` = candle count menu, name = Chamel → Účet, library credit in tab `lang`.
+- [x] v97 (branch3): Lab chart = the main app in an iframe (`./?embed=lab`, state `NSK:panelab`); `lab.js` `window.NX_lab` {attach, click, cross, marks, bar} is called from app.js (`labHost()`), frame API `NX_labSet / NX_labPaint / NX_labFocus / NX_labSettings`; lab.js passes the other `parent.NX_*` calls on to Chamel. Lab layer positions go by time (`lb`). `placeWin` zooms the header too, max 300 %.
+- [ ] Lab: work on the long / short probability (user, 17 Dec 2026).
 - [ ] Lab ideas: honest walk-forward check of the kNN suggestions (only records older than the bar), live alerts when the last bar matches a saved move, more move types (gaps, sweeps of highs/lows).
 - [ ] Ideas: walk-forward parameter check per market; algo signals as alerts in the scanner; per-member permissions UI (owner can change roles via PUT members).

@@ -1,8 +1,10 @@
 // Chamel Lab: the second chart system. Tabs of charts (each its own market and timeframe), a scanner of market moves
 // (volume spikes with a big price change, trendline touches / breaks, breaks of established ranges), moves you save by
 // hand, nearest-neighbour suggestions and the Electricals statistics. The maths is in lab-core.js (LAB).
+// The chart itself is the main app in an iframe (./?embed=lab, app.js) – so it has every setting, indicator, drawing and menu of
+// the main charts; window.NX_lab (below) adds the Lab's layer and markers to it.
 (() => {
-  const LW = window.LightweightCharts, $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const LSK = 'nxlab', load = () => { try { return JSON.parse(localStorage.getItem(LSK)) || null; } catch (e) { return null; } };
   const DEF = { tabs: [{ id: 't1', symbol: 'XAUUSD', tf: '1h', panels: ['rsi', 'macd'] }], active: 't1', side: 'learn', bars: 3000,
@@ -14,7 +16,7 @@
   const tab = () => S.tabs.find(t => t.id === S.active) || S.tabs[0];
   const status = t => { $('#labStatus').textContent = t || ''; };
   let META = { symbols: [], timeframes: [] }, SYM = {};
-  let chart = null, main = null, markers = null, layer = null, cur = null, recs = [], pools = {}, pick = null, matches = [], sugg = null;
+  let api = null, layer = null, loadN = 0, cur = null, recs = [], pools = {}, pick = null, matches = [], sugg = null;
   const fmt = p => (Number.isFinite(p) ? p.toFixed(SYM[tab().symbol] ? SYM[tab().symbol].digits : 2) : '–');
   const when = t => new Date(t * 1000).toLocaleString('sk-SK', { dateStyle: 'short', timeStyle: 'short' });
 
@@ -27,15 +29,18 @@
   }
   const key = r => `${r.kind}|${r.t0}|${r.dir}`;
   async function loadTab() {
-    const T = tab(); status(`Načítavam ${T.symbol} ${T.tf}…`);
-    let D; try { D = await bars(T.symbol, T.tf, S.bars); } catch (e) { status('Dáta sa nepodarilo načítať: ' + e.message); return; }
+    const T = { ...tab() }, n = ++loadN; status(`Načítavam ${T.symbol} ${T.tf}…`); chartTo(T);
+    let D; try { D = await bars(T.symbol, T.tf, S.bars); } catch (e) { if (n === loadN) status('Dáta sa nepodarilo načítať: ' + e.message); return; }
+    if (n !== loadN) return;                                                   // another chart was picked meanwhile
     if (D.t.length < 100) { status('Málo dát pre tento trh a timeframe.'); return; }
     status('Počítam všetky indikátory…');
     await new Promise(r => setTimeout(r, 20));
     const A = LAB.analyse(D, { symbol: T.symbol, tf: T.tf }, { closed: D.t.length - 1, tfSec: TFS(T.tf) });
-    cur = { D, A, T };
+    const at = new Map(D.t.map((t, i) => [t, i]));
     // what the server already knows for this chart (saved moves and older scans) plus the fresh scan
     let stored = []; try { stored = await LAB.api.list({ symbol: T.symbol, tf: T.tf }); } catch (e) {}
+    if (n !== loadN) return;
+    cur = { D, A, T, at, key: `${T.symbol}|${T.tf}` }; sugg = null; matches = []; lastRun = Date.now();
     const m = new Map(stored.map(r => [key(r), r])); for (const r of A.recs) if (!m.has(key(r)) || r.kind !== 'case') m.set(key(r), { ...m.get(key(r)), ...r });
     recs = [...m.values()].sort((a, b) => a.t0 - b.t0);
     const k = `${T.symbol}|${T.tf}`;
@@ -73,8 +78,9 @@
   // ---- learning: the latest closed bar against everything stored ----------------------------------------
   async function learn() {
     if (!cur) return;
-    const { A, D, T } = cur, i = A.end - 1, f = LAB.featuresAt(A.F, i);
+    const mine = cur, { A, D, T } = cur, i = A.end - 1, f = LAB.featuresAt(A.F, i);
     let P = recs; try { P = [...(await pool(T.tf)), ...recs.filter(r => !r.id)]; } catch (e) {}
+    if (mine !== cur) return;
     P = P.filter(r => r.t0 < D.t[i] - LAB.H * TFS(r.timeframe) || r.kind === 'case');     // only finished moves
     sugg = { i, f, ...LAB.suggest(f, P, A.F.meta), now: recs.filter(r => r.t0 === D.t[i]) };
     const cases = P.filter(r => r.kind === 'case');
@@ -84,14 +90,18 @@
 
   // ---- chart -------------------------------------------------------------------------------------------------
   const OUT = r => (!r.outcome || !r.outcome.done ? '#ffb300' : r.outcome.hit > 0 ? '#26a69a' : r.outcome.hit < 0 ? '#ef5350' : '#9598a1');
+  const lb = (n, at, t) => { let lo = 0, hi = n; while (lo < hi) { const m = (lo + hi) >> 1; if (at(m) < t) lo = m + 1; else hi = m; } return lo; };   // first index with time ≥ t
   class Layer {
+    constructor(a) { this.a = a; }
     attached(p) { this.p = p; } detached() { this.p = null; }
     updateAllViews() {} update() { this.p && this.p.requestUpdate(); }
     paneViews() { return [{ zOrder: () => 'bottom', renderer: () => ({ draw: t => this.draw(t) }) }]; }
     draw(target) {
-      if (!this.p || !cur) return;
-      const ts = this.p.chart.timeScale(), se = this.p.series, X = i => ts.logicalToCoordinate(i), Y = p => se.priceToCoordinate(p), { A, D } = cur;
-      const idx = t => { let lo = 0, hi = D.t.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (D.t[m] < t) lo = m + 1; else hi = m; } return lo; };
+      if (!this.p || !cur || cur.key !== this.a.key) return;
+      const ts = this.p.chart.timeScale(), se = this.p.series, Y = p => se.priceToCoordinate(p), { A, D } = cur, B = this.a.disp(); if (!B.length) return;
+      const n = D.t.length, first = lb(n, k => D.t[k], B[0].time), last = lb(B.length, k => B[k].time, D.t[n - 1]);
+      const X = i => ts.logicalToCoordinate(i >= n ? last + i - n + 1 : i < first ? i - first : lb(B.length, k => B[k].time, D.t[i]));
+      const idx = t => Math.min(n - 1, lb(n, k => D.t[k], t));
       target.useMediaCoordinateSpace(({ context: ctx }) => {
         ctx.font = '600 11px system-ui';
         if (S.show.range) for (const r of A.ranges) {                                // established ranges only (both edges tested 3+ times)
@@ -118,31 +128,39 @@
       });
     }
   }
-  function draw() {
-    const T = tab(), el = $('#labChart');
-    if (!cur || cur.T !== T) return;
-    const range = chart ? chart.timeScale().getVisibleLogicalRange() : null;
-    if (chart) chart.remove();
-    chart = LW.createChart(el, { autoSize: true, layout: { background: { color: '#161a25' }, textColor: '#d1d4dc', panes: { separatorColor: '#2a2e39' } },
-      grid: { vertLines: { color: 'rgba(42,46,57,.5)' }, horzLines: { color: 'rgba(42,46,57,.5)' } }, timeScale: { timeVisible: true, borderColor: '#2a2e39' }, rightPriceScale: { borderColor: '#2a2e39' },
-      crosshair: { mode: 0 } });
-    const { D } = cur;
-    main = chart.addSeries(LW.CandlestickSeries, { upColor: '#26a69a', downColor: '#ef5350', borderVisible: false, wickUpColor: '#26a69a', wickDownColor: '#ef5350',
-      priceFormat: { type: 'price', precision: SYM[T.symbol] ? SYM[T.symbol].digits : 2, minMove: 1 / 10 ** (SYM[T.symbol] ? SYM[T.symbol].digits : 2) } });
-    main.setData(D.t.map((t, i) => ({ time: t, open: D.o[i], high: D.h[i], low: D.l[i], close: D.c[i] })));
-    const vol = chart.addSeries(LW.HistogramSeries, { priceScaleId: 'vol', priceFormat: { type: 'volume' }, priceLineVisible: false, lastValueVisible: false });
-    vol.priceScale().applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
-    const vx = cur.A.F.cols['vol.x'];
-    vol.setData(D.t.map((t, i) => ({ time: t, value: D.v[i], color: vx[i] >= 2.5 ? (D.c[i] >= D.o[i] ? 'rgba(0,230,118,.9)' : 'rgba(255,82,82,.9)') : D.c[i] >= D.o[i] ? 'rgba(38,166,154,.35)' : 'rgba(239,83,80,.35)' })));
-    layer = new Layer(); main.attachPrimitive(layer);
-    markers = LW.createSeriesMarkers(main, marks());
-    chart.subscribeClick(onClick);
-    chart.subscribeCrosshairMove(p => legend(p && p.logical !== undefined ? Math.round(p.logical) : null));
-    if (range) chart.timeScale().setVisibleLogicalRange(range); else chart.timeScale().setVisibleLogicalRange({ from: D.t.length - 200, to: D.t.length + 5 });
-    legend(null);
+  // ---- the chart: the main app in a frame --------------------------------------------------------------
+  const frame = () => $('#labChart'), FW = () => { const f = frame(); return f && f.contentWindow; };
+  function chartTo(T) {
+    const f = frame(), w = FW();
+    if (!f.src) { f.src = `./?embed=lab&symbol=${encodeURIComponent(T.symbol)}&tf=${encodeURIComponent(T.tf)}`; return; }
+    if (w && w.NX_labSet) w.NX_labSet(T.symbol, T.tf);
   }
+  function draw() { const w = FW(); if (w && w.NX_labPaint) w.NX_labPaint(); if (layer) layer.update(); legend(null); }
+  const page = window.parent !== window ? window.parent : null;      // Chamel, when the Lab is open inside it
+  const ask = (k, ...a) => { try { if (page && page[k]) { page[k](...a); return true; } } catch (e) {} return false; };
+  let lastRun = 0, barT = null;
+  window.NX_lab = {
+    attach(a) { api = a; layer = new Layer(a); a.main.attachPrimitive(layer); },
+    click: t => onClick(t),
+    cross: t => legend(cur && t !== null && cur.at.has(t) ? cur.at.get(t) : null),
+    marks: (disp, k) => { if (!cur || cur.key !== k) return []; const has = new Set(disp.map(b => b.time)); return marks().filter(m => has.has(m.time)); },
+    // a candle closed: count the Lab again (at most once a minute, not while a move is being marked or a note written)
+    bar() { clearTimeout(barT); barT = setTimeout(() => { if (!pick && !document.hidden && S.side !== 'stats') loadTab(); }, Math.max(6000, 60000 - (Date.now() - lastRun))); },
+  };
+  // what an extra chart asks its page for: passed on to Chamel
+  window.NX_paneChanged = (i, o) => { const T = tab(); if (T.symbol === o.symbol && T.tf === o.tf) return; Object.assign(T, { symbol: o.symbol, tf: o.tf }); save(); tabs(); bar(); loadTab(); };
+  window.NX_colors = c => { ask('NX_colors', c, 'lab'); };
+  window.NX_getColors = () => { try { return page && page.NX_getColors ? page.NX_getColors() : null; } catch (e) { return null; } };
+  window.NX_labColors = c => { const w = FW(); if (w && w.NX_colors) w.NX_colors(c); };
+  window.NX_applyAll = (what, src, add) => { if (ask('NX_applyAll', what, src, add)) { const w = FW(); if (w.NX_reloadState) w.NX_reloadState(); } else status('„Na všetky grafy“ funguje, keď je Lab otvorený v Chameli.'); };
+  window.NX_syncAll = (p, v) => { ask('NX_syncAll', p, v); };
+  window.NX_vwMarks = s => { try { return page ? page.NX_vwMarks(s) : []; } catch (e) { return []; } };
+  window.NX_page = k => { if (!ask('NX_page', k)) location.href = { og: 'overgrown', lab: 'lab', vwap: 'vwap' }[k] || './'; };
+  try { if (page && page.NEXUS) window.NEXUS = page.NEXUS; } catch (e) {}
+  frame().addEventListener('load', () => { const w = FW(); try { w.addEventListener('keydown', e => { if (e.key === 'Escape') unpick(); }); } catch (e) {} });
+
   function marks() {
-    const out = [], { D } = cur, at = new Map(D.t.map((t, i) => [t, i]));
+    const out = [], { D, at } = cur;
     for (const r of recs) {
       if (!at.has(r.t0) || !S.show[r.kind] || r.kind === 'case') continue;
       const o = r.outcome || {}, up = r.dir > 0;
@@ -163,16 +181,23 @@
       ${here.map(r => `<br><span style="color:${OUT(r)}">${LAB.KINDS[r.kind]}: ${r.dir > 0 ? '▲' : '▼'} ${r.kind === 'tl' ? esc(LAB.SIG[r.outcome.sig] || '') + ' · ' + r.outcome.touches + ' dotykov' : ''} → ${res(r)}</span>`).join('')}`;
   }
   const res = r => { const o = r.outcome || {}; if (r.kind === 'case') return `${o.move} ATR za ${o.bars} sviečok`; if (!o.done) return 'ešte beží'; return `${o.hit > 0 ? '✓ pokračoval' : o.hit < 0 ? '✗ otočil' : '· nič'} (max ${o.mfe} / ${o.mae} ATR, po 10 sv. ${o.r10 ?? '–'})`; };
-  function onClick(p) {
-    if (!pick || !p || p.logical === undefined) return;
-    const i = Math.max(0, Math.min(cur.D.t.length - 1, Math.round(p.logical)));
+  function onClick(t) {
+    if (!pick || !cur || t === undefined || t === null || pick.i1 !== undefined) return;
+    const i = Math.min(cur.D.t.length - 1, lb(cur.D.t.length, k => cur.D.t[k], t));
     if (pick.i0 === undefined) { pick.i0 = i; hint('Teraz klikni na sviečku, kde pohyb skončil'); layer.update(); return; }
     pick.i1 = i; if (pick.i1 < pick.i0) [pick.i0, pick.i1] = [pick.i1, pick.i0];
     if (pick.i1 - pick.i0 < 1) { pick.i1 = undefined; return; }
-    hint(''); $('#labChart').classList.remove('picking'); S.side = 'cases'; side();
+    hint(''); cursor(''); S.side = 'cases'; side();
   }
   const hint = t => { const h = $('#labHint'); h.textContent = t; h.style.display = t ? 'block' : 'none'; };
-  const focus = t => { if (!cur || !chart) return; const i = cur.D.t.indexOf(t); if (i < 0) return; chart.timeScale().setVisibleLogicalRange({ from: i - 80, to: i + 40 }); legend(i); };
+  const cursor = c => { try { const e = FW().document.querySelector('#chart'); e.style.cursor = c; } catch (e) {} };
+  const unpick = () => { if (!pick) return; pick = null; hint(''); cursor(''); layer && layer.update(); };
+  const focus = async t => {
+    if (!cur || !t) return;
+    const k = cur.key; for (let j = 0; j < 100 && !(api && api.key === k); j++) await new Promise(r => setTimeout(r, 150));      // the chart may still be loading
+    if (!api || api.key !== k || !cur || cur.key !== k) return;
+    await FW().NX_labFocus(t); if (cur.at.has(t)) legend(cur.at.get(t));
+  };
 
   // ---- side panel --------------------------------------------------------------------------------------
   const SIDE = [['learn', '🧠 Učenie'], ['moves', '⚡ Pohyby'], ['cases', '✂ Uložené'], ['stats', '🔌 Electricals']];
@@ -238,7 +263,7 @@
       if (!x) { x = { id: 't' + Date.now().toString(36), symbol, tf, panels: [...T.panels] }; S.tabs.push(x); }
       S.active = x.id; save(); tabs(); bar();
     }
-    if (!cur || cur.T !== tab()) await loadTab();
+    if (!cur || cur.key !== `${symbol}|${tf}`) await loadTab();
     focus(t);
   }
 
@@ -257,15 +282,16 @@
     $('#labTf').innerHTML = META.timeframes.map(t => `<option ${t === T.tf ? 'selected' : ''}>${t}</option>`).join('');
     $('#labBars').value = String(S.bars);
     $('#labShow').innerHTML = SHOW.map(([k, n]) => `<span class="lab-chip ${S.show[k] ? 'on' : ''}" data-sh="${k}">${n}</span>`).join('');
-    $$('[data-sh]').forEach(x => x.onclick = () => { S.show[x.dataset.sh] = !S.show[x.dataset.sh]; save(); bar(); if (markers) markers.setMarkers(marks()); layer && layer.update(); });
+    $$('[data-sh]').forEach(x => x.onclick = () => { S.show[x.dataset.sh] = !S.show[x.dataset.sh]; save(); bar(); draw(); });
   }
   $('#labSym').onchange = e => { tab().symbol = e.target.value; save(); tabs(); loadTab(); };
   $('#labTf').onchange = e => { tab().tf = e.target.value; save(); tabs(); loadTab(); };
   $('#labBars').onchange = e => { S.bars = +e.target.value; save(); loadTab(); };
   $('#labScan').onclick = () => scan(true);
   $('#labScanAll').onclick = scanAll;
-  $('#labCase').onclick = () => { if (!cur) return; pick = {}; $('#labChart').classList.add('picking'); hint('Klikni na sviečku, kde pohyb začal (Esc = zrušiť)'); };
-  addEventListener('keydown', e => { if (e.key === 'Escape' && pick) { pick = null; hint(''); $('#labChart').classList.remove('picking'); layer && layer.update(); } });
+  $('#labCase').onclick = () => { if (!cur) return; pick = {}; cursor('crosshair'); hint('Klikni na sviečku, kde pohyb začal (Esc = zrušiť)'); };
+  $('#labSet').onclick = () => { const w = FW(); if (w && w.NX_labSettings) w.NX_labSettings(); };
+  addEventListener('keydown', e => { if (e.key === 'Escape') unpick(); });
 
   (async () => {
     try { META = await (await fetch('api/meta')).json(); } catch (e) { status('Server neodpovedá.'); return; }

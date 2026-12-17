@@ -15,11 +15,10 @@
 .lab-chip.on { border-color: #34d399; color: #fff; }
 .lab-chip .x { opacity: .6; } .lab-chip .x:hover { color: var(--down); opacity: 1; }
 #labMain { flex: 1; display: flex; min-height: 0; }
-#labChartWrap { flex: 1; position: relative; min-width: 0; }
-#labChart { position: absolute; inset: 0; }
-#labChart.picking { cursor: crosshair; }
+#labChartWrap { flex: 1; position: relative; min-width: 0; display: flex; flex-direction: column; }
+#labChart { flex: 1; min-height: 0; width: 100%; border: 0; display: block; }
 #labHint { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); z-index: 5; background: #34d399; color: #062; font-weight: 600; padding: 6px 14px; border-radius: 16px; display: none; }
-#labLegend { position: absolute; left: 8px; top: 6px; z-index: 4; font-size: 12px; pointer-events: none; line-height: 1.6; }
+#labLegend { flex: 0 0 auto; min-height: 26px; max-height: 84px; overflow: auto; padding: 3px 10px; font-size: 12px; line-height: 1.6; background: var(--panel); border-top: 1px solid var(--border); }
 #labSide { width: 440px; flex: 0 0 auto; border-left: 1px solid var(--border); background: var(--panel); display: flex; flex-direction: column; min-height: 0; }
 #labSideTabs { display: flex; border-bottom: 1px solid var(--border); }
 #labSideTabs span { flex: 1; text-align: center; padding: 8px 4px; cursor: pointer; font-size: 12px; border-bottom: 2px solid transparent; }

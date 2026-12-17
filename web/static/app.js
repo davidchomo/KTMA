@@ -103,8 +103,10 @@
     if (QS.get('symbol')) S.symbol = QS.get('symbol');
     if (QS.get('tf')) S.tf = QS.get('tf');
     if (QS.get('bar') === '0' || S.toolbar !== 'top') S.toolbar = 'hidden'; S.chat.open = S.news.open = S.idea.open = S.flow.open = false; S.robot = { ...S.robot, on: false };
+    if (EMBED === 'lab') S.toolbar = S.lastToolbar && S.lastToolbar !== 'hidden' ? S.lastToolbar : 'top';   // the Lab chart starts with its tools shown
     document.body.classList.add('embed');
   }
+  const labHost = () => { if (EMBED !== 'lab') return null; try { return parent.NX_lab || null; } catch (e) { return null; } };
   if (!Array.isArray(S.studies)) S.studies = [{ type: 'volume' }];
   let studies = S.studies.map(KS.normalize).filter(Boolean);
   let syncT = null;
@@ -121,14 +123,15 @@
   window.NX_colors = (c, src) => {
     takeColors(JSON.parse(JSON.stringify(c))); save();
     clearTimeout(colorsT); colorsT = setTimeout(() => { applyBg(); applyBright(); buildChart(); }, 120);
-    if (!EMBED) eachPane(w => { if (w !== src && w.NX_colors) w.NX_colors(c); });
+    if (!EMBED) { eachPane(w => { if (w !== src && w.NX_colors) w.NX_colors(c); }); if (src !== 'lab') labColors(c); }
   };
+  const labColors = c => { const f = document.querySelector('#pageView iframe[data-pg="lab"]'); try { if (f && f.contentWindow.NX_labColors) f.contentWindow.NX_labColors(c); } catch (e) {} };
   function pushColors() {
     const j = JSON.stringify(colorsOf(S)); if (j === colorsSent) return;
     const first = !colorsSent; colorsSent = j; if (first) return;
     const c = JSON.parse(j);
     if (EMBED) { try { parent.NX_colors(c, window); } catch (e) {} return; }
-    eachPane(w => w.NX_colors && w.NX_colors(c));
+    eachPane(w => w.NX_colors && w.NX_colors(c)); labColors(c);
   }
   if (EMBED) { try { const c = parent.NX_getColors && parent.NX_getColors(); if (c) takeColors(c); } catch (e) {} }
   function save() {
@@ -878,6 +881,7 @@
     structLayer = new StructLayer(); main.attachPrimitive(structLayer); stKey = ''; computeStruct();
     bubbles = new Bubbles(); main.attachPrimitive(bubbles);
     tradeLines = new TradeLines(); main.attachPrimitive(tradeLines);
+    const lab = labHost(); if (lab) { lab.attach({ chart, main, disp: () => disp, key: loadedKey }); chart.subscribeClick(p => lab.click(p && p.time)); }
     computeTL(); checkNewIdeas();
     updateMarkers();
     draw.attach(main);
@@ -887,7 +891,7 @@
     if (ideaPos) draw.add(ideaPos);
     legendRows();
     showOHLC(); if (mainIdx) requestAnimationFrame(() => showOHLC());
-    chart.subscribeCrosshairMove(p => { lastCross = p; crossTime = p && p.time !== undefined ? p.time : null; showOHLC(crossTime); floatCross(p); });
+    chart.subscribeCrosshairMove(p => { lastCross = p; crossTime = p && p.time !== undefined ? p.time : null; showOHLC(crossTime); floatCross(p); if (lab) lab.cross(crossTime); });
     paintTfBadge(); requestAnimationFrame(paintOvGrips);
     if (!S.addons.fl2) { S.addons.fl2 = 1; delete S.addons.fl0; S.addons.floatBg = 35; if (S.addons.float || studies.some(x => x.float)) { S.addons.float = false; studies.forEach(x => { delete x.float; }); save(); return buildChart(keepRange); } } // indicators back in panels under the chart (v34)
     $('#chartWrap').style.setProperty('--fl-bg', ((S.addons.floatBg ?? 35) / 100).toFixed(2));
@@ -1195,6 +1199,7 @@
       const i = disp.findIndex(b => b.time >= alertMark.time);
       if (i >= 0) m.push({ time: disp[i].time, position: alertMark.bull ? 'belowBar' : 'aboveBar', color: alertMark.bull ? S.look.up : S.look.down, shape: alertMark.bull ? 'arrowUp' : 'arrowDown', text: alertMark.text, size: 2 });
     }
+    const lab = labHost(); if (lab) m.push(...lab.marks(disp, loadedKey));
     m.sort((a, b) => a.time - b.time);
     markersApi && markersApi.setMarkers(m);
   }
@@ -1324,7 +1329,9 @@
   // ---- loading and live data ---------------------------------------------------------------------
   let ws = null, wsTimer = null, refreshTimer = null;
   function setStatus(kind, text) { const s = $('#status'); s.className = 'status ' + kind; $('#statusText').textContent = text; s.title = 'Stav dát: ' + text; }
+  let loadedKey = '';      // market and timeframe of the candles on the chart (S changes before the new ones arrive)
   async function load() {
+    const key0 = `${S.symbol}|${S.tf}`;
     closeLive();
     olderDone = false;
     setStatus('', 'načítavam…');
@@ -1337,7 +1344,7 @@
         raw = await fetchBars(S.symbol, S.tf, null, S.bars);
       }
     } catch (e) { setStatus('err', 'chyba dát'); toast(`Dáta sa nepodarilo načítať: ${e.message}`, 4000); raw = []; }
-    buildChart(null);
+    loadedKey = `${key0}`; buildChart(null);
     $('#histBar').classList.toggle('open', view.mode === 'alert');
     if (view.mode === 'alert') $('#histText').textContent = `Alert #${view.id} · ${fmtTime(view.time)}${view.blind ? ' · naslepo' : ''}`;
     else connectLive();
@@ -1380,7 +1387,7 @@
       if (last && last.time === bar.time) {
         if (bar.replace) Object.assign(last, { open: bar.open, high: bar.high, low: bar.low, close: bar.close, volume: bar.volume, buy: bar.buy });
         else { last.high = Math.max(last.high, bar.high); last.low = Math.min(last.low, bar.low); last.close = bar.close; last.volume += bar.volume; last.buy = (last.buy || 0) + bar.buy; }
-      } else if (!last || bar.time > last.time) { delete bar.replace; raw.push(bar); }
+      } else if (!last || bar.time > last.time) { delete bar.replace; raw.push(bar); const lab = labHost(); if (lab) lab.bar(); }
       else return;
       if (!refreshTimer) refreshTimer = setTimeout(() => { refreshTimer = null; liveTick(); }, 250);
     };
@@ -1479,6 +1486,15 @@
   }
   window.NX_setSymbol = s => { if (s !== S.symbol) setAndReload({ symbol: s }); };
   window.NX_setTf = tf => { if (tf !== S.tf) setAndReload({ tf }); };
+  if (EMBED === 'lab') {
+    window.NX_labSet = (symbol, tf) => { if (symbol !== S.symbol || tf !== S.tf) setAndReload({ symbol, tf }); };
+    window.NX_labPaint = () => { if (chart) updateMarkers(); };
+    window.NX_labSettings = () => settings();
+    window.NX_labFocus = async t => {        // an old move: load candles back to it first
+      for (let k = 0; k < 60 && raw.length && raw[0].time > t && !olderDone; k++) { if (loadingOlder) await new Promise(r => setTimeout(r, 150)); else await loadOlder(); }
+      const i = disp.findIndex(b => b.time >= t); if (i >= 0 && chart) chart.timeScale().setVisibleLogicalRange({ from: i - 80, to: i + 40 });
+    };
+  }
 
   const symbolMenu = a => openMenu(a, META.symbols.map(s => `<div class="it ${s.id === S.symbol ? 'on' : ''}" data-s="${s.id}"><span class="ic">◆</span><span class="grow">${esc(s.name)}<br><small>${esc(s.desc)}</small></span></div>`).join(''),
     m => $$('[data-s]', m).forEach(x => x.onclick = () => { closeMenu(); setAndReload({ symbol: x.dataset.s }); }), { side: a.id === 'ohlc' ? 'top' : side() });
@@ -2548,7 +2564,7 @@
   function placeWin(w, st) {
     w.classList.toggle('max', !!st.max);
     const zoom = st.zoom && st.zoom !== 100 ? st.zoom / 100 : '';
-    [...w.children].forEach(c => { if (c.tagName !== 'HEADER' && !c.classList.contains('rz')) c.style.zoom = zoom; });
+    [...w.children].forEach(c => { if (!c.classList.contains('rz')) c.style.zoom = zoom; });
     if (st.x !== null && st.x !== undefined) { w.style.left = Math.max(0, Math.min(innerWidth - 80, st.x)) + 'px'; w.style.top = Math.max(0, Math.min(innerHeight - 40, st.y)) + 'px'; w.style.right = 'auto'; w.style.bottom = 'auto'; }
     if (st.w) { w.style.width = Math.min(st.w, innerWidth) + 'px'; w.style.height = Math.min(st.h, innerHeight) + 'px'; w.style.maxHeight = 'none'; }
   }
@@ -2565,7 +2581,7 @@
     head.insertBefore(tools, head.querySelector('.grow') ? head.querySelector('.grow').nextSibling : null);
     tools.addEventListener('click', e => {
       const z = e.target.dataset.z; if (!z) return;
-      if (z === '+' || z === '-') st.zoom = Math.max(70, Math.min(180, (st.zoom || 100) + (z === '+' ? 10 : -10)));
+      if (z === '+' || z === '-') st.zoom = Math.max(70, Math.min(300, (st.zoom || 100) + (z === '+' ? 10 : -10)));
       else if (z === 'max') st.max = !st.max;
       else { st.x = st.y = st.w = st.h = null; st.zoom = 100; st.max = false; w.style.cssText = ''; }
       placeWin(w, st); save();
@@ -3381,7 +3397,7 @@
       keep.wsPresets = [...(S.wsPresets || []), ...(x.data.presets || []).filter(p => !(S.wsPresets || []).some(q => q.id === p.id))];   // presets are only added, never lost
       S = merge(DEF, { ...x.data.state, ...keep, mirrorOf: '', savedAt: Date.now() });
       studies = (S.studies || []).map(KS.normalize).filter(Boolean);
-      Object.keys(localStorage).filter(k => k.startsWith(NSK + ':pane')).forEach(k => localStorage.removeItem(k));
+      Object.keys(localStorage).filter(k => k.startsWith(NSK + ':pane') && k !== NSK + ':panelab').forEach(k => localStorage.removeItem(k));
       Object.entries(x.data.panes || {}).forEach(([k, v]) => { try { localStorage.setItem(k.replace(/^nx2(v[0-9]+)?:pane/, NSK + ':pane'), v); } catch (e) {} });
       LS.set(KEY, S);
       if (S.labeler) await fetch(`api/prefs/${encodeURIComponent(S.labeler)}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(S) }).catch(() => {});
@@ -4672,7 +4688,8 @@
     ctxMenu(ev, `${item('settings', '⚙', 'Nastavenia grafu…')}
       ${item('styles', '🖼', 'Štýly, pozadia a farby sviečok…')}<div class="sep"></div>
       ${item('reset', '⤢', 'Resetovať zobrazenie')}
-      ${item('vscale', '↕', S.look.hideScale ? 'Zobraziť cenovú os' : 'Skryť cenovú os')}${item('vtime', '↔', S.look.hideTime ? 'Zobraziť čas a dátum' : 'Skryť čas a dátum')}${item('vleg', '🏷', S.look.hideLegend ? 'Zobraziť legendu' : 'Skryť legendu')}`, m => bindItems(m, {
+      ${item('vscale', '↕', S.look.hideScale ? 'Zobraziť cenovú os' : 'Skryť cenovú os')}${item('vtime', '↔', S.look.hideTime ? 'Zobraziť čas a dátum' : 'Skryť čas a dátum')}${item('vleg', '🏷', S.look.hideLegend ? 'Zobraziť legendu' : 'Skryť legendu')}${EMBED === 'lab' ? item('lsym', '🏷', S.legend.symbol ? 'Skryť symbol' : 'Zobraziť symbol') + item('lstu', 'ƒx', S.legend.studies ? 'Skryť zoznam indikátorov' : 'Zobraziť zoznam indikátorov') : ''}`, m => bindItems(m, {
+      lsym: () => setView({ symbol: !S.legend.symbol }), lstu: () => setView({ studies: !S.legend.studies }),
       vscale: () => setView({ scale: !!S.look.hideScale }), vtime: () => setView({ time: !!S.look.hideTime }), vleg: () => setView({ legend: !!S.look.hideLegend }),
       settings: () => settings(), styles: () => stylesDialog(),
       reset: () => { chart.priceScale('right').applyOptions({ autoScale: true }); chart.timeScale().setVisibleLogicalRange({ from: disp.length - 150, to: disp.length + 5 }); },
@@ -4801,8 +4818,8 @@
     e.preventDefault();
     const row = e.target.closest('.lg-row');
     if (row) { const q = legRows[+row.dataset.n]; if (q) return studyMenu(e, q.s); }
-    ctxMenu(e, `${item('legend', '🏷', 'Čo zobraziť v legende…')}${item('sym', S.legend.symbol ? '🙈' : '👁', S.legend.symbol ? 'Skryť symbol' : 'Zobraziť symbol')}`,
-      m => bindItems(m, { legend: () => { closeMenu(); (EMBED ? parent : window).NX_layoutMenu(); }, sym: () => { S.legend.symbol = !S.legend.symbol; save(); showOHLC(); } }));
+    ctxMenu(e, `${EMBED === 'lab' ? item('stu', 'ƒx', S.legend.studies ? 'Skryť zoznam indikátorov' : 'Zobraziť zoznam indikátorov') : item('legend', '🏷', 'Čo zobraziť v legende…')}${item('sym', S.legend.symbol ? '🙈' : '👁', S.legend.symbol ? 'Skryť symbol' : 'Zobraziť symbol')}`,
+      m => bindItems(m, { stu: () => setView({ studies: !S.legend.studies }), legend: () => { closeMenu(); (EMBED ? parent : window).NX_layoutMenu(); }, sym: () => { S.legend.symbol = !S.legend.symbol; save(); showOHLC(); } }));
   });
 
   // ---- news, economic calendar and important links ------------------------------------------------------
