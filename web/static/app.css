@@ -1317,3 +1317,6 @@ body.dock-on #bHideBar2, body.dock-on #showTop { display: none !important; }
 #wsDock button.ws-col b, #wsDock button.ws-col.on b { color: var(--wc); }
 /* v77: diamond icons close up without gaps */
 .nx-app:not(.drag) { transition: left .16s, top .16s; } .nx-app.drag { z-index: 5; }
+
+/* v79: algorithm menu */
+.dd.func-menu { max-width: min(440px, calc(100vw - 12px)); } .func-menu .it small { white-space: normal; } .func-menu .op { flex: none; } .func-menu .op b { white-space: nowrap; min-width: 34px; text-align: right; }

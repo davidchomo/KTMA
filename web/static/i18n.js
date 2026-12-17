@@ -5,7 +5,7 @@ const I18N = (() => {
   const EN = {
     // toolbar and windows
     'Indikátory': 'Indicators', 'Kreslenie': 'Drawing', 'Nápad': 'Idea', 'Nastavenia': 'Settings', 'Skenovať': 'Scan', 'Sociálne': 'Social',
-    'Sviečky': 'Candles', 'Knižnica': 'Library', 'Funkcie': 'Functions', 'Objem': 'Volume', 'Čiary': 'Lines', 'Auto čiary': 'Auto lines',
+    'Sviečky': 'Candles', 'Knižnica': 'Library', 'Funkcie': 'Functions', 'Algoritmy': 'Algorithms', 'Order bloky': 'Order blocks', 'Auto trendové čiary': 'Auto trend lines', 'Objem': 'Volume', 'Čiary': 'Lines', 'Auto čiary': 'Auto lines',
     'Späť na živý graf': 'Back to live chart', 'Symbol': 'Symbol', 'Typ grafu': 'Chart type', 'Časový rámec': 'Timeframe', 'Celá obrazovka': 'Full screen',
     'Ďalší': 'Next', 'Predchádzajúci': 'Previous', 'Zavrieť': 'Close', 'Zbaliť': 'Collapse', 'Obnoviť': 'Refresh', 'Jednotky': 'Units', 'Stav dát': 'Data status',
     'Zobraziť panel': 'Show toolbar', 'Skryť panel': 'Hide toolbar', 'Späť': 'Undo', 'Znova': 'Redo', 'Chat': 'Chat', 'Správy': 'News', 'Nástenka': 'Board',

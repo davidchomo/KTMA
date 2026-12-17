@@ -42,6 +42,7 @@
     ideas: { on: true, markers: true, history: true, notify: true, sound: false, minTouches: 0, minLevel: 0, rr: 2, minScore: 1, strat: {} },
     tint: { on: false, opacity: 18, label: true },
     range: { on: false, solid: true, minLen: 15, maxAtr: 3.5, minTests: 2, count: 6, bos: true, mid: true, fill: 10, ext: 40, width: 1.5, color: '#5b9cf6', up: '#00c853', down: '#ff1744' },
+    ob: { on: false, len: 5, bull: 3, bear: 3, mit: 'wick', avg: true, labels: true, old: false, fill: 18, up: '#2962ff', down: '#f23645' },
     fork: { on: false, type: 'andrews', k: 0, count: 1, half: false, fill: 6, ext: 80, width: 1.5, up: '#26a69a', down: '#ef5350' },
     scan: { symbols: ['XAUUSD', 'XAGUSD', 'BTCUSD'], tfs: ['1m', '5m', '15m', '1h', '4h'], fresh: 3, near: true, minScore: 0, every: 0 },
     chat: { open: false, x: null, y: null, kind: 'msg', filter: 'all', attach: false },
@@ -2566,21 +2567,31 @@
   }
   $('#bFlow').onclick = e => flowMenu(e.currentTarget);
 
+  // v79: the toolbar button „Algoritmy“ (#bAlgos, every chart) – a switch per algorithm, click on the row = its settings
   // ---- 🧩 Funkcie: lines, volume, the strategies of the live ideas, technicals background – one button -----------
   function funcMenu(anchor) {
     const T = S.tint, onIdeas = TL.STRATS.filter(k => (S.ideas.strat[k] || {}).on !== false).length;
-    const it = (k, ic, n, sub, on) => `<div class="it fn-it" data-fn2="${k}"><span class="ic">${ic}</span><span class="grow"><b>${n}</b><small>${sub}</small></span>${on ? '<span class="fn-on">●</span>' : ''}<span class="car-r">›</span></div>`;
-    const html = () => `${it('lines', '📐', 'Čiary', 'Auto trendové čiary, úrovne, kanály, počet čiar', S.auto.on)}
+    const it = (k, ic, n, sub, on) => `<div class="it fn-it" data-fn2="${k}"><span class="ic">${ic}</span><span class="grow"><b>${n}</b><small>${sub}</small></span><label class="sw-t" title="Zapnúť / vypnúť v tomto grafe"><input type="checkbox" data-fnon="${k}" ${on ? 'checked' : ''}><i></i></label><span class="car-r" title="Nastavenia">›</span></div>`;
+    const html = () => `<div class="sec">Algoritmy · klik = nastavenia</div>${it('lines', '📐', 'Auto trendové čiary', 'Podpora, rezistencia, úrovne a kanály', S.auto.on)}
+      ${it('ob', '▦', 'Order bloky', 'Zóny pri vrcholoch objemu, kam sa cena môže vrátiť', S.ob.on)}
       ${it('range', '▭', 'Range a BOS', 'Bočné pásmo – vrch, spodok a prerazenie štruktúry', S.range.on)}
       ${it('fork', '⋔', 'Vidly (pitchfork)', 'Automaticky hore v uptrende, dole v downtrende', S.fork.on)}
-      <div class="it" data-fnall><span class="ic">🔁</span><span class="grow"><b>Tieto funkcie na všetky grafy</b><br><small>čiary, range a vidly – každý graf vo všetkých plochách</small></span></div>
+      ${it('vwap', '🧲', 'VWAP alarm', 'Dotyk VWAP po dlhom čase (zlato) · spoločný pre všetky grafy', VW.cfg().on)}
+      <div class="sep"></div><div class="it" data-fnall><span class="ic">🔁</span><span class="grow"><b>Tieto algoritmy na všetky grafy</b><br><small>čiary, order bloky, range a vidly – každý graf vo všetkých plochách</small></span></div>
 `;
     const bind = m => {
-      const fa = $('[data-fnall]', m); if (fa) fa.onclick = () => { closeMenu(); applyAll('func', { auto: S.auto, bubbles: S.bubbles, range: S.range, fork: S.fork, ideas: S.ideas, tint: S.tint }); };
-      $$('[data-fn2]', m).forEach(x => x.onclick = () => {
+      const fa = $('[data-fnall]', m); if (fa) fa.onclick = () => { closeMenu(); applyAll('func', { auto: S.auto, bubbles: S.bubbles, range: S.range, ob: S.ob, fork: S.fork, ideas: S.ideas, tint: S.tint }); };
+      $$('[data-fnon]', m).forEach(x => x.onchange = () => {
+        const k = x.dataset.fnon, v = x.checked;
+        if (k === 'lines') toggleAuto(v);
+        else if (k === 'vwap') { VW.set({ on: v }); if (!EMBED) vwapAlarm(); toast(v ? '🧲 VWAP alarm zapnutý' : 'VWAP alarm vypnutý'); }
+        else { S[k].on = v; save(); stKey = ''; computeStruct(); structLayer && structLayer.update(); if (k === 'ob' && v && !obShown()) toast('▦ Na tomto grafe teraz nie je žiadny platný order blok'); }
+      });
+      $$('[data-fn2]', m).forEach(x => x.onclick = e => {
+        if (e.target.closest('.sw-t')) return;
         closeMenu();
         const k = x.dataset.fn2;
-        if (k === 'lines') autoMenu(anchor); else if (k === 'volume') flowMenu(anchor); else if (k === 'range' || k === 'fork') structMenu(anchor, k); else strategiesDialog();
+        if (k === 'lines') autoMenu(anchor); else if (k === 'volume') flowMenu(anchor); else if (k === 'range' || k === 'fork' || k === 'ob') structMenu(anchor, k); else if (k === 'vwap') openPage('vwap'); else strategiesDialog();
       });
       $$('[data-tn]', m).forEach(x => x[x.type === 'range' ? 'oninput' : 'onchange'] = () => {
         const k = x.dataset.tn; T[k] = x.type === 'checkbox' ? x.checked : +x.value;
@@ -2590,11 +2601,11 @@
     };
     openMenu(anchor, html(), bind, { side: side(), cls: 'func-menu' });
   }
-  $('#bFunc').onclick = e => funcMenu(e.currentTarget);
+  $('#bFunc').onclick = $('#bAlgos').onclick = e => funcMenu(e.currentTarget);
   { const kit = $('#bKit');
     if (kit) kit.onclick = () => openMenu(kit, `<div class="sec">Nástroje</div>
       <div class="it" data-kit="rp"><span class="ic">⏯</span><span class="grow"><b>Replay</b><br><small>zastaviť trh, skryť budúcnosť · Alt+R</small></span></div>
-      <div class="it" data-kit="fn"><span class="ic">🧩</span><span class="grow"><b>Funkcie</b><br><small>auto čiary, range a BOS, vidly</small></span></div>
+      <div class="it" data-kit="fn"><span class="ic">🧩</span><span class="grow"><b>Algoritmy</b><br><small>auto čiary, order bloky, range a BOS, vidly</small></span></div>
       <div class="it" data-kit="lib"><span class="ic">📚</span><span class="grow"><b>Knižnica</b><br><small>formácie, stratégie, tipy</small></span></div>`, m => {
         $$('[data-kit]', m).forEach(x => x.onclick = () => { const k = x.dataset.kit; closeMenu();
           setTimeout(() => { if (k === 'rp') $('#bReplay').onclick({ currentTarget: kit }); else if (k === 'fn') funcMenu(kit); else $('#bLib').onclick(); }, 0); });
@@ -2604,14 +2615,16 @@
   let stR = null, stKey = '', structLayer = null;
   function computeStruct() {
     const R = S.range, F = S.fork, n = closedCount();
-    if (!(R.on || F.on) || !D || n < 40) { stR = null; stKey = ''; return; }
-    const key = [S.symbol, S.tf, S.type, n, disp[0].time, disp[n - 1].time, JSON.stringify(R), JSON.stringify(F)].join('|');
+    if (!(R.on || F.on || S.ob.on) || !D || n < 40) { stR = null; stKey = ''; return; }
+    const key = [S.symbol, S.tf, S.type, n, disp[0].time, disp[n - 1].time, JSON.stringify(R), JSON.stringify(F), S.ob.on && [S.ob.len, S.ob.mit]].join('|');
     if (key === stKey) return;
     stKey = key;
     const Dc = n === D.t.length ? D : sliceD(D, n);
-    stR = { ranges: R.on ? ST.ranges(Dc, { minLen: R.minLen, maxAtr: R.maxAtr, minTests: R.minTests }).filter(r => !R.solid || (r.testsTop >= 3 && r.testsBot >= 3 && r.i1 - r.i0 >= Math.max(25, R.minLen))).slice(-R.count) : [],
+    stR = { obs: S.ob.on ? ST.orderBlocks(Dc, { len: S.ob.len, mit: S.ob.mit }) : [], ranges: R.on ? ST.ranges(Dc, { minLen: R.minLen, maxAtr: R.maxAtr, minTests: R.minTests }).filter(r => !R.solid || (r.testsTop >= 3 && r.testsBot >= 3 && r.i1 - r.i0 >= Math.max(25, R.minLen))).slice(-R.count) : [],
             forks: F.on ? ST.forks(Dc, { k: F.k || TL.zigK(S.tf, TF_SEC[S.tf]), count: F.count, type: F.type }) : [] };
   }
+  // the newest blocks that still hold, per side; n = how many there are
+  const obShown = () => { const O = S.ob, a = stR ? stR.obs.filter(b => b.ended === null) : []; return [...a.filter(b => b.dir > 0).slice(-O.bull || a.length), ...a.filter(b => b.dir < 0).slice(-O.bear || a.length)].length; };
   class StructLayer {
     attached(p) { this.p = p; } detached() { this.p = null; }
     update() { if (this.p) this.p.requestUpdate(); }
@@ -2622,6 +2635,18 @@
       const ts = this.p.chart.timeScale(), se = this.p.series, X = i => ts.logicalToCoordinate(i), Y = p => se.priceToCoordinate(p), R = S.range, F = S.fork;
       target.useMediaCoordinateSpace(({ context: ctx }) => {
         ctx.font = '600 11px ' + fontCss(S.look.font);
+        if (S.ob.on) {
+          const O = S.ob, live = stR.obs.filter(b => b.ended === null), pick = (d, k) => (k ? live.filter(b => b.dir === d).slice(-k) : []), gone = O.old ? stR.obs.filter(b => b.ended !== null).slice(-8) : [];
+          for (const b of [...gone, ...pick(1, O.bull), ...pick(-1, O.bear)]) {
+            const dead = b.ended !== null, x0 = X(b.i), x1 = dead ? X(b.ended) : this.p.chart.timeScale().width(), yt = Y(b.top), yb = Y(b.bot);
+            if ([x0, x1, yt, yb].some(v => v === null) || x1 <= x0) continue;
+            const col = b.dir > 0 ? O.up : O.down, k = dead ? 0.35 : 1, hh = Math.max(2, yb - yt);
+            ctx.fillStyle = rgba(col, O.fill * k); ctx.fillRect(x0, yt, x1 - x0, hh);
+            ctx.strokeStyle = rgba(col, 70 * k); ctx.lineWidth = 1; ctx.setLineDash([]); ctx.strokeRect(x0 + 0.5, yt + 0.5, x1 - x0, hh);
+            if (O.avg) { const ym = (yt + yb) / 2; ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.moveTo(x0, ym); ctx.lineTo(x1, ym); ctx.stroke(); ctx.setLineDash([]); }
+            if (O.labels && !dead) { ctx.textAlign = 'left'; ctx.fillStyle = rgba(col, 100); ctx.fillText(`OB ${b.dir > 0 ? '▲' : '▼'}${b.tests ? ` ${b.tests}× test` : ''}`, Math.max(4, x0 + 4), b.dir > 0 ? yt + hh + 12 : yt - 4); }
+          }
+        }
         for (const r of stR.ranges) {
           const to = r.live ? disp.length - 1 + R.ext : r.i1, x0 = X(r.i0), x1 = X(to), yt = Y(r.top), yb = Y(r.bot);
           if ([x0, x1, yt, yb].some(v => v === null)) continue;
@@ -2663,6 +2688,9 @@
       });
     }
   }
+  // what happened on this chart at the first return to a block (±1.5 ATR, whichever came first)
+  const obStats = () => { if (!S.ob.on || !stR) return 'Zapni bloky a uvidíš, ako na tomto grafe držali.'; const r = stR.obs.filter(b => b.res !== null), w = r.filter(b => b.res > 0).length;
+    return `Na tomto grafe: ${stR.obs.length} blokov, pri prvom návrate sa cena odrazila ${w} z ${r.length}${r.length ? ` (${Math.round(100 * w / r.length)} %)` : ''}. 50 % = náhoda. Blok sa ukáže až ${S.ob.len} sviečok po vrchole objemu.`; };
   function structMenu(anchor, what) {
     const X = S[what], cb = (k, label) => `<label class="it"><input type="checkbox" data-sx="${k}" ${X[k] ? 'checked' : ''}><span class="grow">${label}</span></label>`;
     const rng = (k, min, max, step, label, unit = '') => `<div class="it" style="cursor:default"><span class="grow">${label}</span><span class="op" style="width:150px"><input type="range" min="${min}" max="${max}" step="${step}" data-sx="${k}" value="${X[k]}"><b>${X[k]}${unit}</b></span></div>`;
@@ -2672,15 +2700,21 @@
         <div class="sec">Ako hľadať range</div>${cb('solid', 'Len pevne usadené range (každá hrana 3+ dotyky, aspoň 25 sviečok)')}${rng('minLen', 8, 100, 1, 'Min. dĺžka (sviečok)')}${rng('maxAtr', 1.5, 8, 0.5, 'Max. výška (× ATR)')}${rng('minTests', 1, 5, 1, 'Min. dotykov každej hrany')}${rng('count', 1, 30, 1, 'Koľko posledných range ukázať')}
         <div class="sec">Vzhľad</div>${cb('bos', 'Značka BOS pri prerazení')}${cb('mid', 'Stredná čiara (polovica range)')}${rng('fill', 0, 40, 1, 'Výplň', ' %')}${rng('ext', 0, 200, 5, 'Predĺženie živého range doprava')}
         ${sw('color', 'Farba range')}${sw('up', 'BOS nahor')}${sw('down', 'BOS nadol')}`
+      : what === 'ob' ? `${cb('on', '<b>Order bloky</b><br><small>sviečky s vrcholom objemu: ▲ v uptrende (možná podpora), ▼ v downtrende (možná rezistencia). Podľa metódy LuxAlgo Order Block Detector.</small>')}
+        <div class="sec">Hľadanie</div>${rng('len', 2, 30, 1, 'Dĺžka vrcholu objemu (sviečok)')}
+        <div class="it" style="cursor:default"><span class="grow">Blok zmizne, keď ho prerazí</span><select data-sx="mit">${opts([['knôt', 'wick'], ['zatvorenie sviečky', 'close']], X.mit)}</select></div>
+        ${rng('bull', 0, 15, 1, 'Koľko ▲ blokov ukázať')}${rng('bear', 0, 15, 1, 'Koľko ▼ blokov ukázať')}
+        <div class="sec">Vzhľad</div>${cb('avg', 'Stredná čiara bloku')}${cb('labels', 'Popis (OB, počet testov)')}${cb('old', 'Ukázať aj prerazené (bledo)')}${rng('fill', 0, 50, 1, 'Výplň', ' %')}${sw('up', 'Farba ▲')}${sw('down', 'Farba ▼')}
+        <div class="muted" data-obst style="font-size:11px;padding:6px 12px 8px;white-space:normal">${obStats()}</div>`
       : `${cb('on', '<b>Vidly (pitchfork)</b><br><small>z troch posledných swingov: v uptrende smerom hore, v downtrende dole</small>')}
         <div class="it" style="cursor:default"><span class="grow">Typ</span><select data-sx="type">${opts([['Andrews', 'andrews'], ['Schiff', 'schiff'], ['Upravený Schiff', 'mschiff']], X.type)}</select></div>
         <div class="it" style="cursor:default"><span class="grow">Swingy (ZigZag × ATR)</span><select data-sx="k">${opts([['Ako auto čiary', 0], ['1.5 · menšie', 1.5], ['2', 2], ['3', 3], ['4 · väčšie', 4], ['6 · hlavné', 6]], X.k)}</select></div>
         ${rng('count', 1, 5, 1, 'Počet vidiel')}${cb('half', 'Polovičné čiary (medzi stredom a krajmi)')}${rng('fill', 0, 30, 1, 'Výplň', ' %')}${rng('ext', 10, 300, 10, 'Dĺžka doprava (sviečok)')}
         ${sw('up', 'Farba – hore')}${sw('down', 'Farba – dole')}`;
-    const apply = () => { save(); stKey = ''; computeStruct(); structLayer && structLayer.update(); };
+    const apply = () => { save(); stKey = ''; computeStruct(); structLayer && structLayer.update(); const q = $('[data-obst]'); if (q) q.textContent = obStats(); };
     openMenu(anchor, html, m => {
       $$('[data-sx]', m).forEach(x => x[x.type === 'range' ? 'oninput' : 'onchange'] = () => {
-        const k = x.dataset.sx; if (x.type === 'checkbox') setTimeout(() => syncAll(what + '.' + k)); X[k] = x.type === 'checkbox' ? x.checked : x.tagName === 'SELECT' && k === 'type' ? x.value : +x.value;
+        const k = x.dataset.sx; if (x.type === 'checkbox') setTimeout(() => syncAll(what + '.' + k)); X[k] = x.type === 'checkbox' ? x.checked : x.tagName === 'SELECT' && (k === 'type' || k === 'mit') ? x.value : +x.value;
         if (x.type === 'range') x.nextElementSibling.textContent = x.value + (x.nextElementSibling.textContent.endsWith('%') ? ' %' : '');
         apply();
       });
@@ -3021,11 +3055,12 @@
   };
   // a workspace with `own` keeps its own indicators, functions and drawings (◻ Čistý graf starts with nothing on);
   // the other workspaces share one set, parked in S.wsShared while an own one is open
-  const OWN_KEYS = ['studies', 'auto', 'range', 'fork', 'ideas', 'bubbles', 'tint', 'drawings', 'tradeMarks', 'look', 'bgImg', 'type', 'renko', 'crosshair', 'legend', 'hideStudies', 'zoom'];
+  const OWN_KEYS = ['studies', 'auto', 'range', 'ob', 'fork', 'ideas', 'bubbles', 'tint', 'drawings', 'tradeMarks', 'look', 'bgImg', 'type', 'renko', 'crosshair', 'legend', 'hideStudies', 'zoom'];
   const snapOwn = () => JSON.parse(JSON.stringify(Object.fromEntries(OWN_KEYS.map(k => [k, k === 'studies' ? studies.filter(x => !x.temp) : S[k]]))));
-  const cleanState = () => ({ studies: [], auto: { ...S.auto, on: false }, range: { ...S.range, on: false }, fork: { ...S.fork, on: false }, ideas: { ...S.ideas, on: false },
+  const cleanState = () => ({ studies: [], auto: { ...S.auto, on: false }, range: { ...S.range, on: false }, ob: { ...S.ob, on: false }, fork: { ...S.fork, on: false }, ideas: { ...S.ideas, on: false },
     bubbles: { ...S.bubbles, on: false }, tint: { ...S.tint, on: false }, drawings: {}, tradeMarks: false });
   function applyOwn(st) {
+    if (!('ob' in st)) S.ob = clone(DEF.ob);          // workspaces saved before v79 must not take the order blocks of the previous one
     for (const k of OWN_KEYS) if (k in st) S[k] = DEF[k] && typeof DEF[k] === 'object' && !Array.isArray(DEF[k]) ? merge(DEF[k], st[k]) : st[k];
     studies = (S.studies || []).map(KS.normalize).filter(Boolean);
   }
@@ -3222,7 +3257,7 @@
     const keys = Object.keys(localStorage).filter(k => k.startsWith(NSK + ':pane'));
     for (const k of keys) { const st = LS.get(k, null); if (st && typeof st === 'object') { patch(st); LS.set(k, st); } }
     eachPane(w => w.NX_reloadState && w.NX_reloadState());
-    toast(`🔁 ${what === 'func' ? '🧩 Funkcie' : what === 'auto' ? '📐 Auto čiary' : what === 'look' ? 'Vzhľad, sviečky a pozadie' : what === 'cop' ? `🔆 Jas sviečok ${src.cop} %` : KS.STUDIES[src.type].name} – použité na všetky grafy vo všetkých plochách (${keys.length + others.length + 1})`);
+    toast(`🔁 ${what === 'func' ? '🧩 Algoritmy' : what === 'auto' ? '📐 Auto čiary' : what === 'look' ? 'Vzhľad, sviečky a pozadie' : what === 'cop' ? `🔆 Jas sviečok ${src.cop} %` : KS.STUDIES[src.type].name} – použité na všetky grafy vo všetkých plochách (${keys.length + others.length + 1})`);
   }
   window.NX_applyAll = applyAll;
   // on / off in 🧩 Funkcie and 🎛 goes to every chart of every workspace (open panes now, the others from their saved state)
@@ -3255,7 +3290,7 @@
   }
   window.NX_syncAll = syncAll;
   // keys an extra chart re-reads from its saved state after 🔁 (NX_reloadState)
-  const CH1_KEYS = ['studies', 'auto', 'range', 'fork', 'ideas', 'bubbles', 'tint', 'tradeMarks', 'look', 'bgImg', 'type', 'renko', 'crosshair', 'legend', 'hideStudies', 'addons'];
+  const CH1_KEYS = ['studies', 'auto', 'range', 'ob', 'fork', 'ideas', 'bubbles', 'tint', 'tradeMarks', 'look', 'bgImg', 'type', 'renko', 'crosshair', 'legend', 'hideStudies', 'addons'];
   window.NX_reloadState = () => { const st = LS.get(KEY, null); if (st) adoptState(st); };
   // two tabs of the app (or a tab left open) used to bring old settings back: each saves its own copy of the chart. Now a
   // tab takes what the other one saved, so its next save carries the newest settings.
@@ -3553,12 +3588,13 @@
         return R('Indikátory', 'st:' + s.uid, def.label(s), s.visible !== false && !S.hideStudies, v => { s.visible = v; if (v && S.hideStudies) setHideStudies(false); studiesChanged(); },
           def.custom ? 3 : def.pattern ? 1 : 1 + (u && u.ms > 12 ? 2 : u && u.ms > 4 ? 1 : 0),
           `${u && Number.isFinite(u.ms) ? u.ms.toFixed(1) + ' ms' : 'vypnutý'}${(s.alpha ?? 100) < 100 ? ` · priehľadnosť ${s.alpha} %` : ''}${s.overlay ? ' · prekrýva graf' : def.pane === true ? ' · vlastný panel' : ' · v grafe'}`, () => studySettings(s)); }),
-      R('Analýza', 'auto', 'Auto trendové čiary a úrovne', S.auto.on, v => toggleAuto(v), 2, S.auto.on && tlR ? `${(tlR.lines || []).filter(x => x.ended == null).length} čiar` : '', () => autoMenu($('#bFunc'))),
+      R('Analýza', 'auto', 'Auto trendové čiary a úrovne', S.auto.on, v => toggleAuto(v), 2, S.auto.on && tlR ? `${(tlR.lines || []).filter(x => x.ended == null).length} čiar` : '', () => autoMenu($('#bAlgos'))),
       R('Analýza', 'major', 'Veľké (major) čiary', S.auto.major, v => { S.auto.major = v; tlKey = ''; computeTL(); autoLayer && autoLayer.update(); }, 2),
-      R('Analýza', 'range', 'Range + BOS', S.range.on, v => { S.range.on = v; stKey = ''; computeStruct(); structLayer && structLayer.update(); }, 2, '', () => structMenu($('#bFunc'), 'range')),
-      R('Analýza', 'fork', 'Vidly (pitchfork)', S.fork.on, v => { S.fork.on = v; stKey = ''; computeStruct(); structLayer && structLayer.update(); }, 1, '', () => structMenu($('#bFunc'), 'fork')),
+      R('Analýza', 'range', 'Range + BOS', S.range.on, v => { S.range.on = v; stKey = ''; computeStruct(); structLayer && structLayer.update(); }, 2, '', () => structMenu($('#bAlgos'), 'range')),
+      R('Analýza', 'ob', 'Order bloky', S.ob.on, v => { S.ob.on = v; stKey = ''; computeStruct(); structLayer && structLayer.update(); }, 1, '', () => structMenu($('#bAlgos'), 'ob')),
+      R('Analýza', 'fork', 'Vidly (pitchfork)', S.fork.on, v => { S.fork.on = v; stKey = ''; computeStruct(); structLayer && structLayer.update(); }, 1, '', () => structMenu($('#bAlgos'), 'fork')),
       R('Analýza', 'ideas', 'Živé nápady (značky v grafe)', S.ideas.on, v => { S.ideas.on = v; tlKey = ''; buildChart(); }, 1, '', () => strategiesDialog()),
-      R('Analýza', 'bubbles', 'Objemové bubliny', S.bubbles.on, v => { S.bubbles.on = v; save(); bubbles && bubbles.update(); }, 2, '', () => flowMenu($('#bFunc'))),
+      R('Analýza', 'bubbles', 'Objemové bubliny', S.bubbles.on, v => { S.bubbles.on = v; save(); bubbles && bubbles.update(); }, 2, '', () => flowMenu($('#bAlgos'))),
       R('Analýza', 'draw', 'Kresby', !draw.hidden, v => { draw.hidden = !v; draw.redraw(); }, dn > 40 ? 2 : 1, `${dn} v tomto grafe`),
       R('Automatika', 'scan', 'Automatický skener', S.scan.every > 0, v => { S.scan.every = v ? 300 : 0; save(); scheduleScan(); }, 2, S.scan.every ? `každých ${Math.round(S.scan.every / 60)} min` : '', () => scanDialog()),
       R('Automatika', 'alerts', 'RSI upozornenia', alertsOn() > 0, v => { (S.alerts || []).forEach(a => { a.on = v; }); save(); scheduleAlerts(); if (v && !(S.alerts || []).length) alertsDialog(); }, alertsOn() > 3 ? 2 : 1, `${alertsOn()} aktívne`, () => alertsDialog()),
@@ -3589,7 +3625,7 @@
   const FUNCS = [
     ['Graf', [['bSymbol', '◆', 'Symbol', 'Vyber trh'], ['bTf', '⏱', 'Timeframe', '1 s až 1 mesiac'], ['bLayout', '▦', 'Rozloženie a plochy', '1–10 grafov, prepínanie plôch'], ['saves', '💾', 'Uloženia', 'Ulož rozloženie pod názvom (s dátumom a časom), načítaj neskôr · Ctrl+S']]],
     ['Kreslenie a text', [['bHideInd', '👁', 'Skryť indikátory', 'Skryje / zobrazí indikátory v tomto grafe · Alt+H'], ['bCandles', '🕯', 'Sviečky', 'Typ grafu, tvar a farby sviečok'], ['bDraw', '✎', 'Kreslenie', 'Čiary, Fibonacci, vzory, tvary'], ['bText', 'T', 'Text', 'Poznámky, pin, tabuľka, obrázok, nápad']]],
-    ['Analýza', [['bInd', 'ƒx', 'Indikátory', 'RSI, MACD, kĺzavé priemery, vzory'], ['bFunc', '🧩', 'Funkcie', 'Čiary, objem, stratégie, pozadie podľa Technicals'], ['lines', '📐', 'Čiary', 'Auto trendové čiary a úrovne'], ['volume', '🫧', 'Objem', 'Bubliny, delta, tok obchodov'], ['strats', '⚡', 'Stratégie nápadov', 'Zapnúť / vypnúť, R:R, stop'], ['bAlgo', '🧠', 'Algo', 'Overené stratégie, test, živé signály'], ['area', '✂', 'Oblasť do učenia', 'Označ sviečky, ktoré už prebehli: štatistika + indikátory v číslach do Chamel Lab'],
+    ['Analýza', [['bInd', 'ƒx', 'Indikátory', 'RSI, MACD, kĺzavé priemery, vzory'], ['bAlgos', '🧩', 'Algoritmy', 'Auto trendové čiary, order bloky, range a BOS, vidly, VWAP alarm'], ['lines', '📐', 'Čiary', 'Auto trendové čiary a úrovne'], ['volume', '🫧', 'Objem', 'Bubliny, delta, tok obchodov'], ['strats', '⚡', 'Stratégie nápadov', 'Zapnúť / vypnúť, R:R, stop'], ['bAlgo', '🧠', 'Algo', 'Overené stratégie, test, živé signály'], ['area', '✂', 'Oblasť do učenia', 'Označ sviečky, ktoré už prebehli: štatistika + indikátory v číslach do Chamel Lab'],
       ['tech', '📊', 'Technicals', 'Súhrn pre všetky timeframy (v Knižnici)'], ['bScan', '🔍', 'Skenovať', 'Hľadá vstupy na trhoch'], ['bFeat', '🎛', 'Prehľad funkcií', 'Všetko, čo je zapnuté – vypni / zapni a pozri, ako zaťažuje graf'], ['alerts', '🔔', 'RSI upozornenia', 'Napr. RSI 80 / 20 na 1 minúte'], ['bReplay', '⏯', 'Replay', 'Tréning na histórii'], ['elec', '🔌', 'Electricals', 'Štatistiky: čo sa stalo pri akej hodnote indikátorov']]],
     ['Chamel', [['nexus', '◆', 'Chamel', 'Nástenka (poznámky, úlohy, nápady), uloženia, knižnica']]],
     ['Komunikácia', [['bChat', '💬', 'Chat', 'Tím, nápady, otázky pre Clauda'], ['news', '📰', 'Správy', 'Novinky, kalendár, odkazy (v okne chatu)']]],
@@ -3613,8 +3649,8 @@
         if (id === 'script') return NEXUS.openApp('script');
         if (id === 'ticket') return NEXUS.toggleTicket();
         if (id === 'styles') return stylesDialog();
-        if (id === 'lines') return autoMenu($('#bFunc'));
-        if (id === 'volume') return flowMenu($('#bFunc'));
+        if (id === 'lines') return autoMenu($('#bAlgos'));
+        if (id === 'volume') return flowMenu($('#bAlgos'));
         if (id === 'strats') return strategiesDialog();
         if (id === 'tech') { LIB.close(); return openTech(); }
         if (id === 'news') return toggleNews(true);

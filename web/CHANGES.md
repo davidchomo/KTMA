@@ -2,7 +2,11 @@
 
 One entry per version; keep it short and non-technical. The version's commit is the way back ("go back to version N").
 
-## Version 78 – 17 December 2026
+## Version 79 – 17 December 2026
+- New button „Algoritmy“ in the tools of every chart: auto trend lines, order blocks, range and BOS, pitchfork and the VWAP alarm, each with an on / off switch; click on a row = its settings.
+- New: order blocks (method of the LuxAlgo Order Block Detector, our own code): zones at volume peaks, blue ▲ in an uptrend, red ▼ in a downtrend, they disappear when price breaks them.
+
+## Version 78 – 17 December 2026 (commit aa3792c)
 - New VWAP Lab in the diamond menu (gold): live chart from 1 s to 5 m with VWAP, how long price has not touched it, buying / selling pressure for 10 s / 1 min / 3 min.
 - VWAP alarm: sound, Windows notification and a mark on the charts when price touches VWAP after a long break (30 min – 3 h, you choose). It rings while you are on the normal charts too. It turns on at the first visit to the Lab.
 - Log of every touch, day and night, filled with the last 90 days, with statistics of what price did next.

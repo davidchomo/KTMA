@@ -54,5 +54,41 @@ const ST = (() => {
     return out;
   }
 
-  return { ranges, forks };
+  // Order blocks on volume peaks – our own implementation of the method LuxAlgo describes for its "Order Block Detector":
+  // a candle whose volume is the highest of `len` bars on both sides is a block; after a swing low (uptrend) it is bullish and
+  // its zone is the lower half of the candle, after a swing high bearish and the upper half. The peak is known only `len` bars
+  // later (`conf`). A block ends when price goes through it: mit 'wick' = the wick, 'close' = the close.
+  // res: the first return to the block – 1 = price then moved `atrR` × ATR away from it first, -1 = through it first.
+  function orderBlocks(D, o = {}) {
+    const O = { len: 5, mit: 'wick', atrR: 1.5, ...o }, { o: op, h, l, c, v } = D, n = c.length, L = O.len, atr = KS.atr(D, 14), out = [];
+    let trend = 0, live = [];
+    for (let i = 2 * L; i < n; i++) {
+      for (const b of live) {
+        const thru = O.mit === 'close' ? (b.dir > 0 ? c[i] < b.bot : c[i] > b.top) : (b.dir > 0 ? l[i] < b.bot : h[i] > b.top);
+        if (!b.away) b.away = b.dir > 0 ? l[i] > b.top : h[i] < b.bot;
+        else if (b.dir > 0 ? l[i] <= b.top : h[i] >= b.bot) { b.tests++; b.away = false; if (b.ret === null) b.ret = i; }
+        if (thru) b.ended = i;
+      }
+      if (live.some(b => b.ended !== null)) live = live.filter(b => b.ended === null);
+      const p = i - L;
+      let hi = -Infinity, lo = Infinity, peak = v[p] > 0;
+      for (let j = p + 1; j <= i; j++) { if (h[j] > hi) hi = h[j]; if (l[j] < lo) lo = l[j]; if (v[j] >= v[p]) peak = false; }
+      if (h[p] > hi) trend = -1; else if (l[p] < lo) trend = 1;
+      if (!peak || !trend) continue;
+      for (let j = p - L; j < p; j++) if (v[j] > v[p]) { peak = false; break; }
+      if (!peak) continue;
+      const mid = (h[p] + l[p]) / 2, b = { i: p, conf: i, dir: trend, top: trend > 0 ? mid : h[p], bot: trend > 0 ? l[p] : mid, ended: null, tests: 0, ret: null, res: null, away: false };
+      if (b.top <= b.bot || (b.dir > 0 ? (O.mit === 'close' ? c.slice(p + 1, i + 1).some(x => x < b.bot) : lo < b.bot) : (O.mit === 'close' ? c.slice(p + 1, i + 1).some(x => x > b.top) : hi > b.top))) continue;   // already broken before it was known
+      b.away = b.dir > 0 ? l[i] > b.top : h[i] < b.bot;
+      live.push(b); out.push(b);
+    }
+    for (const b of out) {
+      if (b.ret === null || b.ret + 1 >= n) continue;
+      const e = op ? op[b.ret + 1] : c[b.ret], R = O.atrR * atr[b.ret];
+      for (let j = b.ret + 1; j < n; j++) { const good = b.dir > 0 ? h[j] >= e + R : l[j] <= e - R, bad = b.dir > 0 ? l[j] <= e - R : h[j] >= e + R; if (good || bad) { b.res = bad ? -1 : 1; break; } }
+    }
+    return out;
+  }
+
+  return { orderBlocks, ranges, forks };
 })();
