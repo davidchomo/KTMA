@@ -2,7 +2,11 @@
 
 One entry per version; keep it short and non-technical. The version's commit is the way back ("go back to version N").
 
-## Version 84 – 17 December 2026
+## Version 85 – 17 December 2026
+- Settings, menus and the colour picker of a small chart can be moved over the whole screen (before they were closed inside that chart). The settings window says in its title which chart it belongs to.
+- Menus of charts in the lower row open upwards instead of being squeezed.
+
+## Version 84 – 17 December 2026 (commit fb3052d)
 - ⟳ Refresh button next to the tools, also for full screen (after the reload the first click brings the full screen back). A green dot on it = a newer version is ready.
 - 💾 Save button next to it: save all settings under your own name (colours, background, charts, workspaces, presets, indicators, algorithms, drawings). Click a save: load all, load only colours and look, overwrite, rename, download as a file, delete. Load from a file too.
 - Automatic backups (⏱): at the first start of each new version and before a save is loaded; the newest three are kept.

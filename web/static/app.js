@@ -1284,7 +1284,7 @@
   }
   {
     let idleAt = Date.now();
-    ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchstart'].forEach(t => window.addEventListener(t, () => { idleAt = Date.now(); }, { capture: true, passive: true }));
+    ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchstart'].forEach(t => [window, UI.layer].filter(Boolean).forEach(w => w.addEventListener(t, () => { idleAt = Date.now(); }, { capture: true, passive: true })));
     setInterval(() => {
       if (Date.now() - idleAt < 93000 || dialogOpen()) return;   // 1 min 33 s
       idleAt = Date.now();
@@ -1292,7 +1292,7 @@
       if (!EMBED) { if (S.cbar) toggleBar(false); }
       else if (S.toolbar !== 'hidden') { S.lastToolbar = S.toolbar; S.toolbar = 'hidden'; save(); applyToolbar(); }
       if (S.legendOpen) { S.legendOpen = false; save(); legendRows(); showOHLC(); }                                // the open indicator list folds too
-      const dd = $('.dd'); if (dd && (dd.classList.contains('ind') || !dd.classList.contains('moved'))) closeMenu();   // a menu the user moved aside stays, the indicator menu never
+      const dd = UI.menu(); if (dd && (dd.classList.contains('ind') || !dd.classList.contains('moved'))) closeMenu();   // a menu the user moved aside stays, the indicator menu never
     }, 3000);
   }
   if (window.ResizeObserver) { let ovT = null; new ResizeObserver(() => { clearTimeout(ovT); ovT = setTimeout(paintOvGrips, 80); }).observe(el); }
@@ -1735,7 +1735,7 @@
     const rng = (k, min, max, unit) => `<span class="op" style="width:300px"><input type="range" min="${min}" max="${max}" data-cs="${k}" value="${Math.min(max, L.candle[k])}"><input type="number" class="cs-n" min="${CS_LIM[k][0]}" max="${CS_LIM[k][1]}" data-csn="${k}" value="${L.candle[k]}"><b>${unit}</b></span>`;
     const set = (path, v) => { const ks = path.split('.'); let o = S; while (ks.length > 1) o = o[ks.shift()]; o[ks[0]] = v; };
     const paint = () => {
-      const d = openDialog(`<div class="dlg-h"><span>Nastavenia grafu</span><button class="ib" data-x>✕</button></div><div class="dlg-b">
+      const d = openDialog(`<div class="dlg-h"><span>Nastavenia grafu</span><small class="dlg-of">${esc(sym().name || S.symbol)} · ${S.tf}</small><button class="ib" data-x>✕</button></div><div class="dlg-b">
         <div class="tabs">${[['bars', 'Sviečky'], ['canvas', 'Plátno'], ['legend', 'Legenda'], ['scale', 'Mierka'], ['cross', 'Kurzor'], ['size', '🔎 Veľkosť textu'], ['panel', 'Panel'], ['styles', '🖼 Štýly a pozadia'], ['lang', '🌐 Jazyk / Language'], ['data', 'Dáta']].map(([k, n]) => `<span class="tab ${tab === k ? 'on' : ''}" data-tab="${k}">${n}</span>`).join('')}</div>${body()}</div>
         <div class="dlg-f"><button class="btn" data-defmenu>Predvolené ▾</button><button class="btn" data-allc title="Sviečky, farby, pozadie, mriežka, kurzor, legenda a typ grafu aj vo všetkých ostatných grafoch a plochách">🔁 Na všetky grafy</button><span class="grow"></span><button class="btn pri" data-x>Hotovo</button></div>`, null, 'wide');
       $$('[data-tab]', d).forEach(x => x.onclick = () => { if (x.dataset.tab === 'styles') { closeDialog(); stylesDialog(); return; } tab = x.dataset.tab; paint(); });
@@ -3465,7 +3465,7 @@
     const add = confirm(`Nastavenia ${KS.STUDIES[s.type].name} použiť vo všetkých grafoch.\n\nOK = pridať ${KS.STUDIES[s.type].name} aj do grafov, kde ešte nie je\nZrušiť = iba tam, kde už je`);
     applyAll('study', studyStyle(s), add);
   }
-  document.addEventListener('click', e => { if (e.target.closest('[data-allc]')) applyAll('look', lookNow()); });
+  [document, UI.layer].filter(Boolean).forEach(t => t.addEventListener('click', e => { if (e.target.closest('[data-allc]') && (UI.layer || !e.target.closest('.pane-layer'))) applyAll('look', lookNow()); }));   // a small chart's window sends its own look
 
   // ---- ⏱ floating timeframe badge with the countdown to the bar close (each chart has its own; drag = move, click = timeframe menu)
   const tfB = () => S.tfBadge = { on: true, x: null, y: null, size: 100, ...(S.tfBadge || {}) };
@@ -4447,7 +4447,7 @@
     a.style.cssText = `position:fixed;left:${ev.clientX}px;top:${ev.clientY}px;width:1px;height:1px;pointer-events:none`;
     const m = openMenu(a, html, bind, { cls: 'ctx' });
     // always the full height: near the bottom edge the menu opens upwards
-    if (m) { const z = UI.textZ() / 100; m.style.maxHeight = (innerHeight - 12) / z + 'px'; m.style.top = Math.max(6, Math.min(ev.clientY, innerHeight - m.getBoundingClientRect().height - 6)) / z + 'px'; }
+    if (m) { const z = UI.textZ() / 100; m.style.maxHeight = (UI.hostH() - 12) / z + 'px'; m.style.top = Math.max(6, Math.min(UI.hostPt(ev).y, UI.hostH() - m.getBoundingClientRect().height - 6)) / z + 'px'; }
   }
   const item = (k, ic, name, key) => `<div class="it" data-c="${k}"><span class="ic">${ic}</span><span class="grow">${name}</span>${key ? `<span class="key">${key}</span>` : ''}</div>`;
   const bindItems = (m, acts) => $$('[data-c]', m).forEach(x => x.onclick = () => { closeMenu(); const f = acts[x.dataset.c]; if (f) f(x); });
@@ -4652,7 +4652,7 @@
   }
   {       // a plain click on the time (dragging it still stretches the chart)
     let p = null;
-    el.addEventListener('pointerdown', e => { p = e.button === 0 && chart && !draw.mode && !$('.dd') && !paneAt(e.clientY - el.getBoundingClientRect().top) && e.clientX - el.getBoundingClientRect().left < chart.paneSize(mainIdx).width ? [e.clientX, e.clientY] : null; }, true);
+    el.addEventListener('pointerdown', e => { p = e.button === 0 && chart && !draw.mode && !UI.menu() && !paneAt(e.clientY - el.getBoundingClientRect().top) && e.clientX - el.getBoundingClientRect().left < chart.paneSize(mainIdx).width ? [e.clientX, e.clientY] : null; }, true);
     el.addEventListener('pointerup', e => { const q = p; p = null; if (q && Math.hypot(e.clientX - q[0], e.clientY - q[1]) < 4) { const ev = { clientX: e.clientX, clientY: e.clientY }; setTimeout(() => timeMenu(ev), 0); } }, true);
   }
   el.addEventListener('contextmenu', e => {
@@ -4883,7 +4883,7 @@
   document.addEventListener('keydown', e => {
     const typing = e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
     if (e.key === 'Escape' && pickReq) { pickReq.done(null); return; }
-    if (e.key === 'Escape') { if ($('#pop').classList.contains('open')) { closePop(); return; } if (dialogOpen()) { cancelDialog(); return; } if ($('.dd')) { closeMenu(); return; } if (techEl.classList.contains('open')) { closeTech(); return; } closeMenu(); if (replayPick) { stopPick(); return; } }
+    if (e.key === 'Escape') { if ($('#pop').classList.contains('open')) { closePop(); return; } if (dialogOpen()) { cancelDialog(); return; } if (UI.menu()) { closeMenu(); return; } if (techEl.classList.contains('open')) { closeTech(); return; } closeMenu(); if (replayPick) { stopPick(); return; } }
     if (dialogOpen()) return;
     if ((e.ctrlKey || e.metaKey) && !typing && !e.altKey && (e.code === 'KeyZ' || e.code === 'KeyY')) { e.preventDefault(); stepHist(e.code === 'KeyY' || e.shiftKey ? 1 : -1); return; }
     if ((e.ctrlKey || e.metaKey) && !e.altKey && !EMBED && e.code === 'KeyS') { e.preventDefault(); NEXUS.openApp('saves'); setTimeout(() => { const i = $('#svName'); if (i) i.focus(); }, 50); return; }

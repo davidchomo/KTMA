@@ -1,8 +1,25 @@
 // Small shared UI helpers: storage, escaping, dropdown menus, dialogs and the TradingView-like colour popover.
 
 const UI = (() => {
-  const $ = (s, root) => (root || document).querySelector(s);
-  const $$ = (s, root) => [...(root || document).querySelectorAll(s)];
+  // v85: an extra chart is a small page inside the main one (?embed=…). Its menus, windows and the colour picker are put into a
+  // layer of the MAIN page, so they can be moved over the whole screen; the code that drives them stays in the small page.
+  // HW / HD = window and document where menus live, layer = that element (null on the main page), rectOf = a place in HW.
+  let HW = window, HD = document, layer = null;
+  const gone = new AbortController();
+  try {
+    if (window !== window.parent && new URLSearchParams(location.search).get('embed') && window.parent.document.body) {
+      HW = window.parent; HD = HW.document;
+      ['#modal', '#pop'].forEach(s => { const x = document.querySelector(s); if (x) x.remove(); });
+      layer = HD.createElement('div'); layer.className = 'pane-layer no-chart'; layer.innerHTML = '<div id="pop"></div><div id="modal"></div>';
+      HD.body.appendChild(layer);
+      window.addEventListener('pagehide', () => { gone.abort(); layer.remove(); });
+    }
+  } catch (e) { HW = window; HD = document; layer = null; }
+  const onHost = (t, fn, cap) => { document.addEventListener(t, fn, cap); if (layer) HD.addEventListener(t, fn, { capture: !!cap, signal: gone.signal }); };
+  const hostPt = e => { if (!layer) return { x: e.clientX, y: e.clientY }; const f = window.frameElement.getBoundingClientRect(); return { x: e.clientX + f.left, y: e.clientY + f.top }; };
+  const rectOf = el => { const r = el.getBoundingClientRect(); if (!layer || el.ownerDocument === HD) return r; const f = window.frameElement.getBoundingClientRect(); return new DOMRect(r.left + f.left, r.top + f.top, r.width, r.height); };
+  const $ = (s, root) => (root || document).querySelector(s) || (!root && layer ? layer.querySelector(s) : null);
+  const $$ = (s, root) => [...(root || document).querySelectorAll(s), ...(!root && layer ? layer.querySelectorAll(s) : [])];
   const esc = x => String(x ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const LS = {
     get(k, d = null) { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v === null ? d : v; } catch (e) { return d; } },
@@ -25,7 +42,7 @@ const UI = (() => {
   // v83: one text size for all menus and setting windows (not the charts); kept in this browser, read by every chart
   const TZ_KEY = 'nx-textz', textZ = () => { const v = +LS.get(TZ_KEY, 100); return v >= 80 && v <= 200 ? v : 100; };
   const setTextZ = v => LS.set(TZ_KEY, v);
-  const zoomEl = el => { const z = textZ() / 100; el.style.zoom = z === 1 ? '' : z; el.style.maxWidth = ''; if (z !== 1 && el.getBoundingClientRect().width > innerWidth - 12) el.style.maxWidth = (innerWidth - 12) / z + 'px'; return z; };
+  const zoomEl = el => { const z = textZ() / 100; el.style.zoom = z === 1 ? '' : z; el.style.maxWidth = ''; if (z !== 1 && el.getBoundingClientRect().width > HW.innerWidth - 12) el.style.maxWidth = (HW.innerWidth - 12) / z + 'px'; return z; };
   let menuEl = null, menuAnchor = null, menuPin = false;
   const MENU_KEY = 'nx-menupos', menuMem = window === window.top ? LS.get(MENU_KEY, {}) : {};   // extra charts (iframes): only until reload
   function closeMenu() { menuPin = false; if (menuEl) { menuEl.remove(); menuEl = null; } if (menuAnchor) menuAnchor.classList.remove('open'); menuAnchor = null; }
@@ -35,7 +52,7 @@ const UI = (() => {
     menuEl = document.createElement('div');
     menuEl.className = 'dd ' + (opts.cls || '');
     menuEl.innerHTML = html;
-    document.body.appendChild(menuEl);
+    (layer || document.body).appendChild(menuEl);
     menuAnchor = anchor;
     anchor.classList.add('open');
     if (opts.cls !== 'ctx') movable(menuEl, anchor, opts);
@@ -45,9 +62,9 @@ const UI = (() => {
   }
   function moveMenu(el, x, y) {
     const z = zoomEl(el), w = el.getBoundingClientRect().width;
-    x = Math.max(60 - w, Math.min(innerWidth - 60, x)); y = Math.max(0, Math.min(innerHeight - 30, y));
+    x = Math.max(60 - w, Math.min(HW.innerWidth - 60, x)); y = Math.max(0, Math.min(HW.innerHeight - 30, y));
     el.style.left = x / z + 'px'; el.style.top = y / z + 'px';
-    el.style.maxHeight = Math.max(160, innerHeight - y - 6) / z + 'px';
+    el.style.maxHeight = Math.max(160, HW.innerHeight - y - 6) / z + 'px';
   }
   function movable(el, anchor, opts) {
     const key = anchor.id ? (opts.cls || '') + ':' + anchor.id : null;      // menus without a fixed button are not remembered
@@ -80,9 +97,9 @@ const UI = (() => {
     grip.querySelector('.dd-rst').onclick = back;
     grip.querySelector('.dd-x').onclick = () => closeMenu();
   }
-  window.addEventListener('resize', () => { if (menuEl && menuPin) { const r = menuEl.getBoundingClientRect(); moveMenu(menuEl, r.left, r.top); } });
+  HW.addEventListener('resize', () => { if (menuEl && menuPin) { const r = menuEl.getBoundingClientRect(); moveMenu(menuEl, r.left, r.top); } }, { signal: gone.signal });
   function place(el, anchor, side) {
-    const a = anchor.getBoundingClientRect(), W = innerWidth, Hh = innerHeight, z = zoomEl(el);
+    const a = rectOf(anchor), W = HW.innerWidth, Hh = HW.innerHeight, z = zoomEl(el);
     el.style.maxHeight = '';
     const w = () => el.getBoundingClientRect().width, h = () => el.getBoundingClientRect().height, px = v => v / z + 'px';
     if (side === 'right') {
@@ -95,11 +112,13 @@ const UI = (() => {
       el.style.top = px(Math.max(6, a.top - h() - 4));
     } else {
       el.style.left = px(Math.max(6, Math.min(a.left, W - w() - 6)));
-      el.style.top = px(a.bottom + 4);
-      el.style.maxHeight = px(Hh - a.bottom - 12);
+      const low = Hh - a.bottom - 12 < 340 && h() > Hh - a.bottom - 12;      // a chart in the lower row: the menu moves up instead of being squeezed
+      if (low) el.style.maxHeight = px(Hh - 12);
+      el.style.top = px(low ? Math.max(6, Hh - h() - 6) : a.bottom + 4);
+      if (!low) el.style.maxHeight = px(Hh - a.bottom - 12);
     }
   }
-  document.addEventListener('mousedown', e => {
+  onHost('mousedown', e => {
     if (menuEl && !menuPin && !menuEl.contains(e.target) && !(menuAnchor && menuAnchor.contains(e.target)) && !e.target.closest('#pop')) closeMenu();
   }, true);
 
@@ -123,10 +142,10 @@ const UI = (() => {
     const st = LS.get(key, {}), zf = () => (st.zoom || 100) * textZ() / 10000;      // own A− / A+ of this window × the size for all
     const apply = () => {
       d.classList.toggle('max', !!st.max);
-      d.style.zoom = zf() === 1 ? '' : zf(); d.style.maxWidth = zf() === 1 ? '' : innerWidth * 0.98 / zf() + 'px'; d.style.maxHeight = zf() === 1 ? '' : innerHeight * 0.92 / zf() + 'px';
+      d.style.zoom = zf() === 1 ? '' : zf(); d.style.maxWidth = zf() === 1 ? '' : HW.innerWidth * 0.98 / zf() + 'px'; d.style.maxHeight = zf() === 1 ? '' : HW.innerHeight * 0.92 / zf() + 'px';
       if (st.max) { d.style.left = d.style.top = d.style.width = d.style.height = ''; d.style.position = ''; return; }
       if (st.w) { d.style.width = st.w + 'px'; d.style.height = st.h + 'px'; d.style.maxHeight = 'none'; }
-      if (st.x !== undefined) { d.style.position = 'fixed'; d.style.left = Math.max(0, Math.min(innerWidth - 120, st.x)) + 'px'; d.style.top = Math.max(0, Math.min(innerHeight - 40, st.y)) + 'px'; }
+      if (st.x !== undefined) { d.style.position = 'fixed'; d.style.left = Math.max(0, Math.min(HW.innerWidth - 120, st.x)) + 'px'; d.style.top = Math.max(0, Math.min(HW.innerHeight - 40, st.y)) + 'px'; }
     };
     const store = () => LS.set(key, st);
     const close = head.querySelector('[data-x], [data-cancel]');
@@ -167,8 +186,8 @@ const UI = (() => {
         const move = ev => {
           const dx = ev.clientX - x0, dy = ev.clientY - y0;
           let x = r.left, y = r.top, w = r.width, hh = r.height;
-          if (dir.includes('e')) w = Math.max(260, Math.min(innerWidth - r.left, r.width + dx));
-          if (dir.includes('s')) hh = Math.max(100, Math.min(innerHeight - r.top, r.height + dy));
+          if (dir.includes('e')) w = Math.max(260, Math.min(HW.innerWidth - r.left, r.width + dx));
+          if (dir.includes('s')) hh = Math.max(100, Math.min(HW.innerHeight - r.top, r.height + dy));
           if (dir.includes('w')) { w = Math.max(260, Math.min(r.right, r.width - dx)); x = r.right - w; }
           if (dir.includes('n')) { hh = Math.max(100, Math.min(r.bottom, r.height - dy)); y = r.bottom - hh; }
           onMove({ x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(hh) });
@@ -185,7 +204,7 @@ const UI = (() => {
   // ---- colour popover: palette, own colours, opacity, thickness, line style -------------------
   let popClose = null, popAnchor = null;
   function closePop() { const p = $('#pop'); if (!p) return; p.classList.remove('open'); p.innerHTML = ''; popAnchor = null; if (popClose) { const f = popClose; popClose = null; f(); } }
-  document.addEventListener('mousedown', e => {
+  onHost('mousedown', e => {
     const p = $('#pop');
     if (p && p.classList.contains('open') && !p.contains(e.target) && !e.target.closest('.sw')) closePop();
   }, true);
@@ -218,9 +237,9 @@ const UI = (() => {
     };
     paint();
     pop.classList.add('open');
-    const z = zoomEl(pop), a = anchor.getBoundingClientRect(), { width: w, height: h } = pop.getBoundingClientRect();
-    pop.style.left = Math.max(8, Math.min(a.left, innerWidth - w - 8)) / z + 'px';
-    pop.style.top = Math.max(8, a.bottom + 4 + h > innerHeight - 8 ? a.top - h - 4 : a.bottom + 4) / z + 'px';
+    const z = zoomEl(pop), a = rectOf(anchor), { width: w, height: h } = pop.getBoundingClientRect();
+    pop.style.left = Math.max(8, Math.min(a.left, HW.innerWidth - w - 8)) / z + 'px';
+    pop.style.top = Math.max(8, a.bottom + 4 + h > HW.innerHeight - 8 ? a.top - h - 4 : a.bottom + 4) / z + 'px';
     popClose = () => { const b = anchor.querySelector('b'); if (b) b.style.background = rgba(st[K.color], st[K.opacity]); };
   }
   const swatch = (id, color, opacity) => `<button class="sw" data-sw="${id}" title="Farba a priehľadnosť"><i class="chk"><b style="background:${rgba(color, opacity ?? 100)}"></b></i></button>`;
@@ -267,6 +286,12 @@ const UI = (() => {
     f.appendChild(m); paint();
     const nm = m.querySelector('[data-ppname]'); if (nm && !(preAll()[sc] || []).length) setTimeout(() => nm.focus(), 30);
   }
-  return { textZ, setTextZ, presetBlock, bindPresetBlock, presetPanel, $, $$, esc, LS, PALETTE, openMenu, closeMenu, place, openDialog, closeDialog, cancelDialog, dialogOpen, edges,
+  // Esc pressed anywhere on the main page also closes what a small chart has open
+  if (layer) HD.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    if ($('#pop').classList.contains('open')) closePop(); else if (dialogOpen()) cancelDialog(); else if (menuEl) closeMenu(); else return;
+    e.preventDefault(); e.stopImmediatePropagation();
+  }, { capture: true, signal: gone.signal });
+  return { layer, hostPt, hostH: () => HW.innerHeight, menu: () => menuEl, textZ, setTextZ, presetBlock, bindPresetBlock, presetPanel, $, $$, esc, LS, PALETTE, openMenu, closeMenu, place, openDialog, closeDialog, cancelDialog, dialogOpen, edges,
            colorPopover, closePop, swatch, opts, toast, rgba };
 })();

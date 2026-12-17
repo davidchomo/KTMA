@@ -1343,3 +1343,6 @@ body.tb-top:not(.embed) #toolbar, body.tb-bottom:not(.embed) #toolbar { position
 .dd.ctx select { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 3px 5px; max-width: 190px; }
 
 .dd.sv-menu { width: 320px; } .sv-menu .it .grow { white-space: nowrap; }
+
+/* v85: which chart a settings window belongs to */
+.dlg-h > .dlg-of { font-size: 12px; font-weight: 500; color: var(--muted); margin-right: 8px; white-space: nowrap; }
