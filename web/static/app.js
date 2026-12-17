@@ -32,7 +32,7 @@
             scaleColor: '', scaleOp: 100, scaleEdge: true, timeColor: '', timeOp: 100, timeLine: false, scale: 0, scaleNum: '', invert: false, lastLine: true, liveW: 2, liveStyle: 0, rightOffset: 8,
             bgType: 'solid', bg2: '#0f121a', gridV: { on: true, color: '#1f2433', opacity: 100, style: 0 }, gridH: { on: true, color: '#1f2433', opacity: 100, style: 0 },
             sepColor: '#2a2e39', scaleLine: '#2a2e39', fontSize: 11, font: 'system', marginTop: 8, marginBottom: 8,
-            candle: { preset: 'std', body: 80, wick: 1, radius: 0, spacing: 6, lock: false }, bright: 100 },
+            candle: { preset: 'std', body: 80, wick: 1, radius: 0, spacing: 6 }, bright: 100 },
     bubbles: { on: false, group: 0, minPct: 70, scale: 100, opacity: 70, style: 'pie', labels: true },
     wsPresets: [],
     panel: { topZ: 100, w: 118, h: 30, fs: 13, font: 'system', bg: '#1e222d', text: '#d1d4dc', accent: '#2962ff', show: 'both', opacity: 100 },
@@ -91,6 +91,9 @@
     }
     if (!EMBED) { if ((S.panel || {}).startHidden !== false) S.cbar = false; if (S.toolbar === 'hidden') S.toolbar = S.lastToolbar && S.lastToolbar !== 'hidden' ? S.lastToolbar : 'top'; }
     else if (((EMBED ? (LS.get(NSK, {}) || {}).panel : S.panel) || {}).startHidden !== false && S.toolbar !== 'hidden') { S.lastToolbar = S.toolbar; S.toolbar = 'hidden'; }
+    // v92: the candle width experiments of v89–v91 are gone – what they left in saved charts is cleaned (a locked width goes back to the normal one)
+    const tidy = o => { const c = o && o.look && o.look.candle; if (!c) return; if (c.lock) { c.spacing = 6; if (o.zoom) o.zoom = { ...o.zoom, bs: 6 }; } delete c.lock; if (c.body > 100) c.body = 100; if (o.zoom) delete o.zoom.side; };
+    tidy(S); (S.workspaces || []).forEach(w => tidy(w.own));
     S.legendOpen = false;
     if (S.tfBadge && !S.tfBadge.pin) S.tfBadge.x = S.tfBadge.y = null;     // a dragged timeframe + countdown label goes back to the bottom right corner; a corner picked in its settings stays
   }
@@ -367,67 +370,13 @@
 
   // ---- candles drawn by us: body width, wick width, rounded corners (presets slim, chunky, expanded…) ------
   // limits of the size settings: spacing = the width of one candle slot in px (the main thickness), body = % of it
-  const CS_LIM = { spacing: [1, 600], body: [5, 300], wick: [1, 60], radius: [0, 50] };
+  const CS_LIM = { spacing: [1, 600], body: [5, 100], wick: [1, 60], radius: [0, 50] };
   function candleSize(k, v) {
     const CS = S.look.candle, [lo, hi] = CS_LIM[k]; if (!Number.isFinite(v)) return;
     CS[k] = Math.round(Math.max(lo, Math.min(hi, v)) * 10) / 10; CS.preset = '';
-    if (k === 'spacing') { sideHold(); setSpacing(CS.spacing); setLock(true); } else if (main) main.applyOptions({ [k]: CS[k] });
+    if (k === 'spacing') { if (chart) chart.timeScale().applyOptions({ barSpacing: CS.spacing }); } else if (main) main.applyOptions({ [k]: CS[k] });
     save();
   }
-  // v90: the empty space on the right stays the same in PIXELS (the library counts it in bars: 8 bars × 60 px pushed the candles out of a
-  // small chart), so the newest candle stays where it was and the candles grow to the left
-  const gapBars = bs => S.look.rightOffset * Math.min(1, 8 / Math.max(1, bs || 6));
-  function setSpacing(bs) {
-    if (!chart) return;
-    const ts = chart.timeScale(), old = ts.options().barSpacing, pos = ts.scrollPosition();      // measured to the middle of the newest candle, so half of the growth is added
-    ts.applyOptions(pos > 0 ? { barSpacing: bs, rightOffset: Math.max(0, pos * old + (bs - old) / 2) / bs } : { barSpacing: bs });
-  }
-  // v91: 🔒 locked width (look.candle.lock, per chart; switched on by setting a width): nothing but the width setting changes the candles.
-  // The wheel then zooms only the prices around the mouse, Shift + wheel or dragging moves through time.
-  const locked = () => !!S.look.candle.lock;
-  const scaleOpts = () => ({ axisPressedMouseMove: { time: !locked(), price: true }, mouseWheel: !locked() && !pageScroll(), pinch: !locked(), axisDoubleClickReset: { time: !locked(), price: true } });
-  function setLock(on, take) {                    // take = the checkbox: lock the width as it is now (the library applies a new spacing only in the next frame)
-    const CS = S.look.candle, was = !!CS.lock; CS.lock = on;
-    if (on && chart && take) { if (!was) { const bs = chart.timeScale().options().barSpacing; if (Math.abs(bs - CS.spacing) > 0.05) CS.spacing = Math.round(bs * 10) / 10; } }
-    if (chart && !view.replay) chart.applyOptions({ handleScale: scaleOpts() });
-    $$('[data-lockw]').forEach(x => { x.checked = on; });
-    if (on !== was) { save(); toast(on ? '🔒 Šírka sviečok zamknutá · koliesko zoomuje iba ceny, Shift + koliesko posúva čas' : '🔓 Šírka odomknutá · koliesko znova mení šírku sviečok', 4000); }
-  }
-  // whatever else changed the spacing (reset, a jump to a signal, a resized chart) is put back
-  function keepWidth() { if (!chart || !locked()) return; const bs = chart.timeScale().options().barSpacing, w = S.look.candle.spacing; if (Math.abs(bs - w) > 0.05) setSpacing(w); }
-  function priceWheel(e) {
-    const ts = chart.timeScale(), side = e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY);
-    if (side) { ts.scrollToPosition(ts.scrollPosition() + (e.deltaY || e.deltaX) / ts.options().barSpacing, false); return; }
-    const ps = main.priceScale(), r = ps.getVisibleRange(); if (!r || !(r.to > r.from)) return;
-    const f = Math.exp(Math.max(-240, Math.min(240, e.deltaY)) * 0.0011), at = S.look.scale > 1 ? null : main.coordinateToPrice(e.clientY - $('#chart').getBoundingClientRect().top - mainTop()), log = S.look.scale === 1 && r.from > 0;
-    const A = log ? Math.log : x => x, Z = log ? Math.exp : x => x, a = A(r.from), b = A(r.to), p = at !== null && at > r.from && at < r.to ? A(at) : (a + b) / 2;
-    const from = Z(p - (p - a) * f), to = Z(p + (b - p) * f), c = disp.length ? Math.abs(disp[disp.length - 1].close) : 1;
-    if (S.look.scale < 2 && (to - from < c * 1e-5 || to - from > c * 4)) return;
-    if (!sideOf()) sideHold();
-    ps.setVisibleRange({ from, to }); sideKeep(); zoomSave();
-  }
-  // v89: a new candle width keeps the price scale: its range is held in S.zoom.side (per chart, until the scale goes back to automatic –
-  // double click, menu – or the symbol / timeframe / scale mode changes). When the price runs out, the range moves, its height stays.
-  let sideIn = true;
-  const sideOf = () => { const z = S.zoom && S.zoom.side; return z && z.s === S.symbol && z.tf === S.tf && z.m === S.look.scale ? z : null; };
-  function sideHold() {
-    if (!chart || !main || view.replay) return;
-    const ps = main.priceScale(), r = ps.getVisibleRange(); if (!r || !(r.to > r.from)) return;
-    S.zoom = { ...(S.zoom || {}), side: { s: S.symbol, tf: S.tf, m: S.look.scale, from: r.from, to: r.to } }; ps.setVisibleRange(r); sideIn = true;
-  }
-  function sideKeep(restore) {
-    if (!chart || !main || !S.zoom || !S.zoom.side) return false;
-    const z = sideOf(), ps = main.priceScale();
-    if (!z || (!restore && ps.options().autoScale)) { delete S.zoom.side; return false; }
-    if (restore) ps.setVisibleRange({ from: z.from, to: z.to });
-    let moved = false;
-    if (!restore) { const r = ps.getVisibleRange(); if (r) { moved = Math.abs(r.from - z.from) + Math.abs(r.to - z.to) > (r.to - r.from) * 1e-6; z.from = r.from; z.to = r.to; } }
-    const n = disp.length, vr = chart.timeScale().getVisibleLogicalRange(); if (!n || S.look.scale > 1 || view.replay || (vr && vr.to < n - 2)) return true;
-    const c = disp[n - 1].close, h = z.to - z.from, inside = c > z.from + h * 0.02 && c < z.to - h * 0.02;
-    if (!inside && ((sideIn && !moved) || restore)) { z.from = c - h / 2; z.to = c + h / 2; ps.setVisibleRange({ from: z.from, to: z.to }); sideIn = true; } else sideIn = inside;
-    return true;
-  }
-  const sideAuto = () => { if (sideKeep()) sideKeep(true); else main.priceScale().applyOptions({ autoScale: true }); };
   const CANDLE_PRESETS = {
     std: ['Štandard', { body: 80, wick: 1, radius: 0, spacing: 6 }], slim: ['Tenké', { body: 35, wick: 1, radius: 0, spacing: 6 }],
     chunky: ['Hrubé', { body: 94, wick: 2, radius: 2, spacing: 12 }], wide: ['Rozťahané', { body: 55, wick: 1, radius: 1, spacing: 18 }],
@@ -448,9 +397,7 @@
       if (!d || !d.visibleRange) return;
       target.useBitmapCoordinateSpace(({ context: ctx, horizontalPixelRatio: hr, verticalPixelRatio: vr }) => {
         const bw = Math.max(1, Math.floor(d.barSpacing * hr * o.body / 100)), ww = Math.max(1, Math.round(o.wick * hr));
-        // body over 100 % = neighbours overlap (v89): all wicks after all bodies so none is hidden, and the bars just outside the edge reach in
-        const over = o.body > 100, ex = over ? Math.ceil(o.body / 200) : 0, late = [];
-        for (let i = Math.max(0, d.visibleRange.from - ex); i < Math.min(d.bars.length, d.visibleRange.to + ex); i++) {
+        for (let i = d.visibleRange.from; i < d.visibleRange.to; i++) {
           const b = d.bars[i], p = b.originalData;
           if (!p || p.close === undefined) continue;
           const up = p.close >= p.open, yo = toY(p.open), yc = toY(p.close), yh = toY(p.high), yl = toY(p.low);
@@ -458,9 +405,10 @@
           const x = Math.round(b.x * hr), top = Math.round(Math.min(yo, yc) * vr), h = Math.max(1, Math.round(Math.abs(yo - yc) * vr)), left = x - Math.floor(bw / 2);
           // wick above and below the body only, so it never shows through a see-through (dimmed / hollow) body
           if (o.wicks) {
-            const wc = p.wickColor || (up ? o.wickUp : o.wickDown), wx = x - Math.floor(ww / 2), hi = Math.round(yh * vr), lo = Math.round(yl * vr);
-            const wick = () => { ctx.fillStyle = wc; if (top > hi) ctx.fillRect(wx, hi, ww, top - hi); if (lo > top + h) ctx.fillRect(wx, top + h, ww, lo - top - h); };
-            if (over) late.push(wick); else wick();
+            ctx.fillStyle = p.wickColor || (up ? o.wickUp : o.wickDown);
+            const wx = x - Math.floor(ww / 2), hi = Math.round(yh * vr), lo = Math.round(yl * vr);
+            if (top > hi) ctx.fillRect(wx, hi, ww, top - hi);
+            if (lo > top + h) ctx.fillRect(wx, top + h, ww, lo - top - h);
           }
           const r = Math.min(bw / 2, h / 2, o.radius >= 50 ? bw : o.radius * hr);
           ctx.beginPath();
@@ -470,7 +418,6 @@
           if (o.borders && bw > 2) { ctx.strokeStyle = p.borderColor || (up ? o.borderUp : o.borderDown); ctx.lineWidth = Math.max(1, hr); ctx.stroke(); }
           else if (!o.fill || fill === 'rgba(0,0,0,0)') { ctx.strokeStyle = p.borderColor || (up ? o.borderUp : o.borderDown); ctx.lineWidth = Math.max(1, hr); ctx.stroke(); }
         }
-        late.forEach(f => f());
       });
     }
   }
@@ -546,11 +493,11 @@
       grid: { vertLines: G(L.gridV), horzLines: G(L.gridH) },
       crosshair: { mode: C.mode === 2 ? LW.CrosshairMode.Hidden : C.mode === 1 ? LW.CrosshairMode.Magnet : C.mode === 3 ? (LW.CrosshairMode.MagnetOHLC ?? 1) : LW.CrosshairMode.Normal, vertLine: ch, horzLine: ch },
       rightPriceScale: { textColor: rgba(L.scaleColor || L.text, L.scaleOp ?? 100), borderVisible: L.scaleEdge !== false, visible: !L.hideScale, borderColor: L.scaleLine, mode: L.scale, invertScale: L.invert, scaleMargins: { top: L.marginTop / 100, bottom: L.marginBottom / 100 } },
-      timeScale: { maxBarSpacing: CS_LIM.spacing[1], visible: !L.hideTime, borderVisible: !!L.timeLine, borderColor: L.scaleLine, timeVisible: true, secondsVisible: TF_SEC[S.tf] < 60, rightOffset: gapBars((!L.candle.lock && S.zoom && S.zoom.bs) || L.candle.spacing),
+      timeScale: { maxBarSpacing: CS_LIM.spacing[1], visible: !L.hideTime, borderVisible: !!L.timeLine, borderColor: L.scaleLine, timeVisible: true, secondsVisible: TF_SEC[S.tf] < 60, rightOffset: L.rightOffset,
                    tickMarkFormatter: (t, type) => tzf([{ year: 'numeric' }, { month: 'short' }, { day: 'numeric', month: 'short' }, { hour: '2-digit', minute: '2-digit' },
                                                        { hour: '2-digit', minute: '2-digit', second: '2-digit', ...(MILLIS[S.tf] ? { fractionalSecondDigits: 1 } : {}) }][type] || { hour: '2-digit', minute: '2-digit' }).format(new Date(t * 1000)) },
       localization: { timeFormatter: fmtTime, locale: 'sk-SK' },
-      handleScale: scaleOpts(),
+      handleScale: { axisPressedMouseMove: { time: true, price: true }, mouseWheel: !pageScroll(), pinch: true, axisDoubleClickReset: { time: true, price: true } },
       handleScroll: { mouseWheel: false, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
     };
   }
@@ -897,7 +844,6 @@
   function buildChart(keepRange) {
     const tB = performance.now();
     // undefined = keep the current zoom; null = new data, start fresh (alert focus or the newest bars)
-    sideKeep();
     const range = keepRange === undefined ? (chart ? chart.timeScale().getVisibleLogicalRange() : null) : keepRange;
     destroyFloats();
     if (chart) { chart.remove(); chart = null; }
@@ -948,9 +894,8 @@
     const ts = chart.timeScale();
     if (range) ts.setVisibleLogicalRange(range);
     else if (view.focus !== undefined) focusOn(view.focus);
-    else { const z = S.zoom; ts.applyOptions({ barSpacing: (!locked() && z && z.bs) || S.look.candle.spacing }); ts.scrollToRealTime(); } // zoom kept, position back to the present
-    sideKeep(true);
-    ts.subscribeVisibleLogicalRangeChange(r => { keepWidth(); if (r && r.from < 30) loadOlder(); syncFloats(r); zoomSave(); });
+    else { const z = S.zoom; ts.applyOptions({ barSpacing: (z && z.bs) || S.look.candle.spacing }); ts.scrollToRealTime(); } // zoom kept, position back to the present
+    ts.subscribeVisibleLogicalRangeChange(r => { if (r && r.from < 30) loadOlder(); syncFloats(r); zoomSave(); });
     if (units.some(u => u.fc)) requestAnimationFrame(() => { if (chart) { syncFloats(chart.timeScale().getVisibleLogicalRange()); floatCross(null); } });
     if (S.addons.follow && !range) followTick(true);
     paintAddonsBtn();
@@ -967,8 +912,7 @@
     clearTimeout(zoomT); zoomT = null;
     if (!chart || view.replay || view.focus !== undefined) return;
     const ts = chart.timeScale(), z = { bs: Math.round(ts.options().barSpacing * 100) / 100, ro: Math.round(ts.scrollPosition() * 10) / 10 };
-    const was = JSON.stringify(S.zoom); sideKeep(); if (S.zoom && S.zoom.side) z.side = S.zoom.side;
-    if (was === JSON.stringify(z)) return;
+    if (S.zoom && S.zoom.bs === z.bs && S.zoom.ro === z.ro) return;
     S.zoom = z; LS.set(KEY, persisted());
   }
   function zoomSave() { clearTimeout(zoomT); zoomT = setTimeout(zoomNow, 400); }
@@ -983,7 +927,7 @@
       paintLivePL();
       if (window.NEXUS && NEXUS.tick) NEXUS.tick();
       if (crossTime === null || crossTime === undefined) showOHLC();
-      followTick(); sideKeep();
+      followTick();
       if (document.hidden) return;
       const gap = EMBED ? 2000 : 1000, wait = gap - (Date.now() - heavyAt);
       if (wait <= 0) refreshAll(); else if (!heavyT) heavyT = setTimeout(() => { heavyT = null; if (!document.hidden) refreshAll(); }, wait);
@@ -1348,7 +1292,7 @@
     setInterval(() => {
       if (Date.now() - idleAt < 93000 || dialogOpen()) return;   // 1 min 33 s
       idleAt = Date.now();
-      if (chart && main && !view.replay) { chart.timeScale().scrollToRealTime(); sideAuto(); }
+      if (chart && main && !view.replay) { chart.timeScale().scrollToRealTime(); main.priceScale().applyOptions({ autoScale: true }); }
       if (!EMBED) { if (S.cbar) toggleBar(false); }
       else if (S.toolbar !== 'hidden') { S.lastToolbar = S.toolbar; S.toolbar = 'hidden'; save(); applyToolbar(); }
       if (S.legendOpen) { S.legendOpen = false; save(); legendRows(); showOHLC(); }                                // the open indicator list folds too
@@ -1730,12 +1674,11 @@
         <div class="fld"><span>Rovnaké farby pre telo, okraj aj knôt</span><button class="btn sm" data-sync>Zjednotiť</button></div>
         <div class="sec2">Veľkosť a tvar sviečok</div>
         <div class="fld"><span class="ctl" style="flex-wrap:wrap">${Object.entries(CANDLE_PRESETS).map(([k, [n]]) => `<button class="btn sm ${L.candle.preset === k ? 'pri' : ''}" data-cp="${k}">${n}</button>`).join('')}</span></div>
-        <div class="fld"><span>Šírka sviečky<br><small class="muted">menej sviečok na obrazovke, cenová mierka vpravo ostane rovnaká</small></span>${rng('spacing', 1, 300, 'px')}</div>
-        <div class="fld"><label class="ctl"><input type="checkbox" data-lockw ${L.candle.lock ? 'checked' : ''}> 🔒 Zamknúť šírku<br><small class="muted">zoom ju nezmení · koliesko zoomuje iba ceny, Shift + koliesko alebo ťahanie posúva čas</small></label></div>
-        <div class="fld"><span>Telo (% šírky sviečky)<br><small class="muted">100 = bez medzery, viac = prekrývajú sa</small></span>${rng('body', 5, 300, '%')}</div>
+        <div class="fld"><span>Šírka sviečky (rozostup, px) – hlavná hrúbka</span>${rng('spacing', 1, 200, 'px')}</div>
+        <div class="fld"><span>Telo (% šírky sviečky, 100 = bez medzery)</span>${rng('body', 5, 100, '%')}</div>
         <div class="fld"><span>Hrúbka knôtu</span>${rng('wick', 1, 30, 'px')}</div>
         <div class="fld"><span>Zaoblenie rohov</span>${rng('radius', 0, 50, '')}</div>
-        <div class="muted" style="font-size:11px">Do políčka šírky môžeš napísať aj viac (až ${CS_LIM.spacing[1]} px). Platí pre sviečky, duté sviečky, Heikin Ashi a Renko. Šírku mení aj ➖ / ➕ v menu sviečok. Automatická cenová mierka: dvojklik na mierku vpravo.</div>`,
+        <div class="muted" style="font-size:11px">Do políčka môžeš napísať aj viac (šírka až ${CS_LIM.spacing[1]} px). Platí pre sviečky, duté sviečky, Heikin Ashi a Renko. Šírku mení aj koliesko myši a ➖ / ➕ v menu sviečok.</div>`,
       scale: `<div class="fld"><span>Mierka</span><select data-k="look.scale">${opts([['Normálna', 0], ['Logaritmická', 1], ['Percentá', 2], ['Indexovaná na 100', 3]], L.scale)}</select></div>
         <div class="fld"><span>Čísla na mierke</span><select data-k="look.scaleNum">${opts(SCALE_NUM.map(([v, n]) => [n, v]), L.scaleNum || '')}</select></div>
         <div class="fld">${cb('look.invert', L.invert, 'Obrátiť mierku')}</div><div class="fld">${cb('look.lastLine', L.lastLine, 'Živá cenová čiara (posledná cena)')}<span class="ctl"><select data-live="liveW">${[1, 2, 3, 4].map(w => `<option value="${w}" ${(L.liveW || 2) === w ? 'selected' : ''}>${w} px</option>`).join('')}</select><select data-live="liveStyle">${[['plná', 0], ['bodkovaná', 1], ['čiarkovaná', 2], ['dlhé čiarky', 3]].map(([n, v]) => `<option value="${v}" ${(L.liveStyle ?? 0) === v ? 'selected' : ''}>${n}</option>`).join('')}</select></span></div>
@@ -1806,7 +1749,6 @@
       if (lcC) lcC.onchange = () => { L.liveColor = lcC.value; liveLc = ''; save(); buildChart(); paint(); };
       const br = $('[data-bright]', d); if (br) br.oninput = () => { L.bright = +br.value; br.nextElementSibling.textContent = L.bright + ' %'; applyBright(); save(); };
       const CS = L.candle;
-      const lk = $('[data-lockw]', d); if (lk) lk.onchange = () => { setLock(lk.checked, true); $$('[data-cs=spacing], [data-csn=spacing]', d).forEach(x => { x.value = CS.spacing; }); };
       $$('[data-cs]', d).forEach(x => x.oninput = () => { candleSize(x.dataset.cs, +x.value); x.nextElementSibling.value = CS[x.dataset.cs]; });
       $$('[data-csn]', d).forEach(x => x.onchange = () => { candleSize(x.dataset.csn, +x.value); x.value = CS[x.dataset.csn]; x.previousElementSibling.value = CS[x.dataset.csn]; });
       $$('[data-cp]', d).forEach(x => x.onclick = () => { Object.assign(CS, CANDLE_PRESETS[x.dataset.cp][1], { preset: x.dataset.cp }); save(); buildChart();
@@ -3174,7 +3116,7 @@
     grid.classList.toggle('scroll', scroll);
     if (scroll) { scrollRows(grid, L, cols, rows); wrap.style.gridRow = span ? 'span 2' : ''; }
     else { const g = gridSizes(L, cols, rows); grid.style.gridTemplateColumns = g.c.map(v => +v.toFixed(2) + 'fr').join(' '); grid.style.gridTemplateRows = g.r.map(v => +v.toFixed(2) + 'fr').join(' '); grid.style.gridAutoRows = ''; wrap.style.gridRow = span ? 'span 2' : ''; }
-    if (chart) chart.applyOptions({ handleScale: { mouseWheel: !scroll && !locked() } });
+    if (chart) chart.applyOptions({ handleScale: { mouseWheel: !scroll } });
     eachPane(w => w.NX_pageScroll && w.NX_pageScroll(scroll));
     if (grid.dataset.ws !== ws.id) { $$('iframe.pane', grid).forEach(f => f.remove()); grid.dataset.ws = ws.id; }
     const want = Math.max(0, Math.min(15, nTotal(L) - 1)), frames = $$('iframe.pane', grid);
@@ -3270,9 +3212,8 @@
   const SCR = (L = S.layout) => { const A = S.addons; return { on: !!(L.scroll ?? A.scroll), h: L.scrollH ?? A.scrollH ?? 75, cols: L.scrollCols ?? A.scrollCols ?? 1 }; };
   function pageScroll() { if (EMBED) { try { return !!parent.NX_isPageScroll(); } catch (e) { return false; } } return !!(SCR().on && nTotal(S.layout) > 1); }
   window.NX_isPageScroll = () => pageScroll();
-  window.NX_pageScroll = on => { if (chart) chart.applyOptions({ handleScale: { mouseWheel: !on && !locked() } }); };
+  window.NX_pageScroll = on => { if (chart) chart.applyOptions({ handleScale: { mouseWheel: !on } }); };
   $('#chartWrap').addEventListener('wheel', e => {
-    if (chart && main && locked() && (!pageScroll() || e.ctrlKey) && !e.target.closest('.no-chart')) { e.preventDefault(); e.stopPropagation(); priceWheel(e); return; }
     if (!chart || !pageScroll()) return;
     if (!e.ctrlKey) { if (EMBED) { e.preventDefault(); try { parent.document.querySelector('#paneGrid').scrollBy({ top: e.deltaY, behavior: 'auto' }); } catch (x) {} } return; }   // a small chart passes the wheel to the page
     e.preventDefault(); const ts = chart.timeScale(); ts.applyOptions({ barSpacing: Math.max(1, Math.min(CS_LIM.spacing[1], ts.options().barSpacing * (e.deltaY < 0 ? 1.12 : 0.89))) });
@@ -3736,18 +3677,16 @@
         ${[['body', 'Telo'], ['wicks', 'Knôty'], ['borders', 'Okraje']].map(([k, n]) => `<label><input type="checkbox" data-cb="${k}" ${L[k] ? 'checked' : ''}> ${n}</label>`).join('')}</div>
       <div class="sec">Hrúbka sviečok</div>
       <div class="cm-row cs-quick"><button class="btn sm" data-csz="0.8" title="Tenšie">➖</button><label>šírka <input type="number" min="${CS_LIM.spacing[0]}" max="${CS_LIM.spacing[1]}" data-csq="spacing" value="${CS.spacing}" style="width:62px"> px</label><button class="btn sm" data-csz="1.25" title="Hrubšie">➕</button>
-        <label>telo <input type="number" min="${CS_LIM.body[0]}" max="${CS_LIM.body[1]}" data-csq="body" value="${CS.body}" style="width:52px"> %</label><label>knôt <input type="number" min="1" max="${CS_LIM.wick[1]}" data-csq="wick" value="${CS.wick}" style="width:46px"> px</label></div>
-      <label class="it"><input type="checkbox" data-lockw ${CS.lock ? 'checked' : ''}><span class="grow">🔒 Zamknúť šírku <small class="muted">(koliesko zoomuje iba ceny)</small></span></label>
+        <label>telo <input type="number" min="5" max="100" data-csq="body" value="${CS.body}" style="width:52px"> %</label><label>knôt <input type="number" min="1" max="${CS_LIM.wick[1]}" data-csq="wick" value="${CS.wick}" style="width:46px"> px</label></div>
       <div class="it" data-cset><span class="ic">⚙</span><span class="grow">Všetky nastavenia sviečok (hrúbka, knôty, zaoblenie, rozostup)…</span></div>
       <div class="it" data-allc><span class="ic">🔁</span><span class="grow">Použiť sviečky, farby a pozadie na všetky grafy</span></div>`;
     const re = m => { SI = scrInfo(); m.innerHTML = html(); bind(m); };
     const bind = m => {
       $$('[data-ct]', m).forEach(x => x.onclick = () => { const k = x.dataset.ct, fresh = (k === 'renko') !== (S.type === 'renko'); S.type = k; save(); applyToolbar(); buildChart(fresh ? null : undefined); re(m); });
-      $$('[data-cpr]', m).forEach(x => x.onclick = () => { sideHold(); Object.assign(CS, CANDLE_PRESETS[x.dataset.cpr][1], { preset: x.dataset.cpr }); save(); buildChart(); setSpacing(CS.spacing); re(m); });
+      $$('[data-cpr]', m).forEach(x => x.onclick = () => { Object.assign(CS, CANDLE_PRESETS[x.dataset.cpr][1], { preset: x.dataset.cpr }); save(); buildChart(); chart.timeScale().applyOptions({ barSpacing: CS.spacing }); re(m); });
       $$('[data-ccol]', m).forEach(x => x.onclick = () => { const [, u, d] = CANDLE_COLORS[+x.dataset.ccol]; Object.assign(L, { up: u, borderUp: u, wickUp: u, down: d, borderDown: d, wickDown: d }); save(); buildChart(); re(m); });
       $$('[data-cc]', m).forEach(x => x.onchange = () => { const k = x.dataset.cc, c = x.value; if (k === 'up') Object.assign(L, { up: c, borderUp: c, wickUp: c }); else Object.assign(L, { down: c, borderDown: c, wickDown: c }); save(); buildChart(); });
       $$('[data-cb]', m).forEach(x => x.onchange = () => { L[x.dataset.cb] = x.checked; save(); buildChart(); });
-      $('[data-lockw]', m).onchange = e => { setLock(e.target.checked, true); $('[data-csq="spacing"]', m).value = CS.spacing; };
       $('[data-cset]', m).onclick = () => { closeMenu(); settings('bars'); };
       $$('[data-csz]', m).forEach(x => x.onclick = () => { const cur = chart ? chart.timeScale().options().barSpacing : CS.spacing; candleSize('spacing', Math.max(cur + (+x.dataset.csz > 1 ? 1 : -1), cur * +x.dataset.csz)); $('[data-csq="spacing"]', m).value = CS.spacing; });
       $$('[data-csq]', m).forEach(x => x.onchange = () => { candleSize(x.dataset.csq, +x.value); x.value = CS[x.dataset.csq]; });
@@ -3785,7 +3724,7 @@
     if (paused) return;
     if (!r || r.to < n - 1 || force) ts.scrollToRealTime();
     const y = main.priceToCoordinate(disp[n - 1].close), h = chart.paneSize(mainIdx).height;
-    if (y === null || y < 12 || y > h - 12) sideAuto();
+    if (y === null || y < 12 || y > h - 12) main.priceScale().applyOptions({ autoScale: true });
   }
   function setFollow(on) {
     S.addons.follow = on; save(); followPaused = false;
