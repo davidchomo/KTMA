@@ -1320,3 +1320,9 @@ body.dock-on #bHideBar2, body.dock-on #showTop { display: none !important; }
 
 /* v79: algorithm menu */
 .dd.func-menu { max-width: min(440px, calc(100vw - 12px)); } .func-menu .it small { white-space: normal; } .func-menu .op { flex: none; } .func-menu .op b { white-space: nowrap; min-width: 34px; text-align: right; }
+
+.alg-back { color: var(--muted); } .func-menu .pp, .dd.auto .pp { padding-bottom: 4px; }
+/* v80: slider values stay readable when the menu scrolls */
+.dd.func-menu, .dd.auto { overflow-x: hidden; scrollbar-width: thin; scrollbar-gutter: stable; } .dd.auto { width: min(420px, calc(100vw - 12px)); max-width: none; }
+.func-menu .it .grow, .dd.auto .it .grow { min-width: 0; white-space: normal; }
+.func-menu .it .op, .dd.auto .it .op { display: flex; align-items: center; gap: 6px; flex: 0 0 165px; width: 165px !important; } .func-menu .op input, .dd.auto .op input { flex: 1 1 0; min-width: 0; width: 0; } .func-menu .op b, .dd.auto .op b { flex: 0 0 38px; min-width: 0; text-align: right; white-space: nowrap; }

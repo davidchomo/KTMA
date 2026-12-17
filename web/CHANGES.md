@@ -2,7 +2,12 @@
 
 One entry per version; keep it short and non-technical. The version's commit is the way back ("go back to version N").
 
-## Version 79 – 17 December 2026
+## Version 80 – 17 December 2026
+- After 1 min 33 s without touching a chart, the open indicator list folds and a forgotten menu closes too (before only the tools hid and the chart went back to now). A panel you moved aside stays open.
+- Algoritmy: right click (or click) on any algorithm opens its settings. Auto lines, order blocks, range and pitchfork have a button for all charts, defaults and your own presets. The VWAP alarm has its settings there too, shared by all charts.
+- Order blocks: two new settings – only strong volume peaks, and hide a block after a number of tests.
+
+## Version 79 – 17 December 2026 (commit 8f83d57)
 - New button „Algoritmy“ in the tools of every chart: auto trend lines, order blocks, range and BOS, pitchfork and the VWAP alarm, each with an on / off switch; click on a row = its settings.
 - New: order blocks (method of the LuxAlgo Order Block Detector, our own code): zones at volume peaks, blue ▲ in an uptrend, red ▼ in a downtrend, they disappear when price breaks them.
 
