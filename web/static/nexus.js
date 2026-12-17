@@ -1119,7 +1119,6 @@ api.log(text)  api.notify(text)  api.every(ms, async fn)  api.state (pamäť skr
     elec: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
     lab: '<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3"/><path d="M7 15h10"/>',
     script: '<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/>',
-    vwap: '<path d="M3 16c3 0 4-9 8-9s4 6 10 5"/><circle cx="11" cy="7" r="2.2"/><path d="M3 20h18"/>',
     og: '<path d="M12 21c0-7-6-8-8-14 5 0 8 3 8 8 0-6 3-10 8-10-1 7-8 8-8 16z"/>',
   };
   const APPS = {
@@ -1135,11 +1134,10 @@ api.log(text)  api.notify(text)  api.every(ms, async fn)  api.state (pamäť skr
     ticket: ['Obchod', 'linear-gradient(135deg,#ef4444,#16a34a)', 'Zobrazí / skryje obchodný panel v grafe'],
     elec: ['Electricals', 'linear-gradient(135deg,#fde047,#ea580c)', 'Štatistiky pohybov: čo sa stalo pri akej hodnote RSI, MACD a všetkých indikátorov'],
     script: ['Script', 'linear-gradient(135deg,#0ea5e9,#312e81)', 'Tvoje roboty v JavaScripte: 🎬 Director skenuje trhy, dáva signály BUY / SELL a môže sám klásť príkazy so SL, TP a BE'],
-    vwap: ['VWAP Lab', 'linear-gradient(135deg,#fbbf24,#b45309)', 'Alarm, keď sa cena po dlhšom čase dotkne VWAP, tlak kupujúcich / predávajúcich a denník, čo bolo potom'],
     saves: ['Uloženia', 'linear-gradient(135deg,#818cf8,#312e81)', 'Uložené rozloženia grafov – každé s vlastným názvom, dátumom a časom (Ctrl+S)'],
   };
   if (CHARTS_ONLY) ['acc', 'pos', 'hist', 'bot', 'ideas', 'ticket', 'script'].forEach(k => delete APPS[k]);
-  const ACTIONS = { vwap: () => window.NX_page ? (close(), window.NX_page('vwap')) : window.open('vwap', '_blank'), chat: () => ctx.openChat(), lib: () => { close(); LIB.open(); }, ticket: () => { const P = PL(); P.open = !P.open; ctx.save(); paintTicket(); ctx.onTrades(); ctx.toast(P.open ? '💹 Obchodný panel zobrazený v grafe' : 'Obchodný panel skrytý'); } };
+  const ACTIONS = { chat: () => ctx.openChat(), lib: () => { close(); LIB.open(); }, ticket: () => { const P = PL(); P.open = !P.open; ctx.save(); paintTicket(); ctx.onTrades(); ctx.toast(P.open ? '💹 Obchodný panel zobrazený v grafe' : 'Obchodný panel skrytý'); } };
   const DK = () => {
     const N = S().nexus, d = N.desk = N.desk || {};
     d.icons = d.icons || {}; d.wins = d.wins || {}; d.z = d.z || 10;
@@ -1153,21 +1151,23 @@ api.log(text)  api.notify(text)  api.every(ms, async fn)  api.state (pamäť skr
   };
   const shownApps = () => DK().order.filter(k => APPS[k] && !DK().icons[k].hidden);
   // icons under each other, the next column starts when the height is used up; hidden icons leave no gap
-  const deskRows = () => { const el = $('#nxDesk'), h = el ? el.getBoundingClientRect().height / ((S().nexus.zoom || 100) / 100) : 0; return Math.max(1, Math.floor((h - 24) / 112)); };
+  // icon size (v108): the wheel over the icons or the empty desktop, 50–250 %; the grid grows with them
+  const icoZ = () => Math.max(50, Math.min(250, S().nexus.icon || 100)) / 100;
+  const deskRows = () => { const el = $('#nxDesk'), h = el ? el.getBoundingClientRect().height / ((S().nexus.zoom || 100) / 100) : 0; return Math.max(1, Math.floor((h - 24) / (112 * icoZ()))); };
   const colApps = () => shownApps().filter(k => !DK().icons[k].fixed);
   function arrangeIcons(skip) {
     const D = DK(), desk = $('#nxDesk'); if (!desk) return;
-    const z = (S().nexus.zoom || 100) / 100, r = desk.getBoundingClientRect(), W = r.width / z, H = r.height / z, list = colApps(), rows = deskRows();
+    const z = (S().nexus.zoom || 100) / 100, r = desk.getBoundingClientRect(), W = r.width / z, H = r.height / z, list = colApps(), rows = deskRows(), q = icoZ();
     const put = (el, x, y) => { if (el) { el.style.left = x + 'px'; el.style.top = y + 'px'; } };
     shownApps().forEach(k => {
       if (k === skip) return;
       const p = D.icons[k], i = list.indexOf(k);
-      if (!p.fixed) { p.x = 28 + Math.floor(i / rows) * 104; p.y = 24 + (i % rows) * 112; }
+      if (!p.fixed) { p.x = 28 + Math.floor(i / rows) * 104 * q; p.y = 24 + (i % rows) * 112 * q; }
       // a smaller window only moves what is drawn, the saved place stays
-      put($(`.nx-app[data-app="${k}"]`, desk), p.fixed ? Math.max(0, Math.min(p.x, W - 92)) : p.x, p.fixed ? Math.max(0, Math.min(p.y, H - 92)) : p.y);
+      put($(`.nx-app[data-app="${k}"]`, desk), p.fixed ? Math.max(0, Math.min(p.x, W - 92 * q)) : p.x, p.fixed ? Math.max(0, Math.min(p.y, H - 92 * q)) : p.y);
     });
     const c = D.icons.cloud, cl = $('.nx-cloud', desk);
-    if (cl && c.x === 260 && c.y === 24) cl.style.left = Math.max(260, 48 + Math.ceil(list.length / rows) * 104) + 'px';   // never moved by the user: keep clear of the columns
+    if (cl && c.x === 260 && c.y === 24) cl.style.left = Math.max(260, 48 + Math.ceil(list.length / rows) * 104 * q) + 'px';   // never moved by the user: keep clear of the columns
   }
   window.addEventListener('resize', () => { if (typeof S === 'function' && $('#nxDesk')) arrangeIcons(); });   // a resize can come before the app is ready
   const badge = id => ({ pos: A().positions.length, hist: A().history.length, bot: S().robot.on ? '●' : '', board: (S().board.notes || []).length }[id] || '');
@@ -1291,7 +1291,7 @@ api.log(text)  api.notify(text)  api.every(ms, async fn)  api.state (pamäť skr
         <select id="nxDesign" class="nx-sel" title="Dizajn celého hubu">${DESIGNS.map(([k, n]) => `<option value="${k}" ${design === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
         ${CHARTS_ONLY ? '' : `<button class="btn sm ${N.private ? 'pri' : ''}" id="nxPriv" title="Skryť sumy a údaje účtu (napr. pri zdieľaní obrazovky)">${N.private ? '🙈 Údaje skryté' : '👁 Skryť údaje'}</button>`}
         <button class="btn sm" id="nxEdit">▦ Plocha${hidden.length ? ` (${hidden.length} skryté)` : ''}</button><button class="btn sm" id="nxClose">📈 Späť na graf</button></div>
-      <div class="nx-desk" id="nxDesk" style="zoom:${(N.zoom || 100) / 100}">${view === 'classic' ? classicHtml() : `
+      <div class="nx-desk" id="nxDesk" style="zoom:${(N.zoom || 100) / 100};--ni:${icoZ()}">${view === 'classic' ? classicHtml() : `
         ${shownApps().map(iconHtml).join('')}${D.icons.cloud.hidden ? '' : cloudHtml()}
         ${Object.keys(D.wins).filter(k => D.wins[k].open && BODY[k]).map(winHtml).join('')}`}
       </div>`;
@@ -1324,12 +1324,14 @@ api.log(text)  api.notify(text)  api.every(ms, async fn)  api.state (pamäť skr
       const hidden = [...Object.keys(APPS), 'cloud'].filter(k => D.icons[k].hidden);
       UI.openMenu(e.currentTarget, `<div class="sec">Plocha</div>${hidden.length ? hidden.map(k => `<div class="it" data-show="${k}"><span class="ic">＋</span><span class="grow">Zobraziť: ${esc(k === 'cloud' ? 'Motivácia (obláčik)' : APPS[k][0])}</span></div>`).join('') : '<div class="it muted">Všetky ikony sú na ploche</div>'}
         <div class="sep"></div><div class="it" data-arr><span class="ic">⊞</span><span class="grow">Zoradiť všetky ikony pod seba</span></div><div class="it" data-closeall><span class="ic">✕</span><span class="grow">Zavrieť všetky okná</span></div>
-        <div class="muted" style="font-size:11px;padding:4px 12px 8px">Ikonu skryješ pravým klikom na ňu. Pustíš ju na voľnom mieste = zostane tam, pustíš ju v stĺpci = zaradí sa. Všetko sa uloží.</div>`, m => {
+        <div class="muted" style="font-size:11px;padding:4px 12px 8px">Koliesko myši na ploche = väčšie / menšie ikony. Ikonu skryješ pravým klikom na ňu. Pustíš ju na voľnom mieste = zostane tam, pustíš ju v stĺpci = zaradí sa. Všetko sa uloží.</div>`, m => {
         $$('[data-show]', m).forEach(x => x.onclick = () => { D.icons[x.dataset.show].hidden = false; UI.closeMenu(); ctx.save(); paint(); });
         $('[data-arr]', m).onclick = () => { D.order = Object.keys(APPS); Object.keys(APPS).forEach((k, i) => Object.assign(D.icons[k], { x: 28, y: 24 + i * 112, fixed: false })); Object.assign(D.icons.cloud, { x: 260, y: 24 }); UI.closeMenu(); ctx.save(); paint(); };
         $('[data-closeall]', m).onclick = () => { Object.values(D.wins).forEach(w => (w.open = false)); UI.closeMenu(); ctx.save(); paint(); };
       });
     };
+    const setIcon = v => { N.icon = Math.round(Math.max(50, Math.min(250, v))); desk.style.setProperty('--ni', icoZ()); arrangeIcons(); clearTimeout(bindDesk.t); bindDesk.t = setTimeout(ctx.save, 400); };
+    desk.onwheel = (N.view || 'mobile') === 'mobile' ? e => { if (e.ctrlKey || e.target.closest('.nx-win, .nx-cl-more')) return; e.preventDefault(); setIcon((N.icon || 100) * (e.deltaY < 0 ? 1.08 : 1 / 1.08)); } : null;      // an open window keeps its own scrolling
     // icons: click = open, drag = move, right click = hide
     $$('.nx-app', desk).forEach(el => {
       const id = el.dataset.app, p = D.icons[id];
@@ -1339,7 +1341,7 @@ api.log(text)  api.notify(text)  api.every(ms, async fn)  api.state (pamäť skr
         if (!d) return; const z = (N.zoom || 100) / 100, dx = (e.clientX - d.x) / z, dy = (e.clientY - d.y) / z;
         if (!d.moved && Math.hypot(dx, dy) < 4) return;
         d.moved = true; el.classList.add('drag'); p.x = Math.max(0, d.ox + dx); p.y = Math.max(0, d.oy + dy); el.style.left = p.x + 'px'; el.style.top = p.y + 'px';
-        const others = colApps().filter(k => k !== id), rows = deskRows(), c = Math.round((p.x - 28) / 104), r = Math.round((p.y - 24) / 112), to = c * rows + r;
+        const others = colApps().filter(k => k !== id), rows = deskRows(), c = Math.round((p.x - 28) / (104 * icoZ())), r = Math.round((p.y - 24) / (112 * icoZ())), to = c * rows + r;
         const was = p.fixed; p.fixed = !(c >= 0 && r >= 0 && r < rows && to <= others.length);   // outside the filled places = stays where it is dropped
         if (!p.fixed) { const o = D.order.filter(k => k !== id); o.splice(to < others.length ? o.indexOf(others[to]) : others.length ? o.indexOf(others[others.length - 1]) + 1 : 0, 0, id); D.order = o; }
         if (!p.fixed || !was) arrangeIcons(id);
@@ -1349,7 +1351,8 @@ api.log(text)  api.notify(text)  api.every(ms, async fn)  api.state (pamäť skr
       el.addEventListener('pointercancel', drop);
       el.addEventListener('contextmenu', e => {
         e.preventDefault();
-        UI.openMenu(el, `<div class="sec">${esc(APPS[id][0])}</div><div class="it" data-o><span class="ic">↗</span><span class="grow">Otvoriť</span></div><div class="it" data-h><span class="ic">🙈</span><span class="grow">Skryť z plochy</span></div>`, m => {
+        UI.openMenu(el, `<div class="sec">${esc(APPS[id][0])}</div><div class="it" data-o><span class="ic">↗</span><span class="grow">Otvoriť</span></div><div class="it" data-h><span class="ic">🙈</span><span class="grow">Skryť z plochy</span></div><div class="it" data-ni><span class="ic">↺</span><span class="grow">Pôvodná veľkosť ikon</span></div>`, m => {
+          $('[data-ni]', m).onclick = () => { UI.closeMenu(); setIcon(100); };
           $('[data-o]', m).onclick = () => { UI.closeMenu(); openApp(id); };
           $('[data-h]', m).onclick = () => { UI.closeMenu(); p.hidden = true; closeApp(id); ctx.save(); paint(); };
         });

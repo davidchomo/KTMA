@@ -7,9 +7,6 @@
   const LW = LightweightCharts;
   const MILLIS = { '100ms': 0.1, '250ms': 0.25, '500ms': 0.5 };   // bar time = whole ms / 1000 (a fraction of a second)
   const SECONDS = { ...MILLIS, '1s': 1, '5s': 5, '15s': 15, '30s': 30 };
-  // 🧲 VWAP Lab as a tab of the workspace panel (opens over the chart area, stay loaded when hidden)
-  const PAGES = { vwap: ['🧲', 'VWAP Lab', 'vwap'] };
-  let pageOn = null;
   const TF_SEC = { ...SECONDS, '1m': 60, '3m': 180, '5m': 300, '15m': 900, '30m': 1800, '1h': 3600, '2h': 7200, '4h': 14400, '6h': 21600,
                    '8h': 28800, '12h': 43200, '1d': 86400, '3d': 259200, '1w': 604800, '1M': 2592000 };
   const TF_GROUPS = [['Milisekundy', ['100ms', '250ms', '500ms']], ['Sekundy', ['1s', '5s', '15s', '30s']], ['Minúty', ['1m', '3m', '5m', '15m', '30m']], ['Hodiny', ['1h', '2h', '4h', '6h', '8h', '12h']],
@@ -1188,7 +1185,7 @@
       }
     }
     m.push(...algoMarks());
-    if (D && D.t.length && TF_SEC[S.tf] <= 900) {   // 🧲 VWAP Lab: touches of an untouched VWAP
+    if (D && D.t.length && TF_SEC[S.tf] <= 900) {   // 🧲 VWAP alarm: touches of an untouched VWAP
       let V = []; try { V = EMBED ? parent.NX_vwMarks(S.symbol) : window.NX_vwMarks(S.symbol); } catch (e) {}
       const T = D.t, end = T[T.length - 1] + TF_SEC[S.tf];
       for (const x of V) { if (x.t < T[0] || x.t >= end) continue; let lo = 0, hi = T.length - 1; while (lo < hi) { const k = (lo + hi + 1) >> 1; if (T[k] <= x.t) lo = k; else hi = k - 1; }
@@ -2721,6 +2718,7 @@
     }
   }
   // v103: from 63 % the side it points to is green (up) or red (down); below that both stay plain
+  const PB_KEEP = 70;                                                                           // a clicked candle keeps its label only above this, the rest goes away after 5 s (v108)
   const PB_HI = 63, pbHtml = up => `<span class="${up >= PB_HI ? 'pb-up' : ''}">▲ ${up} %</span><span class="${100 - up >= PB_HI ? 'pb-dn' : ''}">▼ ${100 - up} %</span>`;
   function paintProb() {
     const P = S.prob; let b = $('#probBox');
@@ -2756,7 +2754,8 @@
     if (i < 250) return toast('Pred touto sviečkou je málo histórie – posuň graf viac dozadu, nech sa načíta');
     const m = { key, t, r: null }; pbMarks = pbMarks.filter(x => x.key === key).slice(-29); pbMarks.push(m); probLayer && probLayer.update();
     const end = Math.min(last, i + 1 + LAB_H), small = TF_SEC[S.tf] < 60, { t: T, o, h, l, c, v, bv } = toD(all.slice(Math.max(0, i + 1 - (small ? 3000 : 1200)), end));
-    PB.ask({ symbol: S.symbol, tf: S.tf, sec: TF_SEC[S.tf], after: end - i - 1, D: { t: T, o, h, l, c, v, bv } }, (r, err) => { m.r = err || !r ? { none: 'nepodarilo sa vypočítať' } : r.few !== undefined ? { none: 'málo histórie' } : r; probLayer && probLayer.update(); });
+    PB.ask({ symbol: S.symbol, tf: S.tf, sec: TF_SEC[S.tf], after: end - i - 1, D: { t: T, o, h, l, c, v, bv } }, (r, err) => { m.r = err || !r ? { none: 'nepodarilo sa vypočítať' } : r.few !== undefined ? { none: 'málo histórie' } : r; probLayer && probLayer.update();
+      const up = m.r.none ? 50 : Math.round(100 * m.r.p); if (Math.max(up, 100 - up) <= PB_KEEP) setTimeout(() => { pbMarks = pbMarks.filter(x => x !== m); probLayer && probLayer.update(); }, 5000); });
   }
   window.NX_probMarks = () => pbMarks.filter(m => m.key === loadedKey).map(m => ({ t: m.t, r: m.r }));
   const LAB_H = 20;                                                                             // the same 20 candles as H in lab-core.js
@@ -3094,14 +3093,12 @@
       return `${algBack()}${cb('on', '<b>VWAP alarm</b><br><small>zlato · upozorní, keď sa cena po dlhom čase dotkne VWAP</small>')}
         <div class="sec">Keď sa cena VWAP nedotkla aspoň</div><div class="ws-chips">${[30, 60, 90, 120, 180].map(x => `<span data-vmin="${x}" class="${c.min === x ? 'on' : ''}">${VW.dur(x)}</span>`).join('')}</div>
         <div class="sec">Ako upozorniť</div>${cb('sound', 'Zvuk')}${cb('notify', 'Oznámenie Windows')}${cb('mark', 'Značka v grafoch (do 15m)')}
-        <div class="sep"></div><div class="it" data-vlab><span class="ic">🧲</span><span class="grow"><b>Otvoriť VWAP Lab</b><br><small>živý graf, tlak, denník a štatistika</small></span></div>
         <div class="muted" style="font-size:11px;padding:4px 12px 8px">Toto nastavenie je spoločné – platí hneď pre všetky grafy.</div>`; };
     const bind = m => {
       const set = o => { VW.set(o); if (!EMBED) vwapAlarm(); m.innerHTML = html(); bind(m); };
       $('[data-algback]', m).onclick = () => { closeMenu(); funcMenu(anchor); };
       $$('[data-vk]', m).forEach(x => x.onchange = () => { if (x.dataset.vk === 'notify' && x.checked) askNotify(); set({ [x.dataset.vk]: x.checked }); });
       $$('[data-vmin]', m).forEach(x => x.onclick = () => set({ min: +x.dataset.vmin }));
-      $('[data-vlab]', m).onclick = () => { closeMenu(); openPage('vwap'); };
     };
     openMenu(anchor, html(), bind, { side: side(), cls: 'func-menu' });
   }
@@ -3495,7 +3492,6 @@
     delete S.wsShared; S.wsOwnAll = 1; LS.set(KEY, S);
   }
   function switchWorkspace(id) {
-    if (pageOn) openPage(null);
     const cur = workspaces();
     cur.main = { symbol: S.symbol, tf: S.tf };
     cur.own = snapOwn();
@@ -4066,7 +4062,7 @@
     paintAlerts(d);
   }
 
-  // ---- 🧲 VWAP Lab alarm: runs here (main chart), so it works while the Lab page is closed; settings are shared through VW.cfg() ----
+  // ---- 🧲 VWAP alarm: runs here (main chart), settings are shared by every chart through VW.cfg() ----
   let vwFeed = null, vwLog = [], vwT = null;
   window.NX_vwMarks = s => { const c = VW.cfg(); return c.on && c.mark && s === 'XAUUSD' ? vwLog.filter(e => e.age >= c.min) : []; };
   window.NX_vwPaint = () => { if (markersApi) updateMarkers(); };
@@ -4259,28 +4255,6 @@
     switchWorkspace(id);
     toast(clean ? '◻ Čistý graf: bez indikátorov, čiar a stratégií – čo tu zapneš, platí len pre túto plochu' : '▦ Nová plocha – začína s kópiou indikátorov, zmeny platia len pre ňu');
   }
-  function openPage(k) {
-    if (EMBED) { try { return parent.NX_page(k); } catch (e) { return window.open(PAGES[k][2], '_blank'); } }
-    pageOn = PAGES[k] ? k : null;
-    let v = $('#pageView');
-    if (pageOn && !v) { v = document.createElement('div'); v.id = 'pageView'; v.className = 'no-chart'; document.body.appendChild(v); }
-    if (v) {
-      for (const [id, p] of Object.entries(PAGES)) {
-        let fr = $(`iframe[data-pg="${id}"]`, v);
-        if (id === pageOn && !fr) { fr = document.createElement('iframe'); fr.dataset.pg = id; fr.src = p[2]; fr.title = p[1]; v.appendChild(fr); }
-        if (fr) fr.hidden = id !== pageOn;
-      }
-      v.hidden = !pageOn;
-    }
-    document.body.classList.toggle('page-on', !!pageOn);
-    paintDock(); placePage();
-  }
-  window.NX_page = openPage;
-  function placePage() {
-    const v = $('#pageView'); if (!v || !pageOn) return;
-    const r = ($('#paneGrid') || $('#chartWrap')).getBoundingClientRect();
-    Object.assign(v.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
-  }
   function paintDock() {
     if (EMBED) return;
     let d = $('#wsDock');
@@ -4300,7 +4274,7 @@
       d.addEventListener('pointermove', e => { if (!g) return; S.wsDock.x = e.clientX - g.x; S.wsDock.y = e.clientY - g.y; placeDock(); });
       d.addEventListener('pointerup', () => { if (g) { g = null; save(); } });
       d.addEventListener('click', e => {
-        const D = dockCfg(), w = e.target.closest('[data-dws]'); if (w) { if (pageOn) openPage(null); if (w.dataset.dws !== S.wsId) switchWorkspace(w.dataset.dws); paintDock(); return; }
+        const D = dockCfg(), w = e.target.closest('[data-dws]'); if (w) { if (w.dataset.dws !== S.wsId) switchWorkspace(w.dataset.dws); paintDock(); return; }
         if (e.target.closest('[data-dadd]')) { newWorkspace(false); paintDock(); }
         if (e.target.closest('[data-dpz]')) presetsMenu(e.target.closest('[data-dpz]'));
         if (e.target.closest('[data-dcfg]')) dockMenu(e.target.closest('[data-dcfg]'));
@@ -4338,7 +4312,7 @@
     document.body.style.setProperty('--dock-bg', T[1]); document.body.style.setProperty('--dock-tx', T[4]);   // the top panel's ☰ (when hidden) matches this panel
     d.style.zoom = D.size / 100;
     d.className = `no-chart dock-${D.mode}${!docked && D.vertical ? ' vert' : ''}${D.min ? ' mini' : ''}${dockNames(D) ? '' : ' nonames'}${D.theme === 'light' ? ' light' : ''}`;
-    d.innerHTML = `${docked ? '' : '<span class="ws-grip" data-grip title="Potiahni a presuň · pravý klik = nastavenia">⋮⋮</span>'}${S.workspaces.map((w, i) => `<button data-dws="${w.id}" class="${w.id === S.wsId && !pageOn ? 'on' : ''}${w.color ? ' ws-col' : ''}"${w.color ? ` style="--wc:${esc(w.color)}"` : ''} title="${esc(w.name)} · Alt+${i + 1}${w.clean ? ' · čistý graf' : ''} · potiahni = zmeniť poradie · pravý klik = možnosti plochy"><b>${i + 1}</b><span>${w.clean ? '◻ ' : ''}${esc(w.name)}</span><small class="ws-n" title="Počet grafov">${w.layout.n}</small></button>`).join('')}
+    d.innerHTML = `${docked ? '' : '<span class="ws-grip" data-grip title="Potiahni a presuň · pravý klik = nastavenia">⋮⋮</span>'}${S.workspaces.map((w, i) => `<button data-dws="${w.id}" class="${w.id === S.wsId ? 'on' : ''}${w.color ? ' ws-col' : ''}"${w.color ? ` style="--wc:${esc(w.color)}"` : ''} title="${esc(w.name)} · Alt+${i + 1}${w.clean ? ' · čistý graf' : ''} · potiahni = zmeniť poradie · pravý klik = možnosti plochy"><b>${i + 1}</b><span>${w.clean ? '◻ ' : ''}${esc(w.name)}</span><small class="ws-n" title="Počet grafov">${w.layout.n}</small></button>`).join('')}
       <button data-dadd title="Nová plocha">＋</button><button data-dpz id="bWsPresets" title="Presety plôch: uložené rozloženia grafov s timeframami a nastaveniami">★</button>
       <button data-dcfg title="Veľkosť, farby, umiestnenie (karty hore / v bočnom paneli)">⚙</button><button data-dtopbar class="ws-topbar" title="${S.topOff ? 'Zobraziť' : 'Skryť'} horný panel">☰</button>${docked ? '' : `<button data-drot title="Otočiť (vodorovne / zvislo)">⤾</button><button data-dmin title="Zbaliť / rozbaliť">${D.min ? '▸' : '–'}</button>`}<button data-dhide title="Skryť prepínač plôch (vrátiš ho v ▦ menu)">✕</button>${D.mode === 'side' ? '<span class="ws-rz" data-dwrz title="Potiahni = šírka panela (text ostáva rovnaký) · dvojklik = automatická šírka"></span>' : ''}`;
     placeDock();
@@ -4362,7 +4336,7 @@
     const w = d.offsetWidth * z, h = d.offsetHeight * z, x = D.x ?? innerWidth / 2 + 60, y = D.y ?? innerHeight - h - 14;
     d.style.left = Math.max(0, Math.min(innerWidth - w, x)) / z + 'px'; d.style.top = Math.max(0, Math.min(innerHeight - h, y)) / z + 'px';
   }
-  window.addEventListener('resize', () => { placeDock(); placePage(); });
+  window.addEventListener('resize', () => placeDock());
   // right click on a workspace in the dock: rename, market, timeframe, chart count, duplicate, order, delete – for that one workspace
   const WS_TFS = ['1m', '5m', '15m', '30m', '1h', '4h', '1d'];
   // soft highlight of one workspace in the dock (w.color); null = none
@@ -4374,7 +4348,7 @@
       const w = W(); if (!w) return '<div class="it muted">plocha neexistuje</div>';
       const i = S.workspaces.indexOf(w), n = w.layout.n || 1, main = cur() ? { symbol: S.symbol, tf: S.tf } : w.main || {};
       return `<div class="sec">${i + 1} · ${esc(w.name)} · ${n} ${n === 1 ? 'graf' : n < 5 ? 'grafy' : 'grafov'}${cur() ? ' · otvorená' : ''}</div>
-        ${cur() && !pageOn ? '' : `<div class="it" data-wo><span class="ic">▶</span><span class="grow">Otvoriť plochu</span><small class="muted">Alt+${i + 1}</small></div>`}
+        ${cur() ? '' : `<div class="it" data-wo><span class="ic">▶</span><span class="grow">Otvoriť plochu</span><small class="muted">Alt+${i + 1}</small></div>`}
         <div class="it" data-wr><span class="ic">✎</span><span class="grow">Premenovať</span></div>
         <div class="sec">Zvýraznenie plochy</div>
         <div class="ws-cols"><span data-wcol="" class="none ${w.color ? '' : 'on'}" title="Bez farby">✕</span>${WS_COLORS.map(([t, c]) => `<span data-wcol="${c}" class="${w.color === c ? 'on' : ''}" style="--wc:${c}" title="${t}"></span>`).join('')}</div>
@@ -4398,7 +4372,7 @@
     const bind = m => {
       const w = W(); if (!w) return;
       const on = (sel, fn) => $$(sel, m).forEach(x => x.onclick = () => fn(x));
-      on('[data-wo]', () => { closeMenu(); if (pageOn) openPage(null); if (!cur()) switchWorkspace(id); paintDock(); });
+      on('[data-wo]', () => { closeMenu(); if (!cur()) switchWorkspace(id); paintDock(); });
       on('[data-wr]', () => { const v = prompt('Názov plochy', w.name); if (v && v.trim()) { w.name = v.trim().slice(0, 30); save(); redo(m); } });
       on('[data-wcol]', x => { if (x.dataset.wcol) w.color = x.dataset.wcol; else delete w.color; save(); redo(m); });
       on('[data-wsym]', x => {
@@ -4460,7 +4434,6 @@
     }
   }
   function usePreset(p, undo) {
-    if (pageOn) openPage(null);
     const w = workspaces(), before = { ws: w.id, ...capturePreset(w) };
     $$('#paneGrid iframe.pane').forEach(f => f.remove());       // closed first, so they cannot save over the new settings
     writePanes(w.id, p);
@@ -4470,7 +4443,6 @@
     toast(undo ? '↩ Plocha je späť ako pred presetom' : `★ ${p.name} · späť: ★ → Vrátiť`);
   }
   function presetAsNew(p) {
-    if (pageOn) openPage(null);
     const id = 'w' + Date.now().toString(36);
     writePanes(id, p);
     S.workspaces.push({ id, name: p.name, layout: clone(p.layout), main: clone(p.main), own: { ...snapOwn(), drawings: {}, ...clone(p.own) } });

@@ -1,4 +1,4 @@
-// VWAP Lab core, shared by the main chart (alarm) and the Lab page: settings + a live feed that knows the session VWAP,
+// VWAP alarm of the main chart (the VWAP Lab page was removed in v108): settings + a live feed that knows the session VWAP,
 // how long price has not touched it and who is trading (buyers hitting the ask / sellers hitting the bid).
 const VW = (() => {
   const KEY = 'nx-vwaplab', DEF = { on: false, min: 60, sound: true, notify: true, mark: true, tf: '1m' };

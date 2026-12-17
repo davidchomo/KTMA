@@ -740,7 +740,7 @@ def lab_page():
     return RedirectResponse("./")          # the Chamel Lab page was removed in v105; its data (/api/lab) stays
 
 
-# ---- VWAP Lab: log of the touches of an untouched VWAP (vwaplab.py), filled by one thread; NX_VWAP_LOG=0 turns it off ----
+# ---- VWAP alarm: log of the touches of an untouched VWAP (vwaplab.py), filled by one thread; NX_VWAP_LOG=0 turns it off ----
 def _vwap_klines(symbol: str, end_ms: int | None, limit: int) -> dict:
     rows = _klines(SYMBOLS[symbol], "1m", end_ms, limit)
     return {"raw": rows[0][0] if rows else None, "rows": _market_hours(SYMBOLS[symbol], "1m", rows)}
@@ -762,13 +762,13 @@ def _vwap_start() -> None:
 @app.get("/api/vwap")
 def vwap_log(symbol: str = "XAUUSD"):
     if symbol not in VWAP_SYMS:
-        raise HTTPException(404, "VWAP Lab tento trh nesleduje")
+        raise HTTPException(404, "VWAP alarm tento trh nesleduje")
     return VWAP_LOG.get(symbol)
 
 
 @app.get("/vwap")
 def vwap_page():
-    return FileResponse(STATIC / "vwap.html", headers={"Cache-Control": "no-cache"})
+    return RedirectResponse("./")          # the VWAP Lab page was removed in v108; the alarm and its log (/api/vwap) stay
 
 
 @app.get("/overgrown")

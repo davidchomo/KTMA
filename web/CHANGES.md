@@ -2,7 +2,12 @@
 
 One entry per version; keep it short and non-technical. The version's commit is the way back ("go back to version N").
 
-## Version 107 – 17 December 2026
+## Version 108 – 17 December 2026
+- 🧲 VWAP Lab page is removed. The gold VWAP alarm stays: 🧩 Algoritmy → VWAP alarm. An old link opens the main chart.
+- ◆ menu (📱 Mobil view): the mouse wheel over the icons makes them bigger or smaller (50–250 %), and they line up again by themselves. Right click on an icon → original size.
+- 🎲 Click on a candle: the percentage stays only when one side is above 70 %. Otherwise it disappears by itself after 5 seconds.
+
+## Version 107 – 17 December 2026 (commit 75b4daf)
 - New in 🧩 Algoritmy: 🕯 Sviečkové signály. It finds 22 candle types (hammer, engulfing, morning star…) on closed candles and marks them B (buy, green, under the candle) or S (sell, red, above it). A click on the mark says what it is, whether it is a buy or a sell, what happened after it and how often this type worked on this chart. Types, strength, trend filter, names and size are in its settings.
 
 ## Version 106 – 17 December 2026 (commit 6604762)
