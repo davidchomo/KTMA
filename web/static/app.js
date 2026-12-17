@@ -43,6 +43,7 @@
     ideas: { on: true, markers: true, history: true, notify: true, sound: false, minTouches: 0, minLevel: 0, rr: 2, minScore: 1, strat: {} },
     tint: { on: false, opacity: 18, label: true },
     range: { on: false, solid: true, minLen: 15, maxAtr: 3.5, minTests: 2, count: 6, bos: true, mid: true, fill: 10, ext: 40, width: 1.5, color: '#5b9cf6', up: '#00c853', down: '#ff1744' },
+    prob: { on: false, th: 70, live: true, size: 100, x: null, y: null },
     heat: { on: false, src: 'vol', win: 100, rows: 100, min: 20, opacity: 65, pal: 'heat', labels: true },
     ob: { on: false, len: 5, vol: 0, tests: 0, bull: 3, bear: 3, mit: 'wick', top: true, bot: true, avg: true, labels: true, old: false, fill: 18, up: '#2962ff', down: '#f23645' },
     fork: { on: false, type: 'andrews', k: 0, count: 1, half: false, fill: 6, ext: 80, width: 1.5, up: '#26a69a', down: '#ef5350' },
@@ -878,7 +879,7 @@
     if (panes.length > 1) panes.forEach((p, i) => p.setStretchFactor(i === mainIdx ? Math.max(2, 6 - panes.length) : 1));
     if (!units.some(u => u.def.custom === 'obheat')) bookClose();
     autoLayer = new AutoLayer(); main.attachPrimitive(autoLayer);
-    structLayer = new StructLayer(); main.attachPrimitive(structLayer); stKey = ''; computeStruct();
+    structLayer = new StructLayer(); main.attachPrimitive(structLayer); stKey = ''; computeStruct(); probTick();
     bubbles = new Bubbles(); main.attachPrimitive(bubbles);
     tradeLines = new TradeLines(); main.attachPrimitive(tradeLines);
     const lab = labHost(); if (lab) { lab.attach({ chart, main, disp: () => disp, key: loadedKey }); chart.subscribeClick(p => lab.click(p && p.time)); }
@@ -961,7 +962,7 @@
     perf.tick = performance.now() - tT;
     if (computeTL()) { checkNewIdeas(); if (S.idea.open && S.idea.tab === 'live') renderIdea(); }
     autoLayer && autoLayer.update();
-    computeStruct(); structLayer && structLayer.update();
+    computeStruct(); structLayer && structLayer.update(); probTick();
     bubbles && bubbles.update();
     applyTint(); paintLivePL();
     if (window.NEXUS && NEXUS.tick) NEXUS.tick();
@@ -2642,22 +2643,24 @@
       ${it('heat', '🔥', 'Heatmapa', 'Kde sa najviac obchodovalo, alebo kde čakajú veľké príkazy', S.heat.on)}
       ${it('range', '▭', 'Range a BOS', 'Bočné pásmo – vrch, spodok a prerazenie štruktúry', S.range.on)}
       ${it('fork', '⋔', 'Vidly (pitchfork)', 'Automaticky hore v uptrende, dole v downtrende', S.fork.on)}
+      ${it('prob', '🎲', 'Long / short pravdepodobnosť', 'Kam išla cena po 25 najpodobnejších pohyboch · živé', S.prob.on)}
       ${it('vwap', '🧲', 'VWAP alarm', 'Dotyk VWAP po dlhom čase (zlato) · spoločný pre všetky grafy', VW.cfg().on)}
-      <div class="sep"></div><div class="it" data-fnall><span class="ic">🔁</span><span class="grow"><b>Tieto algoritmy na všetky grafy</b><br><small>čiary, order bloky, heatmapa, range a vidly – každý graf vo všetkých plochách</small></span></div>
+      <div class="sep"></div><div class="it" data-fnall><span class="ic">🔁</span><span class="grow"><b>Tieto algoritmy na všetky grafy</b><br><small>čiary, order bloky, heatmapa, range, vidly a long / short – každý graf vo všetkých plochách</small></span></div>
 `;
     const bind = m => {
-      const fa = $('[data-fnall]', m); if (fa) fa.onclick = () => { closeMenu(); applyAll('func', { auto: S.auto, bubbles: S.bubbles, range: S.range, ob: S.ob, heat: S.heat, fork: S.fork, ideas: S.ideas, tint: S.tint }); };
+      const fa = $('[data-fnall]', m); if (fa) fa.onclick = () => { closeMenu(); applyAll('func', { auto: S.auto, bubbles: S.bubbles, range: S.range, ob: S.ob, heat: S.heat, prob: S.prob, fork: S.fork, ideas: S.ideas, tint: S.tint }); };
       $$('[data-fnon]', m).forEach(x => x.onchange = () => {
         const k = x.dataset.fnon, v = x.checked;
         if (k === 'lines') toggleAuto(v);
         else if (k === 'vwap') { VW.set({ on: v }); if (!EMBED) vwapAlarm(); toast(v ? '🧲 VWAP alarm zapnutý' : 'VWAP alarm vypnutý'); }
+        else if (k === 'prob') { S.prob.on = v; save(); probTick(); }
         else { S[k].on = v; save(); stKey = ''; computeStruct(); structLayer && structLayer.update(); if (k === 'ob' && v && !obShown()) toast('▦ Na tomto grafe teraz nie je žiadny platný order blok'); }
       });
       $$('[data-fn2]', m).forEach(x => x.onclick = x.oncontextmenu = e => {       // click or right click = settings
         if (e.type === 'contextmenu') { e.preventDefault(); e.stopPropagation(); } else if (e.target.closest('.sw-t')) return;
         closeMenu();
         const k = x.dataset.fn2;
-        if (k === 'lines') autoMenu(anchor); else if (k === 'volume') flowMenu(anchor); else if (k === 'range' || k === 'fork' || k === 'ob' || k === 'heat') structMenu(anchor, k); else if (k === 'vwap') vwapMenu(anchor); else strategiesDialog();
+        if (k === 'lines') autoMenu(anchor); else if (k === 'volume') flowMenu(anchor); else if (k === 'range' || k === 'fork' || k === 'ob' || k === 'heat') structMenu(anchor, k); else if (k === 'vwap') vwapMenu(anchor); else if (k === 'prob') probMenu(anchor); else strategiesDialog();
       });
       $$('[data-tn]', m).forEach(x => x[x.type === 'range' ? 'oninput' : 'onchange'] = () => {
         const k = x.dataset.tn; T[k] = x.type === 'checkbox' ? x.checked : +x.value;
@@ -2676,6 +2679,98 @@
         $$('[data-kit]', m).forEach(x => x.onclick = () => { const k = x.dataset.kit; closeMenu();
           setTimeout(() => { if (k === 'rp') $('#bReplay').onclick({ currentTarget: kit }); else if (k === 'fn') funcMenu(kit); else $('#bLib').onclick(); }, 0); });
       }); }
+
+  // ---- 🎲 long / short probability (v98): counted in prob.js (one worker per page, small charts ask the main page) -------------
+  // A new closed candle = new number + track record on this chart; the running candle is looked at every 15 s.
+  const PB = window.NX_prob || (() => {
+    let w = null, id = 0; const wait = new Map();
+    return { ask(q, cb) {
+      try { if (EMBED && parent.NX_prob) return parent.NX_prob.ask(q, cb); } catch (e) {}
+      if (!w) {
+        w = new Worker('static/prob.js' + ((($('script[src*="app.js"]') || {}).src || '').match(/\?v=\d+/) || [''])[0]);
+        w.onmessage = e => { const f = wait.get(e.data.id); wait.delete(e.data.id); try { if (f) f(e.data.r, e.data.err); } catch (x) {} };
+        w.onerror = () => { for (const f of wait.values()) try { f(null, 'worker'); } catch (x) {} wait.clear(); w = null; };
+      }
+      wait.set(++id, cb); w.postMessage({ id, q });
+    } };
+  })();
+  if (!EMBED) window.NX_prob = PB;
+  let pbR = null, pbKey = '', pbLive = null, pbAt = 0, pbBusy = false;
+  const pbDir = p => { const th = S.prob.th; return p * 100 >= th ? 1 : (1 - p) * 100 >= th ? -1 : 0; };
+  // how often it was right on this chart when it was at least this sure
+  const pbRec = th => { const a = ((pbR || {}).rec || []).filter(([p]) => Math.max(p, 100 - p) >= th), ok = a.filter(([p, w]) => (p > 50) === (w > 0)).length; return { n: a.length, pct: a.length ? Math.round(100 * ok / a.length) : 0 }; };
+  function probTick() {
+    const P = S.prob;
+    if (!P.on) { pbR = null; pbKey = ''; return paintProb(); }
+    if (loadedKey !== `${S.symbol}|${S.tf}`) return;
+    const all = src(), n = view.mode === 'live' && !view.replay ? all.length - 1 : all.length;
+    if (n < 300 || TF_SEC[S.tf] < 60) { pbR = { none: TF_SEC[S.tf] < 60 ? 'od timeframu 1m' : 'málo sviečok' }; pbKey = ''; return paintProb(); }
+    const key = `${loadedKey}|${all[n - 1].time}`, pack = (to, len) => { const { t, o, h, l, c, v, bv } = toD(all.slice(Math.max(0, to - len), to)); return { t, o, h, l, c, v, bv }; };
+    const q = { symbol: S.symbol, tf: S.tf, sec: TF_SEC[S.tf] };
+    if (key !== pbKey) {
+      if (!pbKey.startsWith(loadedKey + '|')) pbR = null;
+      pbKey = key; pbLive = null; pbAt = Date.now(); paintProb();
+      PB.ask({ ...q, D: pack(n, 1200) }, (r, err) => { if (key !== pbKey) return; pbR = err || !r ? { none: 'nepodarilo sa vypočítať' } : r.few !== undefined ? { none: 'málo uložených pohybov' } : r; paintProb(); });
+    } else if (P.live && pbR && pbR.rec && n < all.length && !pbBusy && Date.now() - pbAt > 15000) {
+      pbAt = Date.now(); pbBusy = true;
+      PB.ask({ ...q, live: true, D: pack(all.length, 600) }, r => { pbBusy = false; if (key === pbKey && r) { pbLive = r.live; paintProb(); } });
+    }
+  }
+  function paintProb() {
+    const P = S.prob; let b = $('#probBox');
+    if (!P.on || hideL.auto) { if (b) b.remove(); return; }
+    if (!b) {
+      b = document.createElement('div'); b.id = 'probBox'; b.className = 'no-chart'; $('#chartWrap').appendChild(b);
+      let d = null;
+      b.onpointerdown = e => { if (e.button !== 0) return; const r = b.getBoundingClientRect(); d = { x: e.clientX, y: e.clientY, ox: e.clientX - r.left, oy: e.clientY - r.top, on: false }; b.setPointerCapture(e.pointerId); };
+      b.onpointermove = e => {
+        if (!d || (!d.on && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 5)) return; d.on = true;
+        const W = $('#chartWrap').getBoundingClientRect(), r = b.getBoundingClientRect();
+        S.prob.x = +(100 * clampN(0, e.clientX - d.ox - W.left, W.width - r.width) / W.width).toFixed(2); S.prob.y = +(100 * clampN(0, e.clientY - d.oy - W.top, W.height - r.height) / W.height).toFixed(2); placeProb();
+      };
+      b.onpointerup = e => { const q = d; d = null; if (!q) return; if (q.on) save(); else { const ev = { clientX: e.clientX, clientY: e.clientY }; setTimeout(() => probInfo(ev), 0); } };
+      b.oncontextmenu = e => { e.preventDefault(); e.stopPropagation(); probMenu(ptAnchor(e)); };
+    }
+    const r = pbR;
+    if (!r || !r.rec) b.innerHTML = `<b class="pb-h">🎲 ${r && r.none ? esc(r.none) : 'počítam…'}</b>`;
+    else {
+      const up = Math.round(100 * r.p), dir = pbDir(r.p), t = pbRec(P.th);
+      b.innerHTML = `<b class="pb-h" style="color:${dir > 0 ? S.look.up : dir < 0 ? S.look.down : ''}">${dir > 0 ? `▲ LONG ${up} %` : dir < 0 ? `▼ SHORT ${100 - up} %` : '– bez výhody'}</b>
+        <div class="pb-bar" style="background:${S.look.down}"><i style="width:${up}%;background:${S.look.up}"></i></div>
+        <div class="pb-s"><span>▲ ${up} %</span>${P.live && pbLive !== null ? `<span title="Podľa sviečky, ktorá ešte beží">teraz ▲ ${Math.round(100 * pbLive)} %</span>` : ''}<span>▼ ${100 - up} %</span></div>
+        <div class="pb-s pb-r"><span>${t.n >= 30 ? `tu trafené ${t.pct} % z ${t.n}` : `úspešnosť tu: málo prípadov (${t.n})`}</span></div>`;
+    }
+    b.title = 'Podiel podobných pohybov z minulosti, ktoré išli hore / dole. Klik = podrobnosti, ťahanie = presun, pravý klik = nastavenia';
+    b.style.zoom = P.size === 100 ? '' : P.size / 100; placeProb();
+  }
+  function placeProb() { const b = $('#probBox'), P = S.prob, z = P.size / 100; if (!b) return; const W = $('#chartWrap').getBoundingClientRect(); if (P.x == null) { b.style.left = ''; b.style.top = ''; } else { b.style.left = P.x / 100 * W.width / z + 'px'; b.style.top = P.y / 100 * W.height / z + 'px'; } b.classList.toggle('pb-def', P.x == null); }
+  window.addEventListener('resize', () => placeProb());
+  function probInfo(ev) {
+    const r = pbR, P = S.prob; if (!r || !r.rec) return probMenu(ptAnchor(ev));
+    const dir = pbDir(r.p), a = r.atr, t = pbRec(P.th), t0 = pbRec(50), up = Math.round(100 * r.p);
+    ctxMenu(ev, `<div class="sec">🎲 Long / short · ${esc(sym().name || S.symbol)} ${S.tf}</div><div class="pb-info">
+      <p><b>${up} %</b> z ${r.n} najpodobnejších pohybov v minulosti išlo najprv hore, <b>${100 - up} %</b> dole (o 1 ATR = ${fmt(a)}). Sviečka ${esc(fmtTime(r.t))}, podobnosť ${r.sim} %.</p>
+      ${dir ? `<p>${dir > 0 ? '▲ Long' : '▼ Short'}: vstup <b>${fmt(r.price)}</b> · SL <b>${fmt(r.price - dir * a)}</b> · TP <b>${fmt(r.price + dir * r.tp * a)}</b></p>` : `<p>Smer ukazujem až od ${P.th} %. Teraz nie je výhoda na žiadnu stranu.</p>`}
+      <p><b>Ako sa to darilo na tomto grafe:</b><br>od ${P.th} %: ${t.n ? `trafené ${t.pct} % z ${t.n} prípadov` : 'žiadny prípad'}<br>všetky odhady: ${t0.n ? `${t0.pct} % z ${t0.n}` : '–'}</p>
+      <p class="muted">50 % = hod mincou. V teste na 6 trhoch (5m až 4h) bolo od 70 % trafených asi 56 %, pod 70 % iba asi 50 %. Je to pomôcka, nie istota.</p>
+      <p class="muted">${r.near.map(x => `${x.up ? '▲' : '▼'} ${esc(x.symbol)} ${esc(fmtTime(x.t0))} · ${x.sim} %`).join('<br>')}</p></div>
+      ${item('cfg', '⚙', 'Nastavenia…')}${item('lab', '🧪', 'Otvoriť Chamel Lab')}${item('off', '🙈', 'Vypnúť')}`, m => bindItems(m, { cfg: () => probMenu(ptAnchor(ev)), lab: () => (EMBED === 'lab' ? null : openPage('lab')), off: () => { S.prob.on = false; save(); probTick(); } }));
+  }
+  function probMenu(anchor) {
+    const html = () => { const P = S.prob; return `${algBack()}<div class="sec">🎲 Long / short pravdepodobnosť</div>
+      <label class="it"><input type="checkbox" data-pb="on" ${P.on ? 'checked' : ''}><span class="grow">Zobraziť v tomto grafe</span></label>
+      <label class="it"><input type="checkbox" data-pb="live" ${P.live ? 'checked' : ''}><span class="grow">Aj bežiaca sviečka („teraz“)<br><small>každých 15 sekúnd; hlavné číslo je z poslednej uzavretej</small></span></label>
+      <div class="it" style="cursor:default"><span class="grow">Ukázať smer od</span><select data-pb="th">${opts([60, 65, 70, 75, 80].map(v => [v + ' %', v]), P.th)}</select></div>
+      <div class="it" style="cursor:default"><span class="grow">Veľkosť</span><span class="op" style="width:170px"><input type="range" min="70" max="250" step="10" data-pb="size" value="${P.size}"><b>${P.size} %</b></span></div>
+      ${item('pos', '↺', 'Pôvodné miesto')}<div class="muted" style="font-size:11px;padding:4px 12px;max-width:330px">Porovná všetky indikátory s minulosťou a nájde 25 najpodobnejších pohybov. V teste mali zmysel až odhady od 70 %.</div>${algFoot('prob')}`; };
+    const bind = m => {
+      const after = () => { save(); probTick(); paintProb(); m.innerHTML = html(); bind(m); };
+      algBind(m, anchor, 'prob', after);
+      $$('[data-pb]', m).forEach(x => x[x.type === 'range' ? 'oninput' : 'onchange'] = () => { const k = x.dataset.pb; S.prob[k] = x.type === 'checkbox' ? x.checked : +x.value; if (k === 'size') x.nextElementSibling.textContent = x.value + ' %'; if (k === 'live') pbLive = null; save(); probTick(); paintProb(); });
+      $('[data-c=pos]', m).onclick = () => { S.prob.x = S.prob.y = null; save(); placeProb(); };
+    };
+    openMenu(anchor, html(), bind, { side: side(), cls: 'func-menu' });
+  }
 
   // ---- structure: ranges with BOS and pitchforks (struct.js), one chart layer -----------------------------------
   let stR = null, stKey = '', structLayer = null;
@@ -2840,7 +2935,7 @@
   const obStats = () => { if (!S.ob.on || !stR) return 'Zapni bloky a uvidíš, ako na tomto grafe držali.'; const r = stR.obs.filter(b => b.res !== null), w = r.filter(b => b.res > 0).length;
     return `Na tomto grafe: ${stR.obs.length} blokov, pri prvom návrate sa cena odrazila ${w} z ${r.length}${r.length ? ` (${Math.round(100 * w / r.length)} %)` : ''}. 50 % = náhoda. Blok sa ukáže až ${S.ob.len} sviečok po vrchole objemu.`; };
   // the same head and foot in the settings of every algorithm: back to the list · presets and defaults · this one on all charts
-  const ALG = { auto: 'Auto trendové čiary', ob: 'Order bloky', heat: 'Heatmapa', range: 'Range a BOS', fork: 'Vidly', tfBadge: 'Timeframe a odpočet' };
+  const ALG = { auto: 'Auto trendové čiary', ob: 'Order bloky', heat: 'Heatmapa', range: 'Range a BOS', fork: 'Vidly', prob: 'Long / short pravdepodobnosť', tfBadge: 'Timeframe a odpočet' };
   const algBack = () => '<div class="it alg-back" data-algback><span class="ic">‹</span><span class="grow">Algoritmy</span></div>';
   const algFoot = k => `<div class="sep"></div><div class="it" data-algall><span class="ic">🔁</span><span class="grow"><b>${ALG[k]} – na všetky grafy</b><br><small>toto nastavenie (aj zapnuté / vypnuté) v každom grafe všetkých plôch</small></span></div>
     <div class="sec">Predvolené a presety</div>${UI.presetBlock(k === 'auto' ? 'auto' : 'alg:' + k, { reset: true })}`;
@@ -3239,12 +3334,12 @@
   };
   // a workspace with `own` keeps its own indicators, functions and drawings (◻ Čistý graf starts with nothing on);
   // the other workspaces share one set, parked in S.wsShared while an own one is open
-  const OWN_KEYS = ['studies', 'auto', 'range', 'ob', 'heat', 'fork', 'ideas', 'bubbles', 'tint', 'drawings', 'tradeMarks', 'look', 'bgImg', 'type', 'renko', 'crosshair', 'legend', 'hideStudies', 'zoom'];
+  const OWN_KEYS = ['studies', 'auto', 'range', 'ob', 'heat', 'fork', 'prob', 'ideas', 'bubbles', 'tint', 'drawings', 'tradeMarks', 'look', 'bgImg', 'type', 'renko', 'crosshair', 'legend', 'hideStudies', 'zoom'];
   const snapOwn = () => JSON.parse(JSON.stringify(Object.fromEntries(OWN_KEYS.map(k => [k, k === 'studies' ? studies.filter(x => !x.temp) : S[k]]))));
-  const cleanState = () => ({ studies: [], auto: { ...S.auto, on: false }, range: { ...S.range, on: false }, ob: { ...S.ob, on: false }, heat: { ...S.heat, on: false }, fork: { ...S.fork, on: false }, ideas: { ...S.ideas, on: false },
+  const cleanState = () => ({ studies: [], auto: { ...S.auto, on: false }, range: { ...S.range, on: false }, ob: { ...S.ob, on: false }, heat: { ...S.heat, on: false }, prob: { ...S.prob, on: false }, fork: { ...S.fork, on: false }, ideas: { ...S.ideas, on: false },
     bubbles: { ...S.bubbles, on: false }, tint: { ...S.tint, on: false }, drawings: {}, tradeMarks: false });
   function applyOwn(st) {
-    if (!('ob' in st)) S.ob = clone(DEF.ob); if (!('heat' in st)) S.heat = clone(DEF.heat);          // workspaces saved before v79 must not take the order blocks of the previous one
+    if (!('ob' in st)) S.ob = clone(DEF.ob); if (!('heat' in st)) S.heat = clone(DEF.heat); if (!('prob' in st)) S.prob = clone(DEF.prob);          // workspaces saved before v79 must not take the order blocks of the previous one
     for (const k of OWN_KEYS) if (k in st) S[k] = DEF[k] && typeof DEF[k] === 'object' && !Array.isArray(DEF[k]) ? merge(DEF[k], st[k]) : st[k];
     studies = (S.studies || []).map(KS.normalize).filter(Boolean);
   }
@@ -3540,7 +3635,7 @@
   }
   window.NX_syncAll = syncAll;
   // keys an extra chart re-reads from its saved state after 🔁 (NX_reloadState)
-  const CH1_KEYS = ['studies', 'auto', 'range', 'ob', 'heat', 'fork', 'ideas', 'bubbles', 'tint', 'tradeMarks', 'look', 'bgImg', 'type', 'renko', 'crosshair', 'legend', 'hideStudies', 'addons'];
+  const CH1_KEYS = ['studies', 'auto', 'range', 'ob', 'heat', 'fork', 'prob', 'ideas', 'bubbles', 'tint', 'tradeMarks', 'look', 'bgImg', 'type', 'renko', 'crosshair', 'legend', 'hideStudies', 'addons'];
   window.NX_reloadState = () => { const st = LS.get(KEY, null); if (st) adoptState(st); };
   // two tabs of the app (or a tab left open) used to bring old settings back: each saves its own copy of the chart. Now a
   // tab takes what the other one saved, so its next save carries the newest settings.
@@ -3878,6 +3973,7 @@
       R('Analýza', 'range', 'Range + BOS', S.range.on, v => { S.range.on = v; stKey = ''; computeStruct(); structLayer && structLayer.update(); }, 2, '', () => structMenu($('#bAlgos'), 'range')),
       R('Analýza', 'ob', 'Order bloky', S.ob.on, v => { S.ob.on = v; stKey = ''; computeStruct(); structLayer && structLayer.update(); }, 1, '', () => structMenu($('#bAlgos'), 'ob')),
       R('Analýza', 'heat', 'Heatmapa', S.heat.on, v => { S.heat.on = v; structLayer && structLayer.update(); }, 1, '', () => structMenu($('#bAlgos'), 'heat')),
+      R('Analýza', 'prob', 'Long / short pravdepodobnosť', S.prob.on, v => { S.prob.on = v; probTick(); }, 1, '', () => probMenu($('#bAlgos'))),
       R('Analýza', 'fork', 'Vidly (pitchfork)', S.fork.on, v => { S.fork.on = v; stKey = ''; computeStruct(); structLayer && structLayer.update(); }, 1, '', () => structMenu($('#bAlgos'), 'fork')),
       R('Analýza', 'ideas', 'Živé nápady (značky v grafe)', S.ideas.on, v => { S.ideas.on = v; tlKey = ''; buildChart(); }, 1, '', () => strategiesDialog()),
       R('Analýza', 'bubbles', 'Objemové bubliny', S.bubbles.on, v => { S.bubbles.on = v; save(); bubbles && bubbles.update(); }, 2, '', () => flowMenu($('#bAlgos'))),

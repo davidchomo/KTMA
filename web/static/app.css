@@ -1158,6 +1158,12 @@ table.al-t tr.bad { opacity: .62; }
 #tfBadge { position: absolute; z-index: 6; display: flex; align-items: center; gap: 6px; padding: 3px 8px; border-radius: 8px; background: rgba(18,21,30,.55); border: 1px solid rgba(255,255,255,.1);
   color: #d1d4dc; font-size: 12px; font-variant-numeric: tabular-nums; cursor: grab; user-select: none; touch-action: none; backdrop-filter: blur(3px); white-space: nowrap; }
 #tfBadge.tfb-def { top: 6px; right: 76px; }
+#probBox { position: absolute; z-index: 6; min-width: 150px; padding: 6px 10px; border-radius: 8px; background: rgba(18,21,30,.82); border: 1px solid rgba(255,255,255,.12); color: #d1d4dc; font-size: 12px; cursor: grab; user-select: none; touch-action: none; }
+#probBox.pb-def { top: 8px; left: 130px; }
+#probBox .pb-h { display: block; font-size: 14px; } .pb-bar { height: 5px; border-radius: 3px; overflow: hidden; margin: 5px 0 4px; } .pb-bar i { display: block; height: 100%; }
+#probBox .pb-s { display: flex; justify-content: space-between; gap: 10px; font-size: 11px; white-space: nowrap; } #probBox .pb-r { color: #9598a1; }
+.light #probBox { background: rgba(255,255,255,.88); color: #333; border-color: rgba(0,0,0,.15); }
+.pb-info { padding: 2px 12px 6px; max-width: 340px; font-size: 12px; line-height: 1.5; } .pb-info p { margin: 0 0 8px; white-space: normal; }
 #tfBadge .tfb-tf { font-weight: 700; color: var(--tfb-c, #fff); } #tfBadge .tfb-cd { color: var(--tfb-c, #b2b5be); } #tfBadge .tfb-cd.soon { color: #f7a600; font-weight: 600; } #tfBadge .tfb-cd.closed { color: #787b86; }
 body.light #tfBadge, .light #tfBadge { background: rgba(255,255,255,.7); color: #333; }
 /* side workspace dock: drag the right edge for the width */

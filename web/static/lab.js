@@ -214,7 +214,7 @@
         ${s.n < 8 ? `<p class="muted">Ešte málo naučených pohybov (${s.n}). Daj <b>🌐 Skenovať všetko</b> alebo ulož pár pohybov cez <b>✂ Uložiť pohyb</b>.</p>` : s.dir
           ? `<div class="lab-big ${s.dir > 0 ? 'up' : 'dn'}">${s.dir > 0 ? '▲ LONG' : '▼ SHORT'} · ${p} % podobných pohybov išlo týmto smerom</div>
              <div>Vstup <b>${fmt(c)}</b> · SL <b class="dn">${fmt(c - s.dir * a)}</b> (1 ATR) · TP <b class="up">${fmt(c + s.dir * s.tp * a)}</b> (${s.tp.toFixed(1)} ATR – medián pohybu podobných)</div>`
-          : `<div class="lab-big">Bez jasnej výhody</div><div class="muted">Podobné situácie išli hore ${Math.round(100 * s.pUp)} % a dole ${100 - Math.round(100 * s.pUp)} % – návrh dávam od 62 %.</div>`}
+          : `<div class="lab-big">Bez jasnej výhody</div><div class="muted">Podobné situácie išli hore ${Math.round(100 * s.pUp)} % a dole ${100 - Math.round(100 * s.pUp)} % – návrh dávam od 70 % (pod tým to v teste bola iba náhoda).</div>`}
         <div class="muted" style="margin-top:6px">Podľa ${s.n} najpodobnejších uložených pohybov (všetkých ${Object.keys(s.f).length} indikátorov naraz), priemerná podobnosť ${s.sim ?? '–'} %. Uložené pohyby (✂) majú trojnásobnú váhu. Nie je to istota – je to štatistika minulosti.</div></div>
         ${best ? `<div class="lab-card"><h4>🎯 Vyzerá to ako tvoj uložený pohyb</h4>${best.c.symbol} ${best.c.timeframe} ${when(best.c.t0)} ${best.c.dir > 0 ? '▲' : '▼'} ${best.c.outcome.move} ATR – podobnosť <b>${best.s} %</b>${best.c.note ? `<br><i>${esc(best.c.note)}</i>` : ''}</div>` : ''}
         ${s.now.length ? `<div class="lab-card"><h4>Na tejto sviečke</h4>${s.now.map(r => `${LAB.KINDS[r.kind]} ${r.dir > 0 ? '▲' : '▼'}`).join('<br>')}</div>` : ''}

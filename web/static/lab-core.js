@@ -134,6 +134,8 @@ const LAB = (() => {
   }
   const simPct = d => Math.max(0, Math.round(100 * (1 - d / 0.35)));
   // neighbours vote with the direction price actually went first (dir × hit); saved moves count three times
+  // (walk-forward, 6 markets, 5m–4h, Dec 2026: votes of 62–70 % were right 51 % of the time, from 70 % on 56 %)
+  const TH = 0.7;
   function suggest(f, pool, meta, o = {}) {
     const K = o.k || 25, cand = pool.filter(r => r.outcome && (r.kind === 'case' || (r.outcome.done && r.outcome.hit)) && (!o.kind || r.kind === o.kind || r.kind === 'case'));
     const near = cand.map(r => ({ r, d: distance(f, r.features, meta) })).filter(x => fin(x.d)).sort((a, b) => a.d - b.d).slice(0, K);
@@ -141,7 +143,7 @@ const LAB = (() => {
     let up = 0, dn = 0, mfe = [];
     for (const { r } of near) { const w = r.kind === 'case' ? 3 : 1, u = r.kind === 'case' ? r.dir : r.dir * r.outcome.hit; if (u > 0) up += w; else dn += w; mfe.push(r.outcome.mfe || 1); }
     const pUp = up / (up + dn), sim = simPct(near.reduce((s, x) => s + x.d, 0) / near.length);
-    const dir = pUp >= (o.th || 0.62) ? 1 : pUp <= 1 - (o.th || 0.62) ? -1 : 0;
+    const dir = pUp >= (o.th || TH) ? 1 : pUp <= 1 - (o.th || TH) ? -1 : 0;
     mfe.sort((a, b) => a - b);
     return { n: near.length, near, pUp, sim, dir, tp: Math.max(1, Math.min(3, mfe[Math.floor(mfe.length / 2)])) };
   }

@@ -2,7 +2,12 @@
 
 One entry per version; keep it short and non-technical. The version's commit is the way back ("go back to version N").
 
-## Version 97 – 17 December 2026
+## Version 98 – 17 December 2026
+- New algorithm 🎲 Long / short pravdepodobnosť (🧩 Algoritmy, every chart on its own, off by default). A small box on the chart shows how many of the 25 most similar past moves went up and down. New number with every closed candle, the running candle every 15 seconds. It counts in the background, so the charts stay smooth.
+- The box also shows how often it was right on that chart. Click = details (entry, stop, target), drag = move it, right click = settings (from which % a direction is shown, size…).
+- Tested on past data of 6 markets: under 70 % it was right only about half of the time, from 70 % about 56 %. So a direction is shown from 70 %, also in the Lab (was 62 %).
+
+## Version 97 – 17 December 2026 (commit ed58094)
 - Chat / News / Board window: A− / A+ now also changes the tabs, the cross and the size buttons, and goes up to 300 % (was 180 %). The same for the other floating windows (idea, volume tape, algo).
 - Chamel Lab: the chart is now the same one as the main charts – same settings, right-click menus, indicators, algorithms, drawings, tools and live candles. The Lab's own things stay on top of it: long / short probability, volume moves, touches, ranges, saved moves and similar moves. Colours are shared with the main charts, the rest of the settings is the Lab's own (it starts as a copy of the main chart).
 - The Lab counts again by itself when a candle closes (at most once a minute). Button „⚙ Nastavenia grafu“ in its bar.
