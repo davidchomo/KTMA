@@ -2,7 +2,10 @@
 
 One entry per version; keep it short and non-technical. The version's commit is the way back ("go back to version N").
 
-## Version 92 – 17 December 2026
+## Version 93 – 17 December 2026
+- The „Panel“ tab (toolbar options) is gone from the chart settings. The options are in the right-click menu of the toolbar itself, now on small charts too.
+
+## Version 92 – 17 December 2026 (commit 2653a16)
 - All candle width changes of versions 88–91 taken back (wide slider, held price scale, locked width, body over 100 %). Charts with a locked width go back to the normal one. The timeframe label settings of version 88 stay.
 
 ## Version 91 – 17 December 2026 (commit a20cea7, taken back in 92)

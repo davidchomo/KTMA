@@ -127,5 +127,6 @@ app.js sections (grep `// ---- `): state/save/undo · data (fetchBars, live WS) 
 - [x] v90 (branch3): `setSpacing(bs)` keeps the right gap in pixels; `gapBars` = look.rightOffset bars up to 8 px spacing, constant pixels above.
 - [x] v91 (branch3): `look.candle.lock` – `scaleOpts()` (handleScale), `keepWidth()` puts the spacing back after any range change, `priceWheel()` zooms the held price range (`S.zoom.side`). Setting a width switches the lock on.
 - [x] v92 (branch3): v89–v91 (candle width: sideHold / setSpacing / lock) reverted on request, app.js = v88 + spacing slider max 200; startRules `tidy` cleans candle.lock, zoom.side, body > 100 from saved charts.
+- [x] v93 (branch3): chart settings without the `panel` tab; `settings('panel')` opens it as its own window from the toolbar right-click menu, which now also works in EMBED.
 - [ ] Lab ideas: honest walk-forward check of the kNN suggestions (only records older than the bar), live alerts when the last bar matches a saved move, more move types (gaps, sweeps of highs/lows).
 - [ ] Ideas: walk-forward parameter check per market; algo signals as alerts in the scanner; per-member permissions UI (owner can change roles via PUT members).

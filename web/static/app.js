@@ -1509,7 +1509,7 @@
     }, { side: side(), cls: 'draw' });
   };
   $('#bHideBar').onclick = () => { if (!EMBED) return toggleBar(); S.lastToolbar = S.toolbar; S.toolbar = 'hidden'; save(); applyToolbar(); };
-  $('#showToolbar').onclick = () => { if (!EMBED) return toggleBar(true); S.toolbar = 'top'; save(); applyToolbar(); };
+  $('#showToolbar').onclick = () => { if (!EMBED) return toggleBar(true); S.toolbar = S.lastToolbar && S.lastToolbar !== 'hidden' ? S.lastToolbar : 'top'; save(); applyToolbar(); };
   $('#bFull').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}));
   document.addEventListener('fullscreenchange', () => { $('#fullIcon').textContent = document.fullscreenElement ? '🗗' : '⛶'; $('#bFull').title = document.fullscreenElement ? 'Ukončiť celú obrazovku' : 'Celá obrazovka (F11)'; });
   $('#backLive').onclick = () => { exitReplay(); view = { mode: 'live' }; alertMark = null; load(); };
@@ -1739,9 +1739,9 @@
     const rng = (k, min, max, unit) => `<span class="op" style="width:300px"><input type="range" min="${min}" max="${max}" data-cs="${k}" value="${Math.min(max, L.candle[k])}"><input type="number" class="cs-n" min="${CS_LIM[k][0]}" max="${CS_LIM[k][1]}" data-csn="${k}" value="${L.candle[k]}"><b>${unit}</b></span>`;
     const set = (path, v) => { const ks = path.split('.'); let o = S; while (ks.length > 1) o = o[ks.shift()]; o[ks[0]] = v; };
     const paint = () => {
-      const d = openDialog(`<div class="dlg-h"><span>Nastavenia grafu</span><small class="dlg-of">${esc(sym().name || S.symbol)} · ${S.tf}</small><button class="ib" data-x>✕</button></div><div class="dlg-b">
-        <div class="tabs">${[['bars', 'Sviečky'], ['canvas', 'Plátno'], ['legend', 'Legenda'], ['scale', 'Mierka'], ['cross', 'Kurzor'], ['size', '🔎 Veľkosť textu'], ['panel', 'Panel'], ['styles', '🖼 Štýly a pozadia'], ['lang', '🌐 Jazyk / Language'], ['data', 'Dáta']].map(([k, n]) => `<span class="tab ${tab === k ? 'on' : ''}" data-tab="${k}">${n}</span>`).join('')}</div>${body()}</div>
-        <div class="dlg-f"><button class="btn" data-defmenu>Predvolené ▾</button><button class="btn" data-allc title="Sviečky, farby, pozadie, mriežka, kurzor, legenda a typ grafu aj vo všetkých ostatných grafoch a plochách">🔁 Na všetky grafy</button><span class="grow"></span><button class="btn pri" data-x>Hotovo</button></div>`, null, 'wide');
+      const d = openDialog(`<div class="dlg-h"><span>${tab === 'panel' ? 'Panel nástrojov' : 'Nastavenia grafu'}</span><small class="dlg-of">${esc(sym().name || S.symbol)} · ${S.tf}</small><button class="ib" data-x>✕</button></div><div class="dlg-b">
+        <div class="tabs" ${tab === 'panel' ? 'style="display:none"' : ''}>${[['bars', 'Sviečky'], ['canvas', 'Plátno'], ['legend', 'Legenda'], ['scale', 'Mierka'], ['cross', 'Kurzor'], ['size', '🔎 Veľkosť textu'], ['styles', '🖼 Štýly a pozadia'], ['lang', '🌐 Jazyk / Language'], ['data', 'Dáta']].map(([k, n]) => `<span class="tab ${tab === k ? 'on' : ''}" data-tab="${k}">${n}</span>`).join('')}</div>${body()}</div>
+        <div class="dlg-f"><button class="btn" data-defmenu ${tab === 'panel' ? 'style="display:none"' : ''}>Predvolené ▾</button><button class="btn" data-allc ${tab === 'panel' ? 'style="display:none"' : ''} title="Sviečky, farby, pozadie, mriežka, kurzor, legenda a typ grafu aj vo všetkých ostatných grafoch a plochách">🔁 Na všetky grafy</button><span class="grow"></span><button class="btn pri" data-x>Hotovo</button></div>`, null, 'wide');
       $$('[data-tab]', d).forEach(x => x.onclick = () => { if (x.dataset.tab === 'styles') { closeDialog(); stylesDialog(); return; } tab = x.dataset.tab; paint(); });
       $$('[data-live]', d).forEach(x => x.onchange = () => { L[x.dataset.live] = +x.value; save(); buildChart(); });
       const lcS = $('[data-livec]', d), lcC = $('[data-livecc]', d);
@@ -4235,10 +4235,10 @@
   }
 
   // right click on the toolbar (left / right / top / bottom): where it sits, how wide and how see-through it is
-  if (!EMBED) $('#toolbar').addEventListener('contextmenu', e => {
+  $('#toolbar').addEventListener('contextmenu', e => {
     if (e.target.closest('input, textarea, select')) return;
     e.preventDefault();
-    const P = S.panel, POS = [['top', '⬆ Hore'], ['left', '⬅ Vľavo'], ['right', '➡ Vpravo'], ['bottom', '⬇ Dole']];
+    const P = S.panel, POS = [['top', '⬆ Hore'], ['left', '⬅ Vľavo'], ['right', '➡ Vpravo'], ['bottom', '⬇ Dole'], ...(EMBED ? [['hidden', '🙈 Skryť']] : [])];
     const html = () => `<div class="sec">Panel nástrojov – umiestnenie</div>
       ${POS.map(([k, n]) => `<div class="it ${S.toolbar === k ? 'on' : ''}" data-tbp="${k}"><span class="ic">${S.toolbar === k ? '✓' : ''}</span><span class="grow">${n}</span></div>`).join('')}
       ${['left', 'right'].includes(S.toolbar) ? `<div class="sec">Bočný panel</div>
@@ -4246,9 +4246,9 @@
       <div class="it" style="cursor:default"><span class="grow">Krytie</span><span class="op" style="width:150px"><input type="range" min="0" max="100" data-tbs="sideOpacity" value="${P.sideOpacity ?? 100}"><b>${P.sideOpacity ?? 100} %</b></span></div>
       <label class="it"><input type="checkbox" data-tbf ${P.sideFloat ? 'checked' : ''}><span class="grow">Plávať nad grafom (graf sa nezúži)</span></label>` : ''}
       ${topPanel() ? `<div class="it" style="cursor:default"><span class="grow">Veľkosť</span><span class="op" style="width:170px"><input type="range" min="70" max="220" step="5" data-tbs="topZ" value="${P.topZ || 100}"><b>${P.topZ || 100} %</b></span></div>` : ''}
-      <label class="it"><input type="checkbox" data-tbstart ${P.startHidden !== false ? 'checked' : ''}><span class="grow">Pri štarte aplikácie panel skryť (všetky grafy)</span></label>
+      ${EMBED ? '' : `<label class="it"><input type="checkbox" data-tbstart ${P.startHidden !== false ? 'checked' : ''}><span class="grow">Pri štarte aplikácie panel skryť (všetky grafy)</span></label>`}
       <div class="sep"></div><div class="it" data-tbset><span class="ic">⚙</span><span class="grow">Ďalšie nastavenia panela…</span></div>
-      ${dockCfg().on ? '' : '<div class="it" data-tbdock><span class="ic">▦</span><span class="grow">Zobraziť prepínač plôch</span></div>'}`;
+      ${EMBED || dockCfg().on ? '' : '<div class="it" data-tbdock><span class="ic">▦</span><span class="grow">Zobraziť prepínač plôch</span></div>'}`;
     const bind = m => {
       $$('[data-tbp]', m).forEach(x => x.onclick = () => { const k = x.dataset.tbp; if (k === 'hidden') { S.lastToolbar = S.toolbar; closeMenu(); } S.toolbar = k; save(); applyToolbar(); applySide(); if (k !== 'hidden') { m.innerHTML = html(); bind(m); } });
       $$('[data-tbs]', m).forEach(x => x.oninput = () => { P[x.dataset.tbs] = +x.value; x.nextElementSibling.textContent = x.value + (x.dataset.tbs === 'sideW' ? ' px' : ' %'); applySide(); applyTopSize(); clearTimeout(x._t); x._t = setTimeout(save, 300); });
