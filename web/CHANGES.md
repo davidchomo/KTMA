@@ -2,7 +2,11 @@
 
 One entry per version; keep it short and non-technical. The version's commit is the way back ("go back to version N").
 
-## Version 86 – 17 December 2026
+## Version 87 – 17 December 2026
+- New algorithm 🔥 Heatmapa (Algoritmy). Two kinds: traded volume per price (works on old candles too) and orders waiting on the Binance exchange (gold only, recorded by our server from this version on, 30 days kept).
+- Settings: how many candles, fineness, three colour sets, visibility, hide weak places, prices of the three strongest places, presets, to all charts.
+
+## Version 86 – 17 December 2026 (commit 3065c4b)
 - Order blocks: the upper, middle and lower line can each be switched off (right click on a block → Vzhľad).
 
 ## Version 85 – 17 December 2026 (commit 10c5495)

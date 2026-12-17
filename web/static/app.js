@@ -43,6 +43,7 @@
     ideas: { on: true, markers: true, history: true, notify: true, sound: false, minTouches: 0, minLevel: 0, rr: 2, minScore: 1, strat: {} },
     tint: { on: false, opacity: 18, label: true },
     range: { on: false, solid: true, minLen: 15, maxAtr: 3.5, minTests: 2, count: 6, bos: true, mid: true, fill: 10, ext: 40, width: 1.5, color: '#5b9cf6', up: '#00c853', down: '#ff1744' },
+    heat: { on: false, src: 'vol', win: 100, rows: 100, min: 20, opacity: 65, pal: 'heat', labels: true },
     ob: { on: false, len: 5, vol: 0, tests: 0, bull: 3, bear: 3, mit: 'wick', top: true, bot: true, avg: true, labels: true, old: false, fill: 18, up: '#2962ff', down: '#f23645' },
     fork: { on: false, type: 'andrews', k: 0, count: 1, half: false, fill: 6, ext: 80, width: 1.5, up: '#26a69a', down: '#ef5350' },
     scan: { symbols: ['XAUUSD', 'XAGUSD', 'BTCUSD'], tfs: ['1m', '5m', '15m', '1h', '4h'], fresh: 3, near: true, minScore: 0, every: 0 },
@@ -2629,13 +2630,14 @@
     const it = (k, ic, n, sub, on) => `<div class="it fn-it" data-fn2="${k}"><span class="ic">${ic}</span><span class="grow"><b>${n}</b><small>${sub}</small></span><label class="sw-t" title="Zapnúť / vypnúť v tomto grafe"><input type="checkbox" data-fnon="${k}" ${on ? 'checked' : ''}><i></i></label><span class="car-r" title="Nastavenia">›</span></div>`;
     const html = () => `<div class="sec">Algoritmy · klik alebo pravý klik = nastavenia</div>${it('lines', '📐', 'Auto trendové čiary', 'Podpora, rezistencia, úrovne a kanály', S.auto.on)}
       ${it('ob', '▦', 'Order bloky', 'Zóny pri vrcholoch objemu, kam sa cena môže vrátiť', S.ob.on)}
+      ${it('heat', '🔥', 'Heatmapa', 'Kde sa najviac obchodovalo, alebo kde čakajú veľké príkazy', S.heat.on)}
       ${it('range', '▭', 'Range a BOS', 'Bočné pásmo – vrch, spodok a prerazenie štruktúry', S.range.on)}
       ${it('fork', '⋔', 'Vidly (pitchfork)', 'Automaticky hore v uptrende, dole v downtrende', S.fork.on)}
       ${it('vwap', '🧲', 'VWAP alarm', 'Dotyk VWAP po dlhom čase (zlato) · spoločný pre všetky grafy', VW.cfg().on)}
-      <div class="sep"></div><div class="it" data-fnall><span class="ic">🔁</span><span class="grow"><b>Tieto algoritmy na všetky grafy</b><br><small>čiary, order bloky, range a vidly – každý graf vo všetkých plochách</small></span></div>
+      <div class="sep"></div><div class="it" data-fnall><span class="ic">🔁</span><span class="grow"><b>Tieto algoritmy na všetky grafy</b><br><small>čiary, order bloky, heatmapa, range a vidly – každý graf vo všetkých plochách</small></span></div>
 `;
     const bind = m => {
-      const fa = $('[data-fnall]', m); if (fa) fa.onclick = () => { closeMenu(); applyAll('func', { auto: S.auto, bubbles: S.bubbles, range: S.range, ob: S.ob, fork: S.fork, ideas: S.ideas, tint: S.tint }); };
+      const fa = $('[data-fnall]', m); if (fa) fa.onclick = () => { closeMenu(); applyAll('func', { auto: S.auto, bubbles: S.bubbles, range: S.range, ob: S.ob, heat: S.heat, fork: S.fork, ideas: S.ideas, tint: S.tint }); };
       $$('[data-fnon]', m).forEach(x => x.onchange = () => {
         const k = x.dataset.fnon, v = x.checked;
         if (k === 'lines') toggleAuto(v);
@@ -2646,7 +2648,7 @@
         if (e.type === 'contextmenu') { e.preventDefault(); e.stopPropagation(); } else if (e.target.closest('.sw-t')) return;
         closeMenu();
         const k = x.dataset.fn2;
-        if (k === 'lines') autoMenu(anchor); else if (k === 'volume') flowMenu(anchor); else if (k === 'range' || k === 'fork' || k === 'ob') structMenu(anchor, k); else if (k === 'vwap') vwapMenu(anchor); else strategiesDialog();
+        if (k === 'lines') autoMenu(anchor); else if (k === 'volume') flowMenu(anchor); else if (k === 'range' || k === 'fork' || k === 'ob' || k === 'heat') structMenu(anchor, k); else if (k === 'vwap') vwapMenu(anchor); else strategiesDialog();
       });
       $$('[data-tn]', m).forEach(x => x[x.type === 'range' ? 'oninput' : 'onchange'] = () => {
         const k = x.dataset.tn; T[k] = x.type === 'checkbox' ? x.checked : +x.value;
@@ -2685,7 +2687,7 @@
     attached(p) { this.p = p; } detached() { this.p = null; }
     update() { if (this.p) this.p.requestUpdate(); }
     updateAllViews() {}
-    paneViews() { return [{ zOrder: () => 'normal', renderer: () => ({ draw: t => this.draw(t) }) }]; }
+    paneViews() { return [{ zOrder: () => 'bottom', renderer: () => ({ draw: t => drawHeat(t, this.p) }) }, { zOrder: () => 'top', renderer: () => ({ draw: t => heatLabels(t) }) }, { zOrder: () => 'normal', renderer: () => ({ draw: t => this.draw(t) }) }]; }
     draw(target) {
       const hits = this.hits = [];
       if (!this.p || !stR || hideL.auto) return;
@@ -2750,11 +2752,86 @@
       });
     }
   }
+  // ---- 🔥 heat map (v87): S.heat.src 'vol' = traded volume per price over the last `win` bars (a bar's volume is spread evenly over its
+  // high–low), 'book' = orders waiting in the Binance book, recorded by the server (/api/book, gold only). One pixel per bar × price step.
+  const HEAT_PAL = { heat: [[24, 60, 170], [0, 170, 200], [250, 210, 40], [255, 70, 30]], gold: [[70, 50, 10], [150, 105, 20], [230, 175, 50], [255, 240, 190]], blue: [[20, 40, 110], [30, 90, 210], [70, 170, 255], [225, 245, 255]] };
+  const heatRGB = (p, v) => { const a = HEAT_PAL[p] || HEAT_PAL.heat, x = Math.max(0, Math.min(1, v)) * (a.length - 1), k = Math.min(a.length - 2, Math.floor(x)), f = x - k; return a[k].map((c, j) => c + (a[k + 1][j] - c) * f); };
+  const heatStep = (want, book) => { if (book) return [0.25, 0.5, 1, 2, 5, 10, 25, 50, 100].find(x => x >= want) || 250; const e = Math.pow(10, Math.floor(Math.log10(want))); return [1, 2, 2.5, 5, 10].map(x => x * e).find(x => x >= want * 0.999); };
+  const bookR = { key: '', at: 0, busy: false, d: null, err: '', t: null }, heatCv = document.createElement('canvas');
+  const heatOn = () => S.heat.on && S.heat.src === 'book' && !!D;
+  function bookLoad(t0, t1, sec, step) {
+    const c = bookR.ask, inside = c && c.sym === S.symbol && c.sec === sec && c.step === step && t0 >= c.t0 && t1 <= c.t1;
+    if (bookR.busy || (inside && Date.now() - bookR.at < 10000)) return;
+    const pad = Math.max(3600, Math.round((t1 - t0) / 2)), q = inside ? c : { sym: S.symbol, sec, step, t0: Math.floor(t0 - pad), t1: Math.ceil(t1 + pad) };
+    bookR.busy = true; bookR.at = Date.now();
+    fetch(`api/book?symbol=${q.sym}&start=${q.t0}&end=${q.t1}&sec=${Math.ceil(sec)}&step=${step}`).then(async r => { if (!r.ok) throw new Error(r.status === 404 ? 'Čakajúce príkazy sa nahrávajú len pre zlato (XAU/USD).' : 'Knihu príkazov sa nepodarilo načítať.'); return r.json(); })
+      .then(d => { bookR.d = { ...d, sym: q.sym }; bookR.ask = q; bookR.err = ''; }).catch(e => { bookR.err = e.message || 'chyba'; bookR.ask = q; bookR.d = null; })
+      .finally(() => { bookR.busy = false; structLayer && structLayer.update(); const el = $('[data-heatst]'); if (el) el.textContent = heatStats(); });
+  }
+  setInterval(() => { if (heatOn() && !document.hidden && Date.now() - bookR.at >= 10000 && structLayer) structLayer.update(); }, 5000);
+  function heatStats() {
+    if (S.heat.src !== 'book') return 'Teplejšia farba = na tej cene sa za posledné sviečky zobchodovalo viac. Objem sviečky je rozložený rovnomerne medzi jej high a low, lebo burza ho po cenách nedáva. Farby sa počítajú podľa toho, čo je práve na obrazovke.';
+    const d = bookR.d && bookR.d.sym === S.symbol ? bookR.d : null, f = d && d.first ? new Date(d.first * 1000).toLocaleString('sk-SK', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+    return bookR.err || `Skutočné čakajúce príkazy z burzy Binance (zlato), asi 15 $ nad a pod cenou. ${f ? `Nahráva sa od ${f}, staršia história neexistuje.` : ''} Veľký príkaz môže jeho majiteľ kedykoľvek zrušiť.`;
+  }
+  let heatTop = [];                                    // labels of the strongest prices, drawn over the candles
+  function heatLabels(target) {
+    if (!heatTop.length) return;
+    target.useBitmapCoordinateSpace(({ context: ctx, bitmapSize: { width: W }, horizontalPixelRatio: hr, verticalPixelRatio: vr }) => {
+      ctx.font = `600 ${11 * vr}px ${fontCss(S.look.font)}`; ctx.textAlign = 'right';
+      for (const [y, s] of heatTop) { const w = ctx.measureText(s).width; ctx.fillStyle = 'rgba(10,12,18,.78)'; ctx.fillRect(W - w - 14 * hr, y - 8 * vr, w + 10 * hr, 16 * vr); ctx.fillStyle = '#ffe082'; ctx.fillText(s, W - 9 * hr, y + 4 * vr); }
+    });
+  }
+  function drawHeat(target, p) {
+    heatTop = []; const H = S.heat; if (!p || !H.on || hideL.auto || !D || D.t.length < 2) return;
+    const ts = p.chart.timeScale(), se = p.series, vr = ts.getVisibleLogicalRange(), n = D.t.length; if (!vr) return;
+    const i0 = Math.max(0, Math.floor(vr.from)), i1 = Math.min(n - 1, Math.ceil(vr.to)), isBook = H.src === 'book'; if (i1 < i0) return;
+    target.useBitmapCoordinateSpace(({ context: ctx, bitmapSize: { width: W, height: HH }, horizontalPixelRatio: hr, verticalPixelRatio: vr2 }) => {
+      const pa = se.coordinateToPrice(0), pb = se.coordinateToPrice(HH / vr2); if (pa === null || pb === null) return;
+      const lo = Math.min(pa, pb), hi = Math.max(pa, pb); if (!(hi > lo) || !Number.isFinite(hi - lo)) return;
+      const step0 = heatStep((hi - lo) / H.rows, isBook), note = s => { ctx.fillStyle = rgba(S.look.text || '#b2b5be', 80); ctx.font = `${12 * vr2}px system-ui`; ctx.textAlign = 'left'; ctx.fillText(s, 12 * hr, HH - 14 * vr2); };
+      const C = i1 - i0 + 1; let step = step0, off = 0, B = null;
+      if (isBook) {
+        const sec = TF_SEC[S.tf] || 60; bookLoad(D.t[i0], D.t[i1] + sec, Math.max(60, sec), step0);
+        B = bookR.d && bookR.d.sym === S.symbol ? bookR.d : null;
+        if (!B) return note('🔥 ' + (bookR.err || 'Heatmapa: načítavam čakajúce príkazy…'));
+        step = B.step; off = B.offset || 0;
+      }
+      const r0 = Math.floor((lo - off) / step), R = Math.min(800, Math.floor((hi - off) / step) - r0 + 1), live = isBook && i1 === n - 1 && view.mode === 'live' && !view.replay;
+      const g = new Float32Array((C + 1) * R);                                          // last column = the book right now
+      if (isBook) {
+        const put = (c, base, q) => { for (let j = 0; j < q.length; j++) { const r = base + j - r0; if (r >= 0 && r < R) g[c * R + r] = Math.max(g[c * R + r], q[j]); } };
+        const cols = B.cols, sec = TF_SEC[S.tf] || 60; let j = 0;
+        if (sec >= 60) { for (let i = i0; i <= i1; i++) { const a = D.t[i], b = i + 1 < n ? D.t[i + 1] : a + sec; while (j < cols.length && cols[j][0] < a) j++; for (; j < cols.length && cols[j][0] < Math.min(b, a + sec); j++) put(i - i0, cols[j][1], cols[j][2]); } }
+        else for (let i = i0; i <= i1; i++) { while (j + 1 < cols.length && cols[j + 1][0] <= D.t[i]) j++; if (cols[j] && cols[j][0] <= D.t[i] && D.t[i] - cols[j][0] < 60) put(i - i0, cols[j][1], cols[j][2]); }
+        if (live && B.now) put(C, B.now[0], B.now[1]);
+      } else {
+        const acc = new Float64Array(R), add = (i, s) => { const a = Math.floor(D.l[i] / step), b = Math.floor(D.h[i] / step), v = s * (D.v[i] || 0) / (b - a + 1); for (let r = Math.max(0, a - r0); r <= Math.min(R - 1, b - r0); r++) acc[r] += v; };
+        for (let i = Math.max(0, i0 - H.win); i < i0; i++) add(i, 1);
+        for (let i = i0; i <= i1; i++) { add(i, 1); if (i - H.win >= 0) add(i - H.win, -1); g.set(acc, (i - i0) * R); }
+      }
+      const pos = g.filter(v => v > 1e-6).sort(); if (!pos.length) { if (isBook) note('🔥 Tu ešte nie sú nahraté čakajúce príkazy – nahráva sa len odteraz.'); return; }
+      const max = pos[Math.floor((pos.length - 1) * (isBook ? 0.985 : 0.995))], cut = H.min / 100, lut = Array.from({ length: 101 }, (_, k) => heatRGB(H.pal, k / 100));
+      heatCv.width = C + 1; heatCv.height = R; const hx = heatCv.getContext('2d'), im = hx.createImageData(C + 1, R);
+      for (let c = 0; c <= C; c++) for (let r = 0; r < R; r++) { const v = Math.min(1, g[c * R + r] / max); if (v <= cut || v <= 0) continue; const k = (v - cut) / (1 - cut || 1), q = lut[Math.round(k * 100)], o = ((R - 1 - r) * (C + 1) + c) * 4; im.data[o] = q[0]; im.data[o + 1] = q[1]; im.data[o + 2] = q[2]; im.data[o + 3] = 255 * H.opacity / 100 * (0.35 + 0.65 * k); }
+      hx.putImageData(im, 0, 0);
+      const bs = ts.options().barSpacing, xa = (ts.logicalToCoordinate(i0) - bs / 2) * hr, xw = C * bs * hr, yAt = r => Math.round(se.priceToCoordinate(r * step + off) * vr2);
+      ctx.imageSmoothingEnabled = false;
+      for (let r = 0; r < R; r++) { const y0 = yAt(r0 + r + 1), y1 = yAt(r0 + r); if (y1 <= y0) continue; ctx.drawImage(heatCv, 0, R - 1 - r, C, 1, xa, y0, xw, y1 - y0); if (live && xa + xw < W) ctx.drawImage(heatCv, C, R - 1 - r, 1, 1, xa + xw, y0, W - xa - xw, y1 - y0); }
+      if (H.labels) {                                                                   // the three strongest prices of the newest column
+        const c = live && B.now ? C : C - 1, top = [], at = r => (r >= 0 && r < R ? g[c * R + r] : 0);
+        for (const [v, r] of Array.from({ length: R }, (_, r) => [g[c * R + r], r]).sort((a, b) => b[0] - a[0])) { if (top.length >= 3 || v <= 0) break; if (v >= at(r - 1) && v >= at(r + 1) && top.every(t => Math.abs(yAt(r0 + t[1]) - yAt(r0 + r)) > 16 * vr2)) top.push([v, r]); }
+        heatTop = top.map(([v, r]) => [(yAt(r0 + r) + yAt(r0 + r + 1)) / 2, fmt((r0 + r + 0.5) * step + off) + (isBook ? ` · ${Math.round(v)} oz` : '')]);
+      }
+      heatCv.info = { src: H.src, C, R, step, filled: pos.length, live };
+    });
+  }
+  window.NX_heat = () => heatCv.info;
   // what happened on this chart at the first return to a block (±1.5 ATR, whichever came first)
   const obStats = () => { if (!S.ob.on || !stR) return 'Zapni bloky a uvidíš, ako na tomto grafe držali.'; const r = stR.obs.filter(b => b.res !== null), w = r.filter(b => b.res > 0).length;
     return `Na tomto grafe: ${stR.obs.length} blokov, pri prvom návrate sa cena odrazila ${w} z ${r.length}${r.length ? ` (${Math.round(100 * w / r.length)} %)` : ''}. 50 % = náhoda. Blok sa ukáže až ${S.ob.len} sviečok po vrchole objemu.`; };
   // the same head and foot in the settings of every algorithm: back to the list · presets and defaults · this one on all charts
-  const ALG = { auto: 'Auto trendové čiary', ob: 'Order bloky', range: 'Range a BOS', fork: 'Vidly' };
+  const ALG = { auto: 'Auto trendové čiary', ob: 'Order bloky', heat: 'Heatmapa', range: 'Range a BOS', fork: 'Vidly' };
   const algBack = () => '<div class="it alg-back" data-algback><span class="ic">‹</span><span class="grow">Algoritmy</span></div>';
   const algFoot = k => `<div class="sep"></div><div class="it" data-algall><span class="ic">🔁</span><span class="grow"><b>${ALG[k]} – na všetky grafy</b><br><small>toto nastavenie (aj zapnuté / vypnuté) v každom grafe všetkých plôch</small></span></div>
     <div class="sec">Predvolené a presety</div>${UI.presetBlock(k === 'auto' ? 'auto' : 'alg:' + k, { reset: true })}`;
@@ -2796,6 +2873,12 @@
         ${rng('bull', 0, 15, 1, 'Koľko ▲ blokov ukázať')}${rng('bear', 0, 15, 1, 'Koľko ▼ blokov ukázať')}
         <div class="sec">Vzhľad</div>${cb('top', 'Horná čiara')}${cb('avg', 'Stredná čiara')}${cb('bot', 'Spodná čiara')}${cb('labels', 'Popis (OB, počet testov)')}${cb('old', 'Ukázať aj prerazené (bledo)')}${rng('fill', 0, 50, 1, 'Výplň', ' %')}${sw('up', 'Farba ▲')}${sw('down', 'Farba ▼')}
         <div class="muted" data-obst style="font-size:11px;padding:6px 12px 8px;white-space:normal">${obStats()}</div>`
+      : what === 'heat' ? `${cb('on', '<b>Heatmapa</b><br><small>čím teplejšia farba, tým viac objemu alebo čakajúcich príkazov na tej cene</small>')}
+        <div class="it" style="cursor:default"><span class="grow">Čo ukázať</span><select data-sx="src">${opts([['Zobchodovaný objem', 'vol'], ['Čakajúce príkazy (zlato)', 'book']], X.src)}</select></div>
+        ${X.src === 'vol' ? rng('win', 10, 500, 10, 'Z koľkých posledných sviečok') : ''}${rng('rows', 30, 250, 10, 'Jemnosť (riadkov na výšku)')}
+        <div class="sec">Vzhľad</div><div class="it" style="cursor:default"><span class="grow">Farby</span><select data-sx="pal">${opts([['Modrá → červená', 'heat'], ['Zlatá', 'gold'], ['Modrá', 'blue']], X.pal)}</select></div>
+        ${rng('opacity', 10, 100, 5, 'Viditeľnosť', ' %')}${rng('min', 0, 80, 5, 'Skryť slabé miesta', ' %')}${cb('labels', 'Ceny troch najsilnejších miest')}
+        <div class="muted" data-heatst style="font-size:11px;padding:6px 12px 8px;white-space:normal">${heatStats()}</div>`
       : `${cb('on', '<b>Vidly (pitchfork)</b><br><small>z troch posledných swingov: v uptrende smerom hore, v downtrende dole</small>')}
         <div class="it" style="cursor:default"><span class="grow">Typ</span><select data-sx="type">${opts([['Andrews', 'andrews'], ['Schiff', 'schiff'], ['Upravený Schiff', 'mschiff']], X.type)}</select></div>
         <div class="it" style="cursor:default"><span class="grow">Swingy (ZigZag × ATR)</span><select data-sx="k">${opts([['Ako auto čiary', 0], ['1.5 · menšie', 1.5], ['2', 2], ['3', 3], ['4 · väčšie', 4], ['6 · hlavné', 6]], X.k)}</select></div>
@@ -2805,9 +2888,9 @@
     const html = () => algBack() + body() + algFoot(what), bind = m => {
       algBind(m, anchor, what, () => { apply(); m.innerHTML = html(); bind(m); });
       $$('[data-sx]', m).forEach(x => x[x.type === 'range' ? 'oninput' : 'onchange'] = () => {
-        const k = x.dataset.sx; if (x.type === 'checkbox') setTimeout(() => syncAll(what + '.' + k)); X[k] = x.type === 'checkbox' ? x.checked : x.tagName === 'SELECT' && (k === 'type' || k === 'mit') ? x.value : +x.value;
+        const k = x.dataset.sx; if (x.type === 'checkbox') setTimeout(() => syncAll(what + '.' + k)); X[k] = x.type === 'checkbox' ? x.checked : x.tagName === 'SELECT' && ['type', 'mit', 'src', 'pal'].includes(k) ? x.value : +x.value;
         if (x.type === 'range') x.nextElementSibling.textContent = x.value + (x.nextElementSibling.textContent.endsWith('%') ? ' %' : '');
-        apply();
+        apply(); if (k === 'src') { m.innerHTML = html(); bind(m); }
       });
       $$('[data-sw]', m).forEach(b => b.onclick = e => { e.stopPropagation(); colorPopover(b, X, { noOpacity: true }, apply, { color: b.dataset.sw }); });
     };
@@ -3147,12 +3230,12 @@
   };
   // a workspace with `own` keeps its own indicators, functions and drawings (◻ Čistý graf starts with nothing on);
   // the other workspaces share one set, parked in S.wsShared while an own one is open
-  const OWN_KEYS = ['studies', 'auto', 'range', 'ob', 'fork', 'ideas', 'bubbles', 'tint', 'drawings', 'tradeMarks', 'look', 'bgImg', 'type', 'renko', 'crosshair', 'legend', 'hideStudies', 'zoom'];
+  const OWN_KEYS = ['studies', 'auto', 'range', 'ob', 'heat', 'fork', 'ideas', 'bubbles', 'tint', 'drawings', 'tradeMarks', 'look', 'bgImg', 'type', 'renko', 'crosshair', 'legend', 'hideStudies', 'zoom'];
   const snapOwn = () => JSON.parse(JSON.stringify(Object.fromEntries(OWN_KEYS.map(k => [k, k === 'studies' ? studies.filter(x => !x.temp) : S[k]]))));
-  const cleanState = () => ({ studies: [], auto: { ...S.auto, on: false }, range: { ...S.range, on: false }, ob: { ...S.ob, on: false }, fork: { ...S.fork, on: false }, ideas: { ...S.ideas, on: false },
+  const cleanState = () => ({ studies: [], auto: { ...S.auto, on: false }, range: { ...S.range, on: false }, ob: { ...S.ob, on: false }, heat: { ...S.heat, on: false }, fork: { ...S.fork, on: false }, ideas: { ...S.ideas, on: false },
     bubbles: { ...S.bubbles, on: false }, tint: { ...S.tint, on: false }, drawings: {}, tradeMarks: false });
   function applyOwn(st) {
-    if (!('ob' in st)) S.ob = clone(DEF.ob);          // workspaces saved before v79 must not take the order blocks of the previous one
+    if (!('ob' in st)) S.ob = clone(DEF.ob); if (!('heat' in st)) S.heat = clone(DEF.heat);          // workspaces saved before v79 must not take the order blocks of the previous one
     for (const k of OWN_KEYS) if (k in st) S[k] = DEF[k] && typeof DEF[k] === 'object' && !Array.isArray(DEF[k]) ? merge(DEF[k], st[k]) : st[k];
     studies = (S.studies || []).map(KS.normalize).filter(Boolean);
   }
@@ -3445,7 +3528,7 @@
   }
   window.NX_syncAll = syncAll;
   // keys an extra chart re-reads from its saved state after 🔁 (NX_reloadState)
-  const CH1_KEYS = ['studies', 'auto', 'range', 'ob', 'fork', 'ideas', 'bubbles', 'tint', 'tradeMarks', 'look', 'bgImg', 'type', 'renko', 'crosshair', 'legend', 'hideStudies', 'addons'];
+  const CH1_KEYS = ['studies', 'auto', 'range', 'ob', 'heat', 'fork', 'ideas', 'bubbles', 'tint', 'tradeMarks', 'look', 'bgImg', 'type', 'renko', 'crosshair', 'legend', 'hideStudies', 'addons'];
   window.NX_reloadState = () => { const st = LS.get(KEY, null); if (st) adoptState(st); };
   // two tabs of the app (or a tab left open) used to bring old settings back: each saves its own copy of the chart. Now a
   // tab takes what the other one saved, so its next save carries the newest settings.
@@ -3748,6 +3831,7 @@
       R('Analýza', 'major', 'Veľké (major) čiary', S.auto.major, v => { S.auto.major = v; tlKey = ''; computeTL(); autoLayer && autoLayer.update(); }, 2),
       R('Analýza', 'range', 'Range + BOS', S.range.on, v => { S.range.on = v; stKey = ''; computeStruct(); structLayer && structLayer.update(); }, 2, '', () => structMenu($('#bAlgos'), 'range')),
       R('Analýza', 'ob', 'Order bloky', S.ob.on, v => { S.ob.on = v; stKey = ''; computeStruct(); structLayer && structLayer.update(); }, 1, '', () => structMenu($('#bAlgos'), 'ob')),
+      R('Analýza', 'heat', 'Heatmapa', S.heat.on, v => { S.heat.on = v; structLayer && structLayer.update(); }, 1, '', () => structMenu($('#bAlgos'), 'heat')),
       R('Analýza', 'fork', 'Vidly (pitchfork)', S.fork.on, v => { S.fork.on = v; stKey = ''; computeStruct(); structLayer && structLayer.update(); }, 1, '', () => structMenu($('#bAlgos'), 'fork')),
       R('Analýza', 'ideas', 'Živé nápady (značky v grafe)', S.ideas.on, v => { S.ideas.on = v; tlKey = ''; buildChart(); }, 1, '', () => strategiesDialog()),
       R('Analýza', 'bubbles', 'Objemové bubliny', S.bubbles.on, v => { S.bubbles.on = v; save(); bubbles && bubbles.update(); }, 2, '', () => flowMenu($('#bAlgos'))),

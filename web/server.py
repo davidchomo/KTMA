@@ -30,6 +30,7 @@ from ktma.data import gold_market_open
 from ktma.describe import (adx_text, confluence_text, direction_text, rsi_text, setup_text, signal_text,
                            symbol_name, trend_arrow, volume_text)
 from ktma.storage import Store
+from web.bookrec import BookLog
 from web.vwaplab import SYMS as VWAP_SYMS, VwapLog
 
 STATIC = Path(__file__).parent / "static"
@@ -350,6 +351,24 @@ def candles(symbol: str, tf: str, end: int | None = None, limit: int = Query(100
             _cache.clear()
         _cache[key] = (time.time(), out)
     return out
+
+
+# ---- order book heat map: recorded here, because the exchange keeps no history of the book (bookrec.py) ----------
+BOOK = BookLog(Path(os.environ.get("NX_BOOK_DB") or ROOT / "data" / "web_book.sqlite"), ["XAUUSDT"])
+
+
+@app.on_event("startup")
+def _book_start() -> None:
+    if os.environ.get("NX_BOOK", "1") != "0":
+        BOOK.start()
+
+
+@app.get("/api/book")
+def book(symbol: str, start: int, end: int, sec: int = Query(60, ge=1, le=2678400), step: float = Query(0.25, ge=0.25, le=1000)):
+    sym = SYMBOLS.get(symbol)
+    if sym is None or sym["ticker"] not in BOOK.tickers:
+        raise HTTPException(404, "kniha príkazov sa pre tento symbol nenahráva")
+    return BOOK.read(sym["ticker"], start, end, sec, step) | {"offset": round(_spot_offset(symbol), 3)}
 
 
 # ---- alerts and labels (same tables as the Streamlit label UI) ---------------------------------
