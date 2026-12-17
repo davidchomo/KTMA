@@ -13,16 +13,17 @@ const usable = r => r.outcome && (r.kind === 'case' || (r.outcome.done && r.outc
 // moves to learn from, per timeframe: what the Lab stored; where that is little, all markets are scanned here (only in memory) –
 // with at least START stored ones that happens afterwards and counts from the next candle on
 let metaP = null; const pools = {};
-function pool(tf, sec) {
+function pool(tf0, sec) {
+  const small = sec < 60, tf = small ? '1m' : tf0;          // seconds: nothing is stored and their history is costly to load → the 1m moves + the chart's own
   const p = pools[tf]; if (p && Date.now() - p.at < 3600e3) return p.recs;
   const recs = (async () => {
     metaP = metaP || getJson('api/meta'); const meta = await metaP; if (meta.structure) TL.configure(meta.structure);
     const [a, b] = await Promise.all([getJson(`api/lab?tf=${tf}`), getJson('api/lab?kind=case')]), m = new Map();
     for (const r of [...a, ...b]) m.set(recKey(r), r);
     const have = a.filter(usable).length, scan = async () => { for (const s of meta.symbols) try { const D = cols((await getJson(`api/candles?symbol=${s.id}&tf=${tf}&limit=3000&hours=true`)).bars); if (D.t.length < 300) continue;
-        for (const r of LAB.analyse(D, { symbol: s.id, tf }, { closed: D.t.length - 1, tfSec: sec }).recs) m.set(recKey(r), r); } catch (e) {} };
+        for (const r of LAB.analyse(D, { symbol: s.id, tf }, { closed: D.t.length - 1, tfSec: small ? 60 : sec }).recs) m.set(recKey(r), r); } catch (e) {} };
     if (have < START) await scan();
-    else if (have < ENOUGH) setTimeout(() => scan().then(() => { if (pools[tf]) pools[tf].recs = Promise.resolve([...m.values()]); }), 3000);
+    else if (have < ENOUGH && !small) setTimeout(() => scan().then(() => { if (pools[tf]) pools[tf].recs = Promise.resolve([...m.values()]); }), 3000);
     return [...m.values()];
   })();
   pools[tf] = { at: Date.now(), recs }; recs.catch(() => { delete pools[tf]; metaP = null; });

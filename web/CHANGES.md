@@ -2,7 +2,11 @@
 
 One entry per version; keep it short and non-technical. The version's commit is the way back ("go back to version N").
 
-## Version 99 – 17 December 2026
+## Version 100 – 17 December 2026
+- 🎲 Long / short probability is back on every chart (🧩 Algoritmy). Fixed: on candles under 1 minute (1s, 5s, 15s, 30s) it only said „od timeframu 1m“. Now it counts there too, every 15 seconds.
+- With a direction, the box also shows entry, stop and target like the Lab.
+
+## Version 99 – 17 December 2026 (commit d35facd, taken back in 100)
 - 🎲 Long / short probability is gone from the normal charts and stays only in the Chamel Lab: the panel on the right as before, and the small box can be switched on in the Lab chart (🧩 Algoritmy). The Lab keeps its chart settings.
 
 ## Version 98 – 17 December 2026 (commit 2243d8c)

@@ -2643,12 +2643,12 @@
       ${it('heat', '🔥', 'Heatmapa', 'Kde sa najviac obchodovalo, alebo kde čakajú veľké príkazy', S.heat.on)}
       ${it('range', '▭', 'Range a BOS', 'Bočné pásmo – vrch, spodok a prerazenie štruktúry', S.range.on)}
       ${it('fork', '⋔', 'Vidly (pitchfork)', 'Automaticky hore v uptrende, dole v downtrende', S.fork.on)}
-      ${EMBED === 'lab' ? it('prob', '🎲', 'Long / short pravdepodobnosť', 'Kam išla cena po 25 najpodobnejších pohyboch · živé', S.prob.on) : ''}
+      ${it('prob', '🎲', 'Long / short pravdepodobnosť', 'Kam išla cena po 25 najpodobnejších pohyboch · živé', S.prob.on)}
       ${it('vwap', '🧲', 'VWAP alarm', 'Dotyk VWAP po dlhom čase (zlato) · spoločný pre všetky grafy', VW.cfg().on)}
-      <div class="sep"></div><div class="it" data-fnall><span class="ic">🔁</span><span class="grow"><b>Tieto algoritmy na všetky grafy</b><br><small>čiary, order bloky, heatmapa, range a vidly – každý graf vo všetkých plochách</small></span></div>
+      <div class="sep"></div><div class="it" data-fnall><span class="ic">🔁</span><span class="grow"><b>Tieto algoritmy na všetky grafy</b><br><small>čiary, order bloky, heatmapa, range, vidly a long / short – každý graf vo všetkých plochách</small></span></div>
 `;
     const bind = m => {
-      const fa = $('[data-fnall]', m); if (fa) fa.onclick = () => { closeMenu(); applyAll('func', { auto: S.auto, bubbles: S.bubbles, range: S.range, ob: S.ob, heat: S.heat, fork: S.fork, ideas: S.ideas, tint: S.tint }); };
+      const fa = $('[data-fnall]', m); if (fa) fa.onclick = () => { closeMenu(); applyAll('func', { auto: S.auto, bubbles: S.bubbles, range: S.range, ob: S.ob, heat: S.heat, prob: S.prob, fork: S.fork, ideas: S.ideas, tint: S.tint }); };
       $$('[data-fnon]', m).forEach(x => x.onchange = () => {
         const k = x.dataset.fnon, v = x.checked;
         if (k === 'lines') toggleAuto(v);
@@ -2680,7 +2680,7 @@
           setTimeout(() => { if (k === 'rp') $('#bReplay').onclick({ currentTarget: kit }); else if (k === 'fn') funcMenu(kit); else $('#bLib').onclick(); }, 0); });
       }); }
 
-  // ---- 🎲 long / short probability (v98; since v99 only on the chart of the Chamel Lab, EMBED === 'lab'): counted in prob.js (one worker per page, small charts ask the main page) -------------
+  // ---- 🎲 long / short probability (v98): counted in prob.js (one worker per page, small charts ask the main page) -------------
   // A new closed candle = new number + track record on this chart; the running candle is looked at every 15 s.
   const PB = window.NX_prob || (() => {
     let w = null, id = 0; const wait = new Map();
@@ -2695,30 +2695,31 @@
     } };
   })();
   if (!EMBED) window.NX_prob = PB;
-  let pbR = null, pbKey = '', pbLive = null, pbAt = 0, pbBusy = false;
+  let pbR = null, pbKey = '', pbLive = null, pbAt = 0, pbBusy = false, pbNo = 0;
   const pbDir = p => { const th = S.prob.th; return p * 100 >= th ? 1 : (1 - p) * 100 >= th ? -1 : 0; };
   // how often it was right on this chart when it was at least this sure
   const pbRec = th => { const a = ((pbR || {}).rec || []).filter(([p]) => Math.max(p, 100 - p) >= th), ok = a.filter(([p, w]) => (p > 50) === (w > 0)).length; return { n: a.length, pct: a.length ? Math.round(100 * ok / a.length) : 0 }; };
   function probTick() {
-    const P = S.prob; if (EMBED !== 'lab') return;
+    const P = S.prob;
     if (!P.on) { pbR = null; pbKey = ''; return paintProb(); }
     if (loadedKey !== `${S.symbol}|${S.tf}`) return;
     const all = src(), n = view.mode === 'live' && !view.replay ? all.length - 1 : all.length;
-    if (n < 300 || TF_SEC[S.tf] < 60) { pbR = { none: TF_SEC[S.tf] < 60 ? 'od timeframu 1m' : 'málo sviečok' }; pbKey = ''; return paintProb(); }
-    const key = `${loadedKey}|${all[n - 1].time}`, pack = (to, len) => { const { t, o, h, l, c, v, bv } = toD(all.slice(Math.max(0, to - len), to)); return { t, o, h, l, c, v, bv }; };
+    if (n < 300) { pbR = { none: 'málo sviečok' }; pbKey = ''; return paintProb(); }
+    const fresh = !pbKey.startsWith(loadedKey + '|'), small = TF_SEC[S.tf] < 60, key = `${loadedKey}|${all[n - 1].time}`, chartKey = loadedKey;
+    const pack = (to, len) => { const { t, o, h, l, c, v, bv } = toD(all.slice(Math.max(0, to - len), to)); return { t, o, h, l, c, v, bv }; };
     const q = { symbol: S.symbol, tf: S.tf, sec: TF_SEC[S.tf] };
-    if (key !== pbKey) {
-      if (!pbKey.startsWith(loadedKey + '|')) pbR = null;
-      pbKey = key; pbLive = null; pbAt = Date.now(); paintProb();
-      PB.ask({ ...q, D: pack(n, 1200) }, (r, err) => { if (key !== pbKey) return; pbR = err || !r ? { none: 'nepodarilo sa vypočítať' } : r.few !== undefined ? { none: 'málo uložených pohybov' } : r; paintProb(); });
-    } else if (P.live && pbR && pbR.rec && n < all.length && !pbBusy && Date.now() - pbAt > 15000) {
-      pbAt = Date.now(); pbBusy = true;
-      PB.ask({ ...q, live: true, D: pack(all.length, 600) }, r => { pbBusy = false; if (key === pbKey && r) { pbLive = r.live; paintProb(); } });
+    if (fresh || (key !== pbKey && !pbBusy && (!small || Date.now() - pbAt > 15000))) {      // candles under 1m: every 15 s, not with every candle
+      if (fresh) pbR = null;
+      const no = ++pbNo; pbKey = key; pbLive = null; pbAt = Date.now(); pbBusy = true; paintProb();
+      PB.ask({ ...q, D: pack(n, small ? 3000 : 1200) }, (r, err) => { if (no !== pbNo) return; pbBusy = false; if (chartKey !== loadedKey) return; pbR = err || !r ? { none: 'nepodarilo sa vypočítať' } : r.few !== undefined ? { none: 'málo uložených pohybov' } : r; paintProb(); });
+    } else if (P.live && !small && pbR && pbR.rec && n < all.length && !pbBusy && Date.now() - pbAt > 15000) {
+      const no = ++pbNo; pbAt = Date.now(); pbBusy = true;
+      PB.ask({ ...q, live: true, D: pack(all.length, 600) }, r => { if (no !== pbNo) return; pbBusy = false; if (key === pbKey && r) { pbLive = r.live; paintProb(); } });
     }
   }
   function paintProb() {
     const P = S.prob; let b = $('#probBox');
-    if (EMBED !== 'lab' || !P.on || hideL.auto) { if (b) b.remove(); return; }
+    if (!P.on || hideL.auto) { if (b) b.remove(); return; }
     if (!b) {
       b = document.createElement('div'); b.id = 'probBox'; b.className = 'no-chart'; $('#chartWrap').appendChild(b);
       let d = null;
@@ -2738,6 +2739,7 @@
       b.innerHTML = `<b class="pb-h" style="color:${dir > 0 ? S.look.up : dir < 0 ? S.look.down : ''}">${dir > 0 ? `▲ LONG ${up} %` : dir < 0 ? `▼ SHORT ${100 - up} %` : '– bez výhody'}</b>
         <div class="pb-bar" style="background:${S.look.down}"><i style="width:${up}%;background:${S.look.up}"></i></div>
         <div class="pb-s"><span>▲ ${up} %</span>${P.live && pbLive !== null ? `<span title="Podľa sviečky, ktorá ešte beží">teraz ▲ ${Math.round(100 * pbLive)} %</span>` : ''}<span>▼ ${100 - up} %</span></div>
+        ${dir ? `<div class="pb-s"><span>Vstup <b>${fmt(r.price)}</b></span><span>SL <b style="color:${S.look.down}">${fmt(r.price - dir * r.atr)}</b></span><span>TP <b style="color:${S.look.up}">${fmt(r.price + dir * r.tp * r.atr)}</b></span></div>` : ''}
         <div class="pb-s pb-r"><span>${t.n >= 30 ? `tu trafené ${t.pct} % z ${t.n}` : `úspešnosť tu: málo prípadov (${t.n})`}</span></div>`;
     }
     b.title = 'Podiel podobných pohybov z minulosti, ktoré išli hore / dole. Klik = podrobnosti, ťahanie = presun, pravý klik = nastavenia';
@@ -2752,20 +2754,20 @@
       <p><b>${up} %</b> z ${r.n} najpodobnejších pohybov v minulosti išlo najprv hore, <b>${100 - up} %</b> dole (o 1 ATR = ${fmt(a)}). Sviečka ${esc(fmtTime(r.t))}, podobnosť ${r.sim} %.</p>
       ${dir ? `<p>${dir > 0 ? '▲ Long' : '▼ Short'}: vstup <b>${fmt(r.price)}</b> · SL <b>${fmt(r.price - dir * a)}</b> · TP <b>${fmt(r.price + dir * r.tp * a)}</b></p>` : `<p>Smer ukazujem až od ${P.th} %. Teraz nie je výhoda na žiadnu stranu.</p>`}
       <p><b>Ako sa to darilo na tomto grafe:</b><br>od ${P.th} %: ${t.n ? `trafené ${t.pct} % z ${t.n} prípadov` : 'žiadny prípad'}<br>všetky odhady: ${t0.n ? `${t0.pct} % z ${t0.n}` : '–'}</p>
-      <p class="muted">50 % = hod mincou. V teste na 6 trhoch (5m až 4h) bolo od 70 % trafených asi 56 %, pod 70 % iba asi 50 %. Je to pomôcka, nie istota.</p>
+      <p class="muted">50 % = hod mincou. V teste na 6 trhoch (5m až 4h) bolo od 70 % trafených asi 56 %, pod 70 % iba asi 50 %. Je to pomôcka, nie istota.${TF_SEC[S.tf] < 60 ? ' Sekundové sviečky v tom teste neboli: porovnávajú sa s pohybmi z 1m a s týmto grafom.' : ''}</p>
       <p class="muted">${r.near.map(x => `${x.up ? '▲' : '▼'} ${esc(x.symbol)} ${esc(fmtTime(x.t0))} · ${x.sim} %`).join('<br>')}</p></div>
-      ${item('cfg', '⚙', 'Nastavenia…')}${item('off', '🙈', 'Vypnúť')}`, m => bindItems(m, { cfg: () => probMenu(ptAnchor(ev)), off: () => { S.prob.on = false; save(); probTick(); } }));
+      ${item('cfg', '⚙', 'Nastavenia…')}${item('lab', '🧪', 'Otvoriť Chamel Lab')}${item('off', '🙈', 'Vypnúť')}`, m => bindItems(m, { cfg: () => probMenu(ptAnchor(ev)), lab: () => (EMBED === 'lab' ? null : openPage('lab')), off: () => { S.prob.on = false; save(); probTick(); } }));
   }
   function probMenu(anchor) {
     const html = () => { const P = S.prob; return `${algBack()}<div class="sec">🎲 Long / short pravdepodobnosť</div>
       <label class="it"><input type="checkbox" data-pb="on" ${P.on ? 'checked' : ''}><span class="grow">Zobraziť v tomto grafe</span></label>
-      <label class="it"><input type="checkbox" data-pb="live" ${P.live ? 'checked' : ''}><span class="grow">Aj bežiaca sviečka („teraz“)<br><small>každých 15 sekúnd; hlavné číslo je z poslednej uzavretej</small></span></label>
+      <label class="it"><input type="checkbox" data-pb="live" ${P.live ? 'checked' : ''}><span class="grow">Aj bežiaca sviečka („teraz“)<br><small>každých 15 sekúnd; hlavné číslo je z poslednej uzavretej. Pri sekundových sviečkach sa celé číslo počíta každých 15 sekúnd.</small></span></label>
       <div class="it" style="cursor:default"><span class="grow">Ukázať smer od</span><select data-pb="th">${opts([60, 65, 70, 75, 80].map(v => [v + ' %', v]), P.th)}</select></div>
       <div class="it" style="cursor:default"><span class="grow">Veľkosť</span><span class="op" style="width:170px"><input type="range" min="70" max="250" step="10" data-pb="size" value="${P.size}"><b>${P.size} %</b></span></div>
       ${item('pos', '↺', 'Pôvodné miesto')}<div class="muted" style="font-size:11px;padding:4px 12px;max-width:330px">Porovná všetky indikátory s minulosťou a nájde 25 najpodobnejších pohybov. V teste mali zmysel až odhady od 70 %.</div>${algFoot('prob')}`; };
     const bind = m => {
       const after = () => { save(); probTick(); paintProb(); m.innerHTML = html(); bind(m); };
-      algBind(m, anchor, 'prob', after); $('[data-algall]', m).remove();      // no other chart has it
+      algBind(m, anchor, 'prob', after);
       $$('[data-pb]', m).forEach(x => x[x.type === 'range' ? 'oninput' : 'onchange'] = () => { const k = x.dataset.pb; S.prob[k] = x.type === 'checkbox' ? x.checked : +x.value; if (k === 'size') x.nextElementSibling.textContent = x.value + ' %'; if (k === 'live') pbLive = null; save(); probTick(); paintProb(); });
       $('[data-c=pos]', m).onclick = () => { S.prob.x = S.prob.y = null; save(); placeProb(); };
     };
@@ -3973,6 +3975,7 @@
       R('Analýza', 'range', 'Range + BOS', S.range.on, v => { S.range.on = v; stKey = ''; computeStruct(); structLayer && structLayer.update(); }, 2, '', () => structMenu($('#bAlgos'), 'range')),
       R('Analýza', 'ob', 'Order bloky', S.ob.on, v => { S.ob.on = v; stKey = ''; computeStruct(); structLayer && structLayer.update(); }, 1, '', () => structMenu($('#bAlgos'), 'ob')),
       R('Analýza', 'heat', 'Heatmapa', S.heat.on, v => { S.heat.on = v; structLayer && structLayer.update(); }, 1, '', () => structMenu($('#bAlgos'), 'heat')),
+      R('Analýza', 'prob', 'Long / short pravdepodobnosť', S.prob.on, v => { S.prob.on = v; probTick(); }, 1, '', () => probMenu($('#bAlgos'))),
       R('Analýza', 'fork', 'Vidly (pitchfork)', S.fork.on, v => { S.fork.on = v; stKey = ''; computeStruct(); structLayer && structLayer.update(); }, 1, '', () => structMenu($('#bAlgos'), 'fork')),
       R('Analýza', 'ideas', 'Živé nápady (značky v grafe)', S.ideas.on, v => { S.ideas.on = v; tlKey = ''; buildChart(); }, 1, '', () => strategiesDialog()),
       R('Analýza', 'bubbles', 'Objemové bubliny', S.bubbles.on, v => { S.bubbles.on = v; save(); bubbles && bubbles.update(); }, 2, '', () => flowMenu($('#bAlgos'))),
