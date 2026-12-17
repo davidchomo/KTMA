@@ -371,8 +371,16 @@
   function candleSize(k, v) {
     const CS = S.look.candle, [lo, hi] = CS_LIM[k]; if (!Number.isFinite(v)) return;
     CS[k] = Math.round(Math.max(lo, Math.min(hi, v)) * 10) / 10; CS.preset = '';
-    if (k === 'spacing') { sideHold(); if (chart) chart.timeScale().applyOptions({ barSpacing: CS.spacing }); } else if (main) main.applyOptions({ [k]: CS[k] });
+    if (k === 'spacing') { sideHold(); setSpacing(CS.spacing); } else if (main) main.applyOptions({ [k]: CS[k] });
     save();
+  }
+  // v90: the empty space on the right stays the same in PIXELS (the library counts it in bars: 8 bars × 60 px pushed the candles out of a
+  // small chart), so the newest candle stays where it was and the candles grow to the left
+  const gapBars = bs => S.look.rightOffset * Math.min(1, 8 / Math.max(1, bs || 6));
+  function setSpacing(bs) {
+    if (!chart) return;
+    const ts = chart.timeScale(), old = ts.options().barSpacing, pos = ts.scrollPosition();      // measured to the middle of the newest candle, so half of the growth is added
+    ts.applyOptions(pos > 0 ? { barSpacing: bs, rightOffset: Math.max(0, pos * old + (bs - old) / 2) / bs } : { barSpacing: bs });
   }
   // v89: a new candle width keeps the price scale: its range is held in S.zoom.side (per chart, until the scale goes back to automatic –
   // double click, menu – or the symbol / timeframe / scale mode changes). When the price runs out, the range moves, its height stays.
@@ -513,7 +521,7 @@
       grid: { vertLines: G(L.gridV), horzLines: G(L.gridH) },
       crosshair: { mode: C.mode === 2 ? LW.CrosshairMode.Hidden : C.mode === 1 ? LW.CrosshairMode.Magnet : C.mode === 3 ? (LW.CrosshairMode.MagnetOHLC ?? 1) : LW.CrosshairMode.Normal, vertLine: ch, horzLine: ch },
       rightPriceScale: { textColor: rgba(L.scaleColor || L.text, L.scaleOp ?? 100), borderVisible: L.scaleEdge !== false, visible: !L.hideScale, borderColor: L.scaleLine, mode: L.scale, invertScale: L.invert, scaleMargins: { top: L.marginTop / 100, bottom: L.marginBottom / 100 } },
-      timeScale: { maxBarSpacing: CS_LIM.spacing[1], visible: !L.hideTime, borderVisible: !!L.timeLine, borderColor: L.scaleLine, timeVisible: true, secondsVisible: TF_SEC[S.tf] < 60, rightOffset: L.rightOffset,
+      timeScale: { maxBarSpacing: CS_LIM.spacing[1], visible: !L.hideTime, borderVisible: !!L.timeLine, borderColor: L.scaleLine, timeVisible: true, secondsVisible: TF_SEC[S.tf] < 60, rightOffset: gapBars((S.zoom && S.zoom.bs) || L.candle.spacing),
                    tickMarkFormatter: (t, type) => tzf([{ year: 'numeric' }, { month: 'short' }, { day: 'numeric', month: 'short' }, { hour: '2-digit', minute: '2-digit' },
                                                        { hour: '2-digit', minute: '2-digit', second: '2-digit', ...(MILLIS[S.tf] ? { fractionalSecondDigits: 1 } : {}) }][type] || { hour: '2-digit', minute: '2-digit' }).format(new Date(t * 1000)) },
       localization: { timeFormatter: fmtTime, locale: 'sk-SK' },
@@ -3706,7 +3714,7 @@
     const re = m => { SI = scrInfo(); m.innerHTML = html(); bind(m); };
     const bind = m => {
       $$('[data-ct]', m).forEach(x => x.onclick = () => { const k = x.dataset.ct, fresh = (k === 'renko') !== (S.type === 'renko'); S.type = k; save(); applyToolbar(); buildChart(fresh ? null : undefined); re(m); });
-      $$('[data-cpr]', m).forEach(x => x.onclick = () => { sideHold(); Object.assign(CS, CANDLE_PRESETS[x.dataset.cpr][1], { preset: x.dataset.cpr }); save(); buildChart(); chart.timeScale().applyOptions({ barSpacing: CS.spacing }); re(m); });
+      $$('[data-cpr]', m).forEach(x => x.onclick = () => { sideHold(); Object.assign(CS, CANDLE_PRESETS[x.dataset.cpr][1], { preset: x.dataset.cpr }); save(); buildChart(); setSpacing(CS.spacing); re(m); });
       $$('[data-ccol]', m).forEach(x => x.onclick = () => { const [, u, d] = CANDLE_COLORS[+x.dataset.ccol]; Object.assign(L, { up: u, borderUp: u, wickUp: u, down: d, borderDown: d, wickDown: d }); save(); buildChart(); re(m); });
       $$('[data-cc]', m).forEach(x => x.onchange = () => { const k = x.dataset.cc, c = x.value; if (k === 'up') Object.assign(L, { up: c, borderUp: c, wickUp: c }); else Object.assign(L, { down: c, borderDown: c, wickDown: c }); save(); buildChart(); });
       $$('[data-cb]', m).forEach(x => x.onchange = () => { L[x.dataset.cb] = x.checked; save(); buildChart(); });

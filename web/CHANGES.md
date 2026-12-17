@@ -2,7 +2,10 @@
 
 One entry per version; keep it short and non-technical. The version's commit is the way back ("go back to version N").
 
-## Version 89 – 17 December 2026
+## Version 90 – 17 December 2026
+- Candle width: the newest candle stays where it is on the screen. Before, the empty space on the right grew with the width and pushed the candles out of small charts.
+
+## Version 89 – 17 December 2026 (commit 8e7140e)
 - „Šírka sviečky“ (up to 300 px): wider candles, fewer of them on the screen, and the price scale on the right keeps its range (before it rescaled). Also ➖ / ➕ and the presets in the candle menu, and after a reload. When the price runs out of view the scale moves but does not zoom. Automatic again: double click on the price scale.
 - „Telo“ goes up to 300 % (over 100 % the candles overlap, wicks stay on top).
 
