@@ -881,6 +881,7 @@
     autoLayer = new AutoLayer(); main.attachPrimitive(autoLayer);
     structLayer = new StructLayer(); main.attachPrimitive(structLayer); stKey = ''; computeStruct(); probTick();
     bubbles = new Bubbles(); main.attachPrimitive(bubbles);
+    probLayer = new ProbLayer(); main.attachPrimitive(probLayer);
     tradeLines = new TradeLines(); main.attachPrimitive(tradeLines);
     const lab = labHost(); if (lab) { lab.attach({ chart, main, disp: () => disp, key: loadedKey }); chart.subscribeClick(p => lab.click(p && p.time)); }
     computeTL(); checkNewIdeas();
@@ -2747,6 +2748,60 @@
   }
   function placeProb() { const b = $('#probBox'), P = S.prob, z = P.size / 100; if (!b) return; const W = $('#chartWrap').getBoundingClientRect(); if (P.x == null) { b.style.left = ''; b.style.top = ''; } else { b.style.left = P.x / 100 * W.width / z + 'px'; b.style.top = P.y / 100 * W.height / z + 'px'; } b.classList.toggle('pb-def', P.x == null); }
   window.addEventListener('resize', () => placeProb());
+  // ---- 🎲 on a past candle (v104): a left click on a candle shows the percentage of that moment (counted only from what was
+  // known when it closed) and which way the price really went first; a click on the same candle or on its label takes it away.
+  let pbMarks = [], probLayer = null, pbRects = [];                                             // not saved; only for the open market + timeframe
+  function probMark(i) {
+    const all = src(), last = view.mode === 'live' && !view.replay ? all.length - 1 : all.length, t = all[i].time, key = loadedKey;
+    const had = pbMarks.findIndex(m => m.key === key && m.t === t); if (had >= 0) { pbMarks.splice(had, 1); return probLayer && probLayer.update(); }
+    if (i >= last) return toast('Táto sviečka ešte beží – jej číslo je v rámčeku');
+    if (i < 250) return toast('Pred touto sviečkou je málo histórie – posuň graf viac dozadu, nech sa načíta');
+    const m = { key, t, r: null }; pbMarks = pbMarks.filter(x => x.key === key).slice(-29); pbMarks.push(m); probLayer && probLayer.update();
+    const end = Math.min(last, i + 1 + LAB_H), small = TF_SEC[S.tf] < 60, { t: T, o, h, l, c, v, bv } = toD(all.slice(Math.max(0, i + 1 - (small ? 3000 : 1200)), end));
+    PB.ask({ symbol: S.symbol, tf: S.tf, sec: TF_SEC[S.tf], after: end - i - 1, D: { t: T, o, h, l, c, v, bv } }, (r, err) => { m.r = err || !r ? { none: 'nepodarilo sa vypočítať' } : r.few !== undefined ? { none: 'málo histórie' } : r; probLayer && probLayer.update(); });
+  }
+  window.NX_probMarks = () => pbMarks.filter(m => m.key === loadedKey).map(m => ({ t: m.t, r: m.r }));
+  const LAB_H = 20;                                                                             // the same 20 candles as H in lab-core.js
+  class ProbLayer {
+    attached(p) { this.p = p; } detached() { this.p = null; }
+    update() { if (this.p) this.p.requestUpdate(); }
+    updateAllViews() {}
+    paneViews() { return [{ zOrder: () => 'top', renderer: () => ({ draw: t => this.draw(t) }) }]; }
+    draw(target) {
+      pbRects = []; if (!this.p || !S.prob.on || hideL.auto) return;
+      const list = pbMarks.filter(m => m.key === loadedKey), ts = this.p.chart.timeScale(), se = this.p.series; if (!list.length) return;
+      target.useMediaCoordinateSpace(({ context: ctx, mediaSize: sz }) => {
+        for (const m of list) {
+          const i = disp.findIndex(b => b.time === m.t), x = i < 0 ? null : ts.logicalToCoordinate(i), yh = i < 0 ? null : se.priceToCoordinate(disp[i].high), yl = i < 0 ? null : se.priceToCoordinate(disp[i].low);
+          if (x === null || yh === null || yl === null || x < -80 || x > sz.width + 80) continue;
+          const r = m.r, up = r && !r.none ? Math.round(100 * r.p) : null, dir = up === null ? 0 : up >= PB_HI ? 1 : 100 - up >= PB_HI ? -1 : 0, font = fontCss(S.look.font);
+          const a = r && r.none ? [[r.none, '#9598a1']] : up === null ? [['▲ …   ▼ …', '#d1d4dc']] : [[`▲ ${up} %`, dir > 0 ? '#22c55e' : '#d1d4dc'], [`▼ ${100 - up} %`, dir < 0 ? '#f23645' : '#d1d4dc']];
+          const b = up === null ? '' : r.w === 1 || r.w === -1 ? `potom ${r.w > 0 ? 'hore' : 'dole'}${dir ? (dir === r.w ? ' ✓' : ' ✗') : ''}` : r.w === 9 ? 'potom oboje naraz' : r.done ? 'potom ani hore, ani dole' : 'ešte sa nerozhodlo';
+          ctx.font = '700 12px ' + font; const ws = a.map(q => ctx.measureText(q[0]).width), w1 = ws.reduce((s, q) => s + q, 0) + 10 * (a.length - 1);
+          ctx.font = '11px ' + font; const w = Math.max(w1, b ? ctx.measureText(b).width : 0) + 16, h = b ? 36 : 22;
+          const above = yh - 26 - h > 0, y = above ? yh - 26 - h : Math.min(sz.height - h - 2, yl + 26), bx = Math.max(2, Math.min(sz.width - w - 2, x - w / 2));
+          ctx.strokeStyle = 'rgba(209,212,220,.55)'; ctx.lineWidth = 1; ctx.setLineDash([2, 2]); ctx.beginPath(); ctx.moveTo(x, above ? y + h : y); ctx.lineTo(x, above ? yh - 2 : yl + 2); ctx.stroke(); ctx.setLineDash([]);
+          ctx.fillStyle = 'rgba(18,21,30,.92)'; ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.beginPath(); ctx.roundRect(bx, y, w, h, 6); ctx.fill(); ctx.stroke();
+          ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.font = '700 12px ' + font; let cx = bx + (w - w1) / 2; a.forEach((q, k) => { ctx.fillStyle = q[1]; ctx.fillText(q[0], cx, y + 11); cx += ws[k] + 10; });
+          if (b) { ctx.font = '11px ' + font; ctx.fillStyle = b.endsWith('✓') ? '#22c55e' : b.endsWith('✗') ? '#f23645' : '#9598a1'; ctx.textAlign = 'center'; ctx.fillText(b, bx + w / 2, y + 26); }
+          pbRects.push({ m, x: bx, y, w, h });
+        }
+      });
+    }
+  }
+  {
+    let p = null;                                                                               // a plain left click only: not a drag, drawing, replay start or closing a menu
+    el.addEventListener('pointerdown', e => { p = e.button === 0 && S.prob.on && !labHost() && chart && !draw.mode && !replayPick && !(mark && mark.picking) && !UI.menu() && !e.target.closest('.no-chart') ? [e.clientX, e.clientY] : null; }, true);
+    el.addEventListener('click', e => {
+      const q = p; p = null; if (!q || !chart || !main || Math.hypot(e.clientX - q[0], e.clientY - q[1]) > 4 || draw.mode || draw.selected) return;
+      const b = el.getBoundingClientRect(), x = e.clientX - b.left, yAll = e.clientY - b.top; if (x > chart.paneSize(mainIdx).width) return;
+      const pa = chart.panes(); let top = 0; for (let k = 0; k < mainIdx; k++) top += pa[k].getHeight() + 1; const y = yAll - top; if (y < 0 || y > pa[mainIdx].getHeight()) return;
+      const hitR = pbRects.find(r => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h); if (hitR) { pbMarks = pbMarks.filter(m => m !== hitR.m); return probLayer && probLayer.update(); }
+      const bar = disp[Math.round(chart.timeScale().coordinateToLogical(x))]; if (!bar || loadedKey !== `${S.symbol}|${S.tf}`) return;
+      const yh = main.priceToCoordinate(bar.high), yl = main.priceToCoordinate(bar.low); if (yh === null || yl === null || y < yh - 8 || y > yl + 8) return;      // on the candle itself
+      const i = src().findIndex(c => c.time === bar.time); if (i >= 0) probMark(i);
+    });
+  }
   function probInfo(ev) {
     const r = pbR, P = S.prob; if (!r || !r.rec) return probMenu(ptAnchor(ev));
     const dir = pbDir(r.p), a = r.atr, t = pbRec(P.th), t0 = pbRec(50), up = Math.round(100 * r.p);
@@ -2764,11 +2819,12 @@
       <label class="it"><input type="checkbox" data-pb="live" ${P.live ? 'checked' : ''}><span class="grow">Aj bežiaca sviečka (v podrobnostiach)<br><small>každých 15 sekúnd; hlavné číslo je z poslednej uzavretej. Pri sekundových sviečkach sa celé číslo počíta každých 15 sekúnd.</small></span></label>
       <div class="it" style="cursor:default"><span class="grow">Ukázať smer od (v podrobnostiach)</span><select data-pb="th">${opts([60, 65, 70, 75, 80].map(v => [v + ' %', v]), P.th)}</select></div>
       <div class="it" style="cursor:default"><span class="grow">Veľkosť</span><span class="op" style="width:170px"><input type="range" min="70" max="250" step="10" data-pb="size" value="${P.size}"><b>${P.size} %</b></span></div>
-      ${item('pos', '↺', 'Pôvodné miesto')}<div class="muted" style="font-size:11px;padding:4px 12px;max-width:330px">Porovná všetky indikátory s minulosťou a nájde 25 najpodobnejších pohybov. V teste mali zmysel až odhady od 70 %.</div>${algFoot('prob')}`; };
+      ${labHost() ? '' : `<div class="muted" style="font-size:11px;padding:4px 12px;max-width:330px">🖱 Ľavý klik na sviečku ukáže, aké percento bolo vtedy a kam cena naozaj išla. Druhý klik ho zmaže.</div>${item('clr', '🧹', 'Zmazať percentá zo sviečok')}`}${item('pos', '↺', 'Pôvodné miesto')}<div class="muted" style="font-size:11px;padding:4px 12px;max-width:330px">Porovná všetky indikátory s minulosťou a nájde 25 najpodobnejších pohybov. V teste mali zmysel až odhady od 70 %.</div>${algFoot('prob')}`; };
     const bind = m => {
       const after = () => { save(); probTick(); paintProb(); m.innerHTML = html(); bind(m); };
       algBind(m, anchor, 'prob', after);
       $$('[data-pb]', m).forEach(x => x[x.type === 'range' ? 'oninput' : 'onchange'] = () => { const k = x.dataset.pb; S.prob[k] = x.type === 'checkbox' ? x.checked : +x.value; if (k === 'size') x.nextElementSibling.textContent = x.value + ' %'; if (k === 'live') pbLive = null; save(); probTick(); paintProb(); });
+      const clr = $('[data-c=clr]', m); if (clr) clr.onclick = () => { pbMarks = []; probLayer && probLayer.update(); closeMenu(); };
       $('[data-c=pos]', m).onclick = () => { S.prob.x = S.prob.y = null; save(); placeProb(); };
     };
     openMenu(anchor, html(), bind, { side: side(), cls: 'func-menu' });

@@ -2,7 +2,10 @@
 
 One entry per version; keep it short and non-technical. The version's commit is the way back ("go back to version N").
 
-## Version 103 – 17 December 2026
+## Version 104 – 17 December 2026
+- 🎲 Long / short on a past candle: with the box on, a left click on a candle shows the percentage of that moment (only from what was known when the candle closed) and where the price really went first. From 63 % also ✓ / ✗. Click the candle or its label again to remove it; all at once: right click on the box → 🧹.
+
+## Version 103 – 17 December 2026 (commit 70983b1)
 - 🎲 Long / short box: from 63 % the direction is highlighted, green for up and red for down. Below 63 % both numbers stay plain.
 - Fixed: after changing the market and the timeframe quickly, the chart could show candles of the wrong timeframe (and the long / short box did not appear).
 

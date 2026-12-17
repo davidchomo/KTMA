@@ -52,15 +52,22 @@ function vote(X, f, t) {
 
 const last = {};                                             // per chart market + timeframe: the moves used for the live candle
 async function run(q) {
-  const D = q.D, P = await pool(q.tf, q.sec), at = q.symbol + '|' + q.tf;
+  let D = q.D; const P = await pool(q.tf, q.sec), at = q.symbol + '|' + q.tf;
   if (q.live) {                                              // the running candle only
     const X = last[at]; if (!X) return null;
     const F = LAB.build(D), v = vote(X, LAB.featuresAt(F, F.n - 1), D.t[F.n - 1]); return v && { live: v.p };
   }
+  // q.after = how many of the last candles came after the clicked one (v104): they only tell how it ended, the number does not see them
+  const all = D; if (q.after) D = Object.fromEntries(Object.entries(all).map(([k, v]) => [k, v.slice(0, v.length - q.after)]));
   const A = LAB.analyse(D, { symbol: q.symbol, tf: q.tf }, { closed: D.t.length, tfSec: q.sec }), end = A.end, m = new Map(P.map(r => [recKey(r), r]));
   for (const r of A.recs) { const o = m.get(recKey(r)); if (!o || (r.outcome.done && !(o.outcome || {}).done)) m.set(recKey(r), r); }
-  const X = last[at] = matrix([...m.values()], A.F.meta), i = end - 1, v = vote(X, LAB.featuresAt(A.F, i), D.t[i] + 1);
+  const X = matrix([...m.values()], A.F.meta), i = end - 1, v = vote(X, LAB.featuresAt(A.F, i), D.t[i] + 1); if (q.after === undefined) last[at] = X;
   if (!v) return { few: X.R.length };
+  if (q.after !== undefined) {
+    const a = A.F.atr[i], c = D.c[i]; let w = 0, bars = 0;
+    for (let k = i + 1; k < all.t.length && k <= i + LAB.H && !w; k++) { const u = all.h[k] >= c + a, d = all.l[k] <= c - a; w = u && d ? 9 : u ? 1 : d ? -1 : 0; bars = k - i; }
+    return { p: v.p, n: v.n, sim: v.sim, atr: a, price: c, t: D.t[i], w, bars, done: !!w || q.after >= LAB.H };
+  }
   const rec = [], from = 220, step = Math.max(1, Math.ceil((end - LAB.H - from) / 600));
   for (let j = end - LAB.H - 1; j >= from; j -= step) {
     const g = vote(X, LAB.featuresAt(A.F, j), D.t[j]), a = A.F.atr[j], c = D.c[j]; if (!g || !(a > 0)) continue;

@@ -807,6 +807,7 @@ const DR = (() => {
     return {
       TOOLS, GROUPS,
       attach(series) { layer = new Layer(); series.attachPrimitive(layer); },
+      get selected() { return selected; },
       setList(l) { list = (l || []).map(d => ({ ...BASE, ...(TOOLS[d.type] && TOOLS[d.type].defaults), ...d })).filter(d => TOOLS[d.type]); selected = null; bar(); redraw(); },
       list: () => list,
       add(d) { list.push(d); redraw(); return d; },
