@@ -1157,7 +1157,7 @@ table.al-t tr.bad { opacity: .62; }
 #tfBadge { position: absolute; z-index: 6; display: flex; align-items: center; gap: 6px; padding: 3px 8px; border-radius: 8px; background: rgba(18,21,30,.55); border: 1px solid rgba(255,255,255,.1);
   color: #d1d4dc; font-size: 12px; font-variant-numeric: tabular-nums; cursor: grab; user-select: none; touch-action: none; backdrop-filter: blur(3px); white-space: nowrap; }
 #tfBadge.tfb-def { top: 6px; right: 76px; }
-#tfBadge .tfb-tf { font-weight: 700; color: #fff; } #tfBadge .tfb-cd { color: #b2b5be; } #tfBadge .tfb-cd.soon { color: #f7a600; font-weight: 600; } #tfBadge .tfb-cd.closed { color: #787b86; }
+#tfBadge .tfb-tf { font-weight: 700; color: var(--tfb-c, #fff); } #tfBadge .tfb-cd { color: var(--tfb-c, #b2b5be); } #tfBadge .tfb-cd.soon { color: #f7a600; font-weight: 600; } #tfBadge .tfb-cd.closed { color: #787b86; }
 body.light #tfBadge, .light #tfBadge { background: rgba(255,255,255,.7); color: #333; }
 /* side workspace dock: drag the right edge for the width */
 #wsDock .ws-rz { position: absolute; top: 0; right: 0; bottom: 0; width: 7px; cursor: ew-resize; z-index: 2; } #wsDock .ws-rz:hover, #wsDock.rz .ws-rz { background: var(--wd-acc, #2962ff); opacity: .6; }

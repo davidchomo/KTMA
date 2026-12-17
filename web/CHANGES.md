@@ -2,7 +2,11 @@
 
 One entry per version; keep it short and non-technical. The version's commit is the way back ("go back to version N").
 
-## Version 87 – 17 December 2026
+## Version 88 – 17 December 2026
+- Timeframe + countdown label: right click = settings (visibility, size, text and background colour, frame, only timeframe / only countdown, orange last seconds, corner, hide, default, same on all charts). A picked corner is remembered; a dragged label still goes back after a reload.
+- Candle width slider goes to 300 (was 200; the number box up to 600).
+
+## Version 87 – 17 December 2026 (commit 2bad454)
 - New algorithm 🔥 Heatmapa (Algoritmy). Two kinds: traded volume per price (works on old candles too) and orders waiting on the Binance exchange (gold only, recorded by our server from this version on, 30 days kept).
 - Settings: how many candles, fineness, three colour sets, visibility, hide weak places, prices of the three strongest places, presets, to all charts.
 

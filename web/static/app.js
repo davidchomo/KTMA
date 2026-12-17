@@ -92,7 +92,7 @@
     if (!EMBED) { if ((S.panel || {}).startHidden !== false) S.cbar = false; if (S.toolbar === 'hidden') S.toolbar = S.lastToolbar && S.lastToolbar !== 'hidden' ? S.lastToolbar : 'top'; }
     else if (((EMBED ? (LS.get(NSK, {}) || {}).panel : S.panel) || {}).startHidden !== false && S.toolbar !== 'hidden') { S.lastToolbar = S.toolbar; S.toolbar = 'hidden'; }
     S.legendOpen = false;
-    if (S.tfBadge) S.tfBadge.x = S.tfBadge.y = null;     // the timeframe + countdown label back in the bottom right corner
+    if (S.tfBadge && !S.tfBadge.pin) S.tfBadge.x = S.tfBadge.y = null;     // a dragged timeframe + countdown label goes back to the bottom right corner; a corner picked in its settings stays
   }
   startRules();
   if (EMBED) {
@@ -1671,7 +1671,7 @@
         <div class="fld"><span>Rovnaké farby pre telo, okraj aj knôt</span><button class="btn sm" data-sync>Zjednotiť</button></div>
         <div class="sec2">Veľkosť a tvar sviečok</div>
         <div class="fld"><span class="ctl" style="flex-wrap:wrap">${Object.entries(CANDLE_PRESETS).map(([k, [n]]) => `<button class="btn sm ${L.candle.preset === k ? 'pri' : ''}" data-cp="${k}">${n}</button>`).join('')}</span></div>
-        <div class="fld"><span>Šírka sviečky (rozostup, px) – hlavná hrúbka</span>${rng('spacing', 1, 200, 'px')}</div>
+        <div class="fld"><span>Šírka sviečky (rozostup, px) – hlavná hrúbka</span>${rng('spacing', 1, 300, 'px')}</div>
         <div class="fld"><span>Telo (% šírky sviečky, 100 = bez medzery)</span>${rng('body', 5, 100, '%')}</div>
         <div class="fld"><span>Hrúbka knôtu</span>${rng('wick', 1, 30, 'px')}</div>
         <div class="fld"><span>Zaoblenie rohov</span>${rng('radius', 0, 50, '')}</div>
@@ -2831,7 +2831,7 @@
   const obStats = () => { if (!S.ob.on || !stR) return 'Zapni bloky a uvidíš, ako na tomto grafe držali.'; const r = stR.obs.filter(b => b.res !== null), w = r.filter(b => b.res > 0).length;
     return `Na tomto grafe: ${stR.obs.length} blokov, pri prvom návrate sa cena odrazila ${w} z ${r.length}${r.length ? ` (${Math.round(100 * w / r.length)} %)` : ''}. 50 % = náhoda. Blok sa ukáže až ${S.ob.len} sviečok po vrchole objemu.`; };
   // the same head and foot in the settings of every algorithm: back to the list · presets and defaults · this one on all charts
-  const ALG = { auto: 'Auto trendové čiary', ob: 'Order bloky', heat: 'Heatmapa', range: 'Range a BOS', fork: 'Vidly' };
+  const ALG = { auto: 'Auto trendové čiary', ob: 'Order bloky', heat: 'Heatmapa', range: 'Range a BOS', fork: 'Vidly', tfBadge: 'Timeframe a odpočet' };
   const algBack = () => '<div class="it alg-back" data-algback><span class="ic">‹</span><span class="grow">Algoritmy</span></div>';
   const algFoot = k => `<div class="sep"></div><div class="it" data-algall><span class="ic">🔁</span><span class="grow"><b>${ALG[k]} – na všetky grafy</b><br><small>toto nastavenie (aj zapnuté / vypnuté) v každom grafe všetkých plôch</small></span></div>
     <div class="sec">Predvolené a presety</div>${UI.presetBlock(k === 'auto' ? 'auto' : 'alg:' + k, { reset: true })}`;
@@ -3544,6 +3544,7 @@
   function adoptState(st) {
     for (const k of [...new Set([...LOOK_KEYS, ...CH1_KEYS])]) if (k in st) S[k] = DEF[k] && typeof DEF[k] === 'object' && !Array.isArray(DEF[k]) ? merge(DEF[k], st[k]) : st[k];
     studies = (S.studies || []).map(KS.normalize).filter(Boolean);
+    if (st.tfBadge) S.tfBadge = clone(st.tfBadge);
     tlKey = ''; stKey = ''; const b = $('#bAuto'); if (b) b.classList.toggle('on', !!S.auto.on);
     applyPanel(); applyBg(); applyBright(); applyToolbar(); applyView(); applyLegendScale(); buildChart();
   }
@@ -3554,7 +3555,9 @@
   [document, UI.layer].filter(Boolean).forEach(t => t.addEventListener('click', e => { if (e.target.closest('[data-allc]') && (UI.layer || !e.target.closest('.pane-layer'))) applyAll('look', lookNow()); }));   // a small chart's window sends its own look
 
   // ---- ⏱ floating timeframe badge with the countdown to the bar close (each chart has its own; drag = move, click = timeframe menu)
-  const tfB = () => S.tfBadge = { on: true, x: null, y: null, size: 100, ...(S.tfBadge || {}) };
+  // look (v88): op = visibility of the whole badge, col = text ('' = default), bg / bgOp = background, line = frame, tf / cd = which part, soon = orange at the end
+  const TFB_DEF = { on: true, x: null, y: null, size: 100, op: 100, tf: true, cd: true, col: '', bg: '', bgOp: 55, line: true, soon: true, pin: false };
+  const tfB = () => { const B = S.tfBadge = S.tfBadge || {}; for (const k in TFB_DEF) if (B[k] === undefined) B[k] = TFB_DEF[k]; return B; };   // always the same object
   const fmtLeft = sec => { const d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600), m = Math.floor(sec % 3600 / 60), x = sec % 60, p = v => String(v).padStart(2, '0');
     return d ? `${d}d ${p(h)}:${p(m)}` : h ? `${h}:${p(m)}:${p(x)}` : `${p(m)}:${p(x)}`; };
   function paintTfBadge() {
@@ -3564,13 +3567,17 @@
       b = document.createElement('div'); b.id = 'tfBadge'; b.className = 'no-chart';
       b.innerHTML = '<b class="tfb-tf"></b><span class="tfb-cd"></span>';
       wrap.appendChild(b);
+      b.addEventListener('contextmenu', e => { e.preventDefault(); e.stopPropagation(); tfbMenu({ clientX: e.clientX, clientY: e.clientY }); });
       let d = null;
       b.addEventListener('pointerdown', e => { if (e.button !== 0) return; const r = b.getBoundingClientRect(), W = wrap.getBoundingClientRect(); d = { x: e.clientX, y: e.clientY, ox: r.left - W.left, oy: r.top - W.top, W, moved: false }; b.setPointerCapture(e.pointerId); e.preventDefault(); e.stopPropagation(); });
       b.addEventListener('pointermove', e => { if (!d) return; const dx = e.clientX - d.x, dy = e.clientY - d.y; if (!d.moved && Math.hypot(dx, dy) < 4) return; d.moved = true;
-        const B = tfB(); B.x = clampN(0, 100 * (d.ox + dx) / d.W.width, 100 - 100 * b.offsetWidth / d.W.width); B.y = clampN(0, 100 * (d.oy + dy) / d.W.height, 100 - 100 * b.offsetHeight / d.W.height); placeTfBadge(); });
+        const B = tfB(); B.pin = false; B.x = clampN(0, 100 * (d.ox + dx) / d.W.width, 100 - 100 * b.offsetWidth / d.W.width); B.y = clampN(0, 100 * (d.oy + dy) / d.W.height, 100 - 100 * b.offsetHeight / d.W.height); placeTfBadge(); });
       b.addEventListener('pointerup', () => { if (!d) return; const moved = d.moved; d = null; if (moved) save(); else { const t = $('#bTf'); if (t) t.click(); } });
     }
-    b.style.zoom = (B.size || 100) / 100; placeTfBadge(); tickTfBadge(); requestAnimationFrame(() => placeTfBadge());
+    b.style.zoom = (B.size || 100) / 100; b.style.opacity = B.op / 100; if (B.col) b.style.setProperty('--tfb-c', B.col); else b.style.removeProperty('--tfb-c');
+    b.style.background = B.bg || B.bgOp !== TFB_DEF.bgOp ? UI.rgba(B.bg || '#12151e', B.bgOp) : ''; b.style.borderColor = B.line ? '' : 'transparent';
+    $('.tfb-tf', b).style.display = B.tf ? '' : 'none'; $('.tfb-cd', b).style.display = B.cd ? '' : 'none';
+    placeTfBadge(); tickTfBadge(); requestAnimationFrame(() => placeTfBadge());
   }
   // default place: the bottom right corner of the chart (where the price scale meets the time axis); dragged = where you put it
   function placeTfBadge() { const b = $('#tfBadge'), B = tfB(); if (!b) return; if (B.x == null) { b.style.left = ''; b.style.top = ''; b.classList.add('tfb-def'); } else { b.classList.remove('tfb-def'); b.style.left = B.x + '%'; b.style.top = B.y + '%'; } }
@@ -3581,9 +3588,36 @@
     let txt = '', cls = '';
     if (view.replay) txt = 'replay';
     else if (MILLIS[S.tf]) { txt = ''; cls = ''; }   // a ms bar has no countdown worth showing
-    else if (last != null && sec) { const left = Math.round(last + sec - Date.now() / 1000); if (left < 0) { txt = left < -sec ? 'zatvorené' : '00:00'; cls = 'closed'; } else { txt = fmtLeft(left); cls = left <= Math.min(10, sec / 6) ? 'soon' : ''; } }
+    else if (last != null && sec) { const left = Math.round(last + sec - Date.now() / 1000); if (left < 0) { txt = left < -sec ? 'zatvorené' : '00:00'; cls = 'closed'; } else { txt = fmtLeft(left); cls = tfB().soon && left <= Math.min(10, sec / 6) ? 'soon' : ''; } }
     const cd = $('.tfb-cd', b); cd.textContent = txt; cd.className = 'tfb-cd ' + cls;
-    b.title = `Timeframe ${S.tf}${txt && cls !== 'closed' ? ` · sviečka sa uzavrie o ${txt}` : ''} · potiahni = presunúť · klik = zmeniť timeframe`;
+    b.title = `Timeframe ${S.tf}${txt && cls !== 'closed' ? ` · sviečka sa uzavrie o ${txt}` : ''} · potiahni = presunúť · klik = zmeniť timeframe · pravý klik = nastavenia`;
+  }
+  // the four corners of the chart; the bottom right one is the default place
+  function tfbCorner(c) {
+    const B = tfB(), b = $('#tfBadge'), W = $('#chartWrap').getBoundingClientRect(); B.pin = !!b && c !== 'br'; if (!B.pin) { B.x = B.y = null; return; }
+    const r = b.getBoundingClientRect(), x = c[1] === 'l' ? 8 : W.width - r.width - chart.priceScale('right').width() - 8, y = c[0] === 't' ? (c[1] === 'l' ? 58 : 8) : W.height - r.height - chart.timeScale().height() - 6;   // top left: under the legend
+    B.x = 100 * x / W.width; B.y = 100 * y / W.height;
+  }
+  function tfbMenu(ev) {
+    const row = (n, x) => `<div class="it" style="cursor:default"><span class="grow">${n}</span>${x}</div>`;
+    const html = () => { const B = tfB(), rng = (k, min, max, step) => `<span class="op" style="width:170px"><input type="range" min="${min}" max="${max}" step="${step}" data-tb="${k}" value="${B[k]}"><b>${B[k]} %</b></span>`, cb = (k, n) => `<label class="it"><input type="checkbox" data-tb="${k}" ${B[k] ? 'checked' : ''}><span class="grow">${n}</span></label>`;
+      return `<div class="sec">Timeframe a odpočet</div>${item('tf', '⏱', 'Zmeniť timeframe…')}<div class="sep"></div>
+      ${cb('tf', 'Ukázať timeframe')}${cb('cd', 'Ukázať odpočet do konca sviečky')}${cb('soon', 'Posledné sekundy oranžovo')}
+      <div class="sec">Vzhľad</div>${row('Viditeľnosť', rng('op', 10, 100, 5))}${row('Veľkosť', rng('size', 60, 300, 10))}${row('Farba textu', swatch('tbcol', B.col || '#ffffff'))}${row('Farba pozadia', swatch('tbbg', B.bg || '#12151e'))}${row('Krytie pozadia', rng('bgOp', 0, 100, 5))}${cb('line', 'Rámik')}
+      <div class="sec">Miesto (alebo potiahni myšou)</div><div class="ws-chips">${[['tl', '↖'], ['tr', '↗'], ['bl', '↙'], ['br', '↘']].map(([k, n]) => `<span data-tbp="${k}">${n}</span>`).join('')}</div>
+      <div class="sep"></div>${item('hide', '🙈', 'Skryť')}${item('def', '↺', 'Predvolené')}${item('all', '🔁', 'Rovnako na všetky grafy')}`; };
+    const bind = m => {
+      const done = () => { save(); paintTfBadge(); }, re = () => { done(); m.innerHTML = html(); bind(m); };
+      $$('[data-tb]', m).forEach(x => x[x.type === 'range' ? 'oninput' : 'onchange'] = () => { const B = tfB(), k = x.dataset.tb;
+        if (x.type === 'range') { B[k] = +x.value; x.nextElementSibling.textContent = x.value + ' %'; return done(); }
+        B[k] = x.checked; if (!B.tf && !B.cd) { B[k === 'tf' ? 'cd' : 'tf'] = true; return re(); } done(); });          // one part always stays
+      const pick = (id, key, def) => { const s = $(`[data-sw=${id}]`, m); s.onclick = e => { e.stopPropagation(); const B = tfB(); if (!B[key]) B[key] = def; colorPopover(s, B, { noOpacity: true }, done, { color: key }); }; };
+      pick('tbcol', 'col', '#ffffff'); pick('tbbg', 'bg', '#12151e');
+      $$('[data-tbp]', m).forEach(x => x.onclick = () => { tfbCorner(x.dataset.tbp); done(); });
+      bindItems(m, { tf: () => $('#bTf').onclick({ currentTarget: ptAnchor(ev) }), hide: () => { setTfBadge(false); toast('⏱ Skryté na tejto ploche · späť: 🧩 Add-ons', 4000); }, all: () => applyAll('func', { tfBadge: tfB() }) });
+      $('[data-c=def]', m).onclick = () => { Object.assign(tfB(), TFB_DEF); re(); };
+    };
+    ctxMenu(ev, html(), bind);
   }
   function setTfBadge(on) { tfB().on = on; save(); paintTfBadge(); syncAll('tfBadge.on', on); if (!on) toast('⏱ Timeframe a odpočet skryté – zapneš v 🧩 Add-ons'); }
   setInterval(tickTfBadge, 1000);
