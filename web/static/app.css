@@ -1295,13 +1295,17 @@ body.dock-on #bHideBar2, body.dock-on #showTop { display: none !important; }
 .ov-grip span { position: absolute; left: 8px; top: -7px; font-size: 10px; color: rgba(160,170,190,.55); pointer-events: none; opacity: 0; transition: opacity .15s; }
 .ov-grip:hover, .ov-grip.drag { background: linear-gradient(transparent 3px, rgba(91,141,239,.55) 3px, rgba(91,141,239,.55) 6px, transparent 6px); }
 .ov-grip:hover span, .ov-grip.drag span { opacity: 1; }
+.ov-grip.ghost, .ov-grip.ghost:hover, .ov-grip.ghost.drag, .ps-grip.ghost, .ps-grip.ghost:hover, .ps-grip.ghost.on { background: none; } .ov-grip.ghost span { display: none; }   /* line hidden by the user: only the mouse pointer shows it can be dragged */
 
 /* v70: plain hammer icon for Nástroje */
 #bKit .kit-ic { display: block; opacity: .85; }
 #bKit:hover .kit-ic { opacity: 1; }
 
 /* v72: our own live price label on the price scale (its background can be fully see-through) */
-.live-lbl { position: absolute; z-index: 4; height: 18px; line-height: 18px; margin-top: -9px; padding-left: 6px; font: 12px/18px -apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif; pointer-events: none; white-space: nowrap; border-radius: 2px; }
+.live-lbl { position: absolute; z-index: 4; height: 18px; line-height: 18px; margin-top: -9px; text-align: center; font: 12px/18px -apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif; pointer-events: none; white-space: nowrap; border-radius: 2px; }
+
+/* v109: the draggable edge of the price scale */
+.ps-grip { position: absolute; top: 0; width: 7px; z-index: 5; cursor: ew-resize; touch-action: none; } .ps-grip:hover, .ps-grip.on { background: linear-gradient(90deg, transparent 2px, var(--accent, #2962ff) 2px, var(--accent, #2962ff) 4px, transparent 4px); }
 
 /* ---- v76: movable menus (grip bar) and a soft highlight colour per workspace ---- */
 .dd-grip { position: sticky; top: -4px; z-index: 3; flex: none; display: flex; align-items: center; gap: 2px; height: 20px; margin-top: -4px; padding: 0 5px; background: var(--panel); border-bottom: 1px solid var(--border);

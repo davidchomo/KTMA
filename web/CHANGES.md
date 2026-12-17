@@ -2,7 +2,14 @@
 
 One entry per version; keep it short and non-technical. The version's commit is the way back ("go back to version N").
 
-## Version 108 – 17 December 2026
+## Version 109 – 17 December 2026
+- Price scale: the numbers are in the middle and the scale takes less room, most of all with „Iba celé čísla“.
+- Drag the edge of the price scale to make it wider or narrower; double click = automatic width. Numbers that do not fit are squeezed.
+- Right click on the price scale: new „Veľkosť čísel“ and „Šírka mierky“. 🔁 copies them to all charts. (The line beside the scale could already be hidden there: „Čiara vedľa mierky“.)
+- A hidden line (beside the price scale, or on top of the MACD) stays invisible, but you can still grab it and drag.
+- Fixed: 🔁 in the price scale, time and live price menus copied the look but did not say so.
+
+## Version 108 – 17 December 2026 (commit c774c90)
 - 🧲 VWAP Lab page is removed. The gold VWAP alarm stays: 🧩 Algoritmy → VWAP alarm. An old link opens the main chart.
 - ◆ menu (📱 Mobil view): the mouse wheel over the icons makes them bigger or smaller (50–250 %), and they line up again by themselves. Right click on an icon → original size.
 - 🎲 Click on a candle: the percentage stays only when one side is above 70 %. Otherwise it disappears by itself after 5 seconds.

@@ -26,7 +26,7 @@
     symbol: 'XAUUSD', tf: '5m', type: 'candles', toolbar: 'top', tz: 'Europe/Bratislava', lang: 'sk', hours: true, spot: true, bars: 1000, tradeMarks: false, tfBadge: { on: true, x: null, y: null, size: 100 },
     look: { up: '#089981', down: '#f23645', borderUp: '#089981', borderDown: '#f23645', wickUp: '#089981', wickDown: '#f23645',
             body: true, borders: true, wicks: true, line: '#2962ff', lineWidth: 2, bg: '#161a25', text: '#d1d4dc', grid: true, gridColor: '#1f2433',
-            scaleColor: '', scaleOp: 100, scaleEdge: true, timeColor: '', timeOp: 100, timeLine: false, scale: 0, scaleNum: '', invert: false, lastLine: true, liveW: 2, liveStyle: 0, rightOffset: 8,
+            scaleColor: '', scaleOp: 100, scaleEdge: true, scaleFs: 0, scaleW: 0, timeColor: '', timeOp: 100, timeLine: false, scale: 0, scaleNum: '', invert: false, lastLine: true, liveW: 2, liveStyle: 0, rightOffset: 8,
             bgType: 'solid', bg2: '#0f121a', gridV: { on: true, color: '#1f2433', opacity: 100, style: 0 }, gridH: { on: true, color: '#1f2433', opacity: 100, style: 0 },
             sepColor: '#2a2e39', scaleLine: '#2a2e39', fontSize: 11, font: 'system', marginTop: 8, marginBottom: 8,
             candle: { preset: 'std', body: 80, wick: 1, radius: 0, spacing: 6 }, bright: 100 },
@@ -277,12 +277,33 @@
     if (!liveEl || !liveEl.isConnected) { liveEl = document.createElement('div'); liveEl.className = 'live-lbl'; el.appendChild(liveEl); }
     let y = null, W = 0, sw = 0;
     try { if (chart && main && liveNow && L.liveLbl !== false) { y = main.priceToCoordinate(liveNow.price); W = chart.paneSize(mainIdx).width; sw = chart.priceScale('right').width(); } } catch (e) { y = null; }
+    placeGrip();
     if (y === null || y < 0 || !sw) { liveEl.style.display = 'none'; return; }
     const H = chart.paneSize(mainIdx).height; if (y > H) { liveEl.style.display = 'none'; return; }
     const txt = main.priceFormatter().format(liveNow.price);
     if (liveEl.textContent !== txt) liveEl.textContent = txt;
+    const fs0 = L.scaleFs || 12; lblCtx.font = `${fs0}px ${fontCss(L.font)}`; const fs = Math.max(6, Math.min(fs0, fs0 * (sw - 5) / lblCtx.measureText(txt).width)), hh = Math.max(18, Math.round(fs + 6));
+    Object.assign(liveEl.style, { fontFamily: fontCss(L.font), fontSize: fs.toFixed(1) + 'px', height: hh + 'px', lineHeight: hh + 'px', marginTop: -hh / 2 + 'px' });
     Object.assign(liveEl.style, { display: '', left: W + 1 + 'px', width: sw - 1 + 'px', top: Math.round(mainTop() + y) + 'px',
       background: rgba(liveNow.c, L.liveLblOp ?? 35), color: L.liveTx || '#ffffff' });
+  }
+  // v109: the edge of the price scale can be dragged (L.scaleW px, 0 = as wide as the numbers need); double click = automatic
+  const lblCtx = document.createElement('canvas').getContext('2d'); let gripEl = null, gripD = null;
+  const setScaleW = w => { S.look.scaleW = w ? Math.round(clampN(24, w, 200)) : 0; if (chart) chart.applyOptions({ rightPriceScale: { nxWidth: S.look.scaleW } }); };
+  function placeGrip() {
+    if (!gripEl || !gripEl.isConnected) {
+      gripEl = document.createElement('div'); gripEl.className = 'ps-grip no-chart'; gripEl.title = 'Potiahni = šírka mierky · dvojklik = automatická'; el.appendChild(gripEl);
+      gripEl.addEventListener('pointerdown', e => { if (e.button !== 0) return; e.stopPropagation(); e.preventDefault(); gripEl.setPointerCapture(e.pointerId); gripD = { x: e.clientX, w: chart.priceScale('right').width(), m: false }; gripEl.classList.add('on'); });
+      gripEl.addEventListener('pointermove', e => { if (!gripD) return; const dx = gripD.x - e.clientX; if (!gripD.m && Math.abs(dx) < 3) return; gripD.m = true; setScaleW(gripD.w + dx); });
+      const end = () => { if (!gripD) return; const m = gripD.m; gripD = null; gripEl.classList.remove('on'); if (m) save(); };
+      gripEl.addEventListener('pointerup', end); gripEl.addEventListener('pointercancel', end);
+      ['mousedown', 'click'].forEach(t => gripEl.addEventListener(t, e => e.stopPropagation()));
+      gripEl.addEventListener('dblclick', e => { e.stopPropagation(); setScaleW(0); save(); });
+    }
+    let w = 0, h = 0; try { if (chart && !S.look.hideScale) { w = chart.priceScale('right').width(); h = el.clientHeight - chart.timeScale().height(); } } catch (e) { w = 0; }
+    gripEl.classList.toggle('ghost', S.look.scaleEdge === false);
+    const st = w && h > 0 ? [`${el.clientWidth - w - 3}px`, `${h}px`, ''] : ['0', '0', 'none'];
+    if (gripEl.style.left !== st[0]) gripEl.style.left = st[0]; if (gripEl.style.height !== st[1]) gripEl.style.height = st[1]; if (gripEl.style.display !== st[2]) gripEl.style.display = st[2];
   }
   (function lblLoop() { if (++lblN % 2 === 0) paintLiveLbl(); requestAnimationFrame(lblLoop); })();
   function liveCol() {
@@ -488,10 +509,10 @@
     const bg = hasBg() ? { type: 'solid', color: 'rgba(0,0,0,0)' } : L.bgType === 'gradient' ? { type: 'gradient', topColor: L.bg, bottomColor: L.bg2 } : { type: 'solid', color: L.bg };
     return {
       autoSize: true,
-      layout: { background: bg, textColor: rgba(L.timeColor || L.text, L.timeOp ?? 100), fontSize: L.fontSize, fontFamily: fontCss(L.font), attributionLogo: false, panes: { separatorColor: L.sepColor, enableResize: true } },
+      layout: { background: bg, textColor: rgba(L.timeColor || L.text, L.timeOp ?? 100), fontSize: L.fontSize, nxScaleFont: L.scaleFs || 0, fontFamily: fontCss(L.font), attributionLogo: false, panes: { separatorColor: L.sepColor, enableResize: true } },
       grid: { vertLines: G(L.gridV), horzLines: G(L.gridH) },
       crosshair: { mode: C.mode === 2 ? LW.CrosshairMode.Hidden : C.mode === 1 ? LW.CrosshairMode.Magnet : C.mode === 3 ? (LW.CrosshairMode.MagnetOHLC ?? 1) : LW.CrosshairMode.Normal, vertLine: ch, horzLine: ch },
-      rightPriceScale: { textColor: rgba(L.scaleColor || L.text, L.scaleOp ?? 100), borderVisible: L.scaleEdge !== false, visible: !L.hideScale, borderColor: L.scaleLine, mode: L.scale, invertScale: L.invert, scaleMargins: { top: L.marginTop / 100, bottom: L.marginBottom / 100 } },
+      rightPriceScale: { textColor: rgba(L.scaleColor || L.text, L.scaleOp ?? 100), borderVisible: L.scaleEdge !== false, nxWidth: L.scaleW || 0, nxSqueeze: L.scaleNum ? 0.8 : 1, visible: !L.hideScale, borderColor: L.scaleLine, mode: L.scale, invertScale: L.invert, scaleMargins: { top: L.marginTop / 100, bottom: L.marginBottom / 100 } },
       timeScale: { maxBarSpacing: CS_LIM.spacing[1], visible: !L.hideTime, borderVisible: !!L.timeLine, borderColor: L.scaleLine, timeVisible: true, secondsVisible: TF_SEC[S.tf] < 60, rightOffset: L.rightOffset,
                    tickMarkFormatter: (t, type) => tzf([{ year: 'numeric' }, { month: 'short' }, { day: 'numeric', month: 'short' }, { hour: '2-digit', minute: '2-digit' },
                                                        { hour: '2-digit', minute: '2-digit', second: '2-digit', ...(MILLIS[S.tf] ? { fractionalSecondDigits: 1 } : {}) }][type] || { hour: '2-digit', minute: '2-digit' }).format(new Date(t * 1000)) },
@@ -1268,12 +1289,12 @@
   function paintOvGrips() {
     $$('.ov-grip', el).forEach(x => x.remove());
     if (!chart) return;
-    const ovs = units.filter(u => u.ov && u.ovs && u.ovs.length && u.s.topLine !== false); if (!ovs.length) return;
+    const ovs = units.filter(u => u.ov && u.ovs && u.ovs.length); if (!ovs.length) return;
     let sz; try { sz = chart.paneSize(mainIdx); } catch (e) { return; }
     if (!sz || !sz.height) return;
     const top0 = mainTop();
     ovs.forEach(u => {
-      const g = document.createElement('div'); g.className = 'ov-grip'; g.title = `${u.def.name} – potiahni = výška (hlavný graf sa nezmenší)`; g.innerHTML = `<span>${esc(u.def.name)}</span>`;
+      const g = document.createElement('div'); g.className = 'ov-grip' + (u.s.topLine === false ? ' ghost' : ''); g.title = `${u.def.name} – potiahni = výška (hlavný graf sa nezmenší)`; g.innerHTML = `<span>${esc(u.def.name)}</span>`;
       const place = () => { g.style.top = Math.round(top0 + sz.height * (1 - (u.s.ovH || 30) / 100) - 4) + 'px'; g.style.width = sz.width + 'px'; };
       place(); el.appendChild(g);
       g.oncontextmenu = e => { e.preventDefault(); e.stopPropagation(); studyMenu(e, u.s); };
@@ -1627,7 +1648,7 @@
         <div class="sec2">Jednotlivo</div>` + lines.map(row).join('') + (fills.length ? '<div class="sec2">Výplne</div>' + fills.map(row).join('') : '') +
         (def.pane === true ? `<div class="fld"><label class="ctl">${cb('data-ov', s.overlay)} 🧩 Splynúť s grafom – hlavný graf sa nezmenší; výšku meníš potiahnutím čiary na hornom okraji (vypnuté = vlastný panel ako predtým)</label></div>
           ${s.overlay ? `<div class="fld"><span>Výška prekrytia</span><span class="op" style="width:250px"><input type="range" min="10" max="90" step="1" data-ovh value="${s.ovH || 30}"><b>${s.ovH || 30} %</b></span></div>
-            <div class="fld"><label class="ctl">${cb('data-topl', s.topLine !== false)} Čiara na hornom okraji (vypnuté = výšku meníš posuvníkom vyššie)</label></div>`
+            <div class="fld"><label class="ctl">${cb('data-topl', s.topLine !== false)} Čiara na hornom okraji (vypnutá = nevidno ju, ale stále ju môžeš chytiť a potiahnuť)</label></div>`
             : `<div class="fld"><span>Umiestnenie panelu</span><select data-place>${opts([['⬇ Pod grafom', '0'], ['⬆ Nad grafom (hore)', '1']], s.above ? '1' : '0')}</select></div>`}` : '') +
         `<div class="sec2">Výstupné hodnoty</div><div class="fld"><span>Presnosť</span><select data-out="precision">${opts([['Predvolená', 'auto'], ['0', 0], ['1', 1], ['2', 2], ['3', 3], ['4', 4]], s.out.precision)}</select></div>
          <div class="fld"><label class="ctl">${cb('data-out="priceLabels"', s.out.priceLabels)} Hodnoty na cenovej osi</label></div>
@@ -3738,6 +3759,7 @@
     const keys = Object.keys(localStorage).filter(k => k.startsWith(NSK + ':pane'));
     for (const k of keys) { const st = LS.get(k, null); if (st && typeof st === 'object') { patch(st); LS.set(k, st); } }
     eachPane(w => w.NX_reloadState && w.NX_reloadState());
+    if (what === 'live') return;                                                                // its menus say it themselves
     toast(`🔁 ${what === 'func' ? '🧩 ' + (Object.keys(src).length === 1 ? ALG[Object.keys(src)[0]] : 'Algoritmy') : what === 'auto' ? '📐 Auto čiary' : what === 'look' ? 'Vzhľad, sviečky a pozadie' : what === 'cop' ? `🔆 Jas sviečok ${src.cop} %` : KS.STUDIES[src.type].name} – použité na všetky grafy vo všetkých plochách (${keys.length + others.length + 1})`);
   }
   window.NX_applyAll = applyAll;
@@ -4961,8 +4983,8 @@
     }));
   }
   // right click on the price scale: the same look settings as the time, plus the kind of scale and its numbers
-  const PS_KEYS = ['scaleColor', 'scaleOp', 'scaleEdge', 'scaleNum'];
-  const paintScale = () => { save(); const o = chartOptions().rightPriceScale; chart.applyOptions({ rightPriceScale: { textColor: o.textColor, borderVisible: o.borderVisible } }); };
+  const PS_KEYS = ['scaleColor', 'scaleOp', 'scaleEdge', 'scaleNum', 'scaleFs', 'scaleW'];
+  const paintScale = () => { save(); const c = chartOptions(), o = c.rightPriceScale; chart.applyOptions({ layout: { nxScaleFont: c.layout.nxScaleFont }, rightPriceScale: { textColor: o.textColor, borderVisible: o.borderVisible, nxWidth: o.nxWidth } }); };
   function scaleMenu(ev) {
     const L = S.look;
     const html = () => `<div class="sec">Cenová mierka</div>
@@ -4971,6 +4993,9 @@
       <div class="sep"></div>
       <div class="it" style="cursor:default"><span class="grow">Farba</span>${swatch('pscol', L.scaleColor || L.text, L.scaleOp ?? 100)}</div>
       <div class="it" style="cursor:default"><span class="grow">Viditeľnosť</span><span class="op" style="width:170px"><input type="range" min="10" max="100" step="5" data-psop value="${L.scaleOp ?? 100}"><b>${L.scaleOp ?? 100} %</b></span></div>
+      <div class="it" style="cursor:default"><span class="grow">Veľkosť čísel</span><span class="op" style="width:170px"><input type="range" min="8" max="24" step="1" data-psfs value="${L.scaleFs || L.fontSize}"><b>${L.scaleFs || L.fontSize} px</b></span></div>
+      <div class="it" style="cursor:default"><span class="grow">Šírka mierky<br><small>alebo potiahni jej okraj myšou</small></span><span class="op" style="width:170px"><input type="range" min="24" max="160" step="2" data-psw value="${L.scaleW || chart.priceScale('right').width()}"><b>${L.scaleW ? L.scaleW + ' px' : 'auto'}</b></span></div>
+      ${L.scaleW ? item('wauto', '↔', 'Automatická šírka') : ''}
       <label class="it"><input type="checkbox" data-psline ${L.scaleEdge !== false ? 'checked' : ''}><span class="grow">Čiara vedľa mierky</span></label>
       <label class="it"><input type="checkbox" data-psinv ${L.invert ? 'checked' : ''}><span class="grow">Obrátiť mierku</span></label>
       ${item('hide', '🙈', 'Skryť cenovú mierku')}<div class="sep"></div>${item('live', '🎯', 'Aktuálna cena – farba, priehľadnosť…')}${item('auto', '⤢', 'Automaticky prispôsobiť')}${item('cfg', '⚙', 'Ďalšie nastavenia mierky…')}
@@ -4979,6 +5004,10 @@
       const op = $('[data-psop]', m), sw = $('[data-sw=pscol]', m);
       $('[data-psn]', m).onchange = e => { L.scaleNum = e.target.value; save(); buildChart(); };
       $('[data-psm]', m).onchange = e => { L.scale = +e.target.value; save(); buildChart(); };
+      const fsI = $('[data-psfs]', m), wI = $('[data-psw]', m);
+      fsI.oninput = () => { L.scaleFs = +fsI.value; fsI.nextElementSibling.textContent = fsI.value + ' px'; paintScale(); };
+      wI.oninput = () => { setScaleW(+wI.value); wI.nextElementSibling.textContent = wI.value + ' px'; save(); }; wI.onchange = () => { m.innerHTML = html(); bind(m); };
+      const wa = $('[data-c=wauto]', m); if (wa) wa.onclick = () => { setScaleW(0); save(); m.innerHTML = html(); bind(m); };
       $('[data-psline]', m).onchange = e => { L.scaleEdge = e.target.checked; paintScale(); };
       $('[data-psinv]', m).onchange = e => { L.invert = e.target.checked; save(); buildChart(); };
       op.oninput = () => { L.scaleOp = +op.value; op.nextElementSibling.textContent = op.value + ' %'; paintScale(); };
