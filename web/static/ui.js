@@ -22,6 +22,10 @@ const UI = (() => {
   // ---- dropdown menu anchored to a toolbar button ----------------------------------------------
   // Every menu (except right-click ones, cls 'ctx') has a grip bar: drag = move it anywhere; a moved menu behaves like a small
   // window – it stays open while you work on the chart (✕ / Esc / its button closes it) and opens there next time. ↺ / double click = back under the button.
+  // v83: one text size for all menus and setting windows (not the charts); kept in this browser, read by every chart
+  const TZ_KEY = 'nx-textz', textZ = () => { const v = +LS.get(TZ_KEY, 100); return v >= 80 && v <= 200 ? v : 100; };
+  const setTextZ = v => LS.set(TZ_KEY, v);
+  const zoomEl = el => { const z = textZ() / 100; el.style.zoom = z === 1 ? '' : z; el.style.maxWidth = ''; if (z !== 1 && el.getBoundingClientRect().width > innerWidth - 12) el.style.maxWidth = (innerWidth - 12) / z + 'px'; return z; };
   let menuEl = null, menuAnchor = null, menuPin = false;
   const MENU_KEY = 'nx-menupos', menuMem = window === window.top ? LS.get(MENU_KEY, {}) : {};   // extra charts (iframes): only until reload
   function closeMenu() { menuPin = false; if (menuEl) { menuEl.remove(); menuEl = null; } if (menuAnchor) menuAnchor.classList.remove('open'); menuAnchor = null; }
@@ -40,9 +44,10 @@ const UI = (() => {
     return menuEl;
   }
   function moveMenu(el, x, y) {
-    x = Math.max(60 - el.offsetWidth, Math.min(innerWidth - 60, x)); y = Math.max(0, Math.min(innerHeight - 30, y));
-    el.style.left = x + 'px'; el.style.top = y + 'px';
-    el.style.maxHeight = Math.max(160, innerHeight - y - 6) + 'px';
+    const z = zoomEl(el), w = el.getBoundingClientRect().width;
+    x = Math.max(60 - w, Math.min(innerWidth - 60, x)); y = Math.max(0, Math.min(innerHeight - 30, y));
+    el.style.left = x / z + 'px'; el.style.top = y / z + 'px';
+    el.style.maxHeight = Math.max(160, innerHeight - y - 6) / z + 'px';
   }
   function movable(el, anchor, opts) {
     const key = anchor.id ? (opts.cls || '') + ':' + anchor.id : null;      // menus without a fixed button are not remembered
@@ -77,19 +82,21 @@ const UI = (() => {
   }
   window.addEventListener('resize', () => { if (menuEl && menuPin) { const r = menuEl.getBoundingClientRect(); moveMenu(menuEl, r.left, r.top); } });
   function place(el, anchor, side) {
-    const a = anchor.getBoundingClientRect(), W = innerWidth, Hh = innerHeight;
+    const a = anchor.getBoundingClientRect(), W = innerWidth, Hh = innerHeight, z = zoomEl(el);
     el.style.maxHeight = '';
+    const w = () => el.getBoundingClientRect().width, h = () => el.getBoundingClientRect().height, px = v => v / z + 'px';
     if (side === 'right') {
-      el.style.left = Math.min(a.right + 4, W - el.offsetWidth - 6) + 'px';
-      el.style.top = Math.max(6, Math.min(a.top, Hh - el.offsetHeight - 6)) + 'px';
+      el.style.maxHeight = px(Hh - 12);
+      el.style.left = px(Math.max(6, Math.min(a.right + 4, W - w() - 6)));
+      el.style.top = px(Math.max(6, Math.min(a.top, Hh - h() - 6)));
     } else if (side === 'up') {
-      el.style.left = Math.max(6, Math.min(a.left, W - el.offsetWidth - 6)) + 'px';
-      el.style.maxHeight = (a.top - 12) + 'px';
-      el.style.top = Math.max(6, a.top - el.offsetHeight - 4) + 'px';
+      el.style.left = px(Math.max(6, Math.min(a.left, W - w() - 6)));
+      el.style.maxHeight = px(a.top - 12);
+      el.style.top = px(Math.max(6, a.top - h() - 4));
     } else {
-      el.style.left = Math.max(6, Math.min(a.left, W - el.offsetWidth - 6)) + 'px';
-      el.style.top = (a.bottom + 4) + 'px';
-      el.style.maxHeight = (Hh - a.bottom - 12) + 'px';
+      el.style.left = px(Math.max(6, Math.min(a.left, W - w() - 6)));
+      el.style.top = px(a.bottom + 4);
+      el.style.maxHeight = px(Hh - a.bottom - 12);
     }
   }
   document.addEventListener('mousedown', e => {
@@ -113,10 +120,10 @@ const UI = (() => {
     const head = $('.dlg-h', d);
     if (!head) return;
     const key = 'nx-dlg:' + ((d.className.split(' ')[1] || '') + ':' + (head.firstElementChild ? head.firstElementChild.textContent : '')).trim().slice(0, 60);
-    const st = LS.get(key, {});
+    const st = LS.get(key, {}), zf = () => (st.zoom || 100) * textZ() / 10000;      // own A− / A+ of this window × the size for all
     const apply = () => {
       d.classList.toggle('max', !!st.max);
-      d.style.zoom = st.zoom && st.zoom !== 100 ? st.zoom / 100 : '';
+      d.style.zoom = zf() === 1 ? '' : zf(); d.style.maxWidth = zf() === 1 ? '' : innerWidth * 0.98 / zf() + 'px'; d.style.maxHeight = zf() === 1 ? '' : innerHeight * 0.92 / zf() + 'px';
       if (st.max) { d.style.left = d.style.top = d.style.width = d.style.height = ''; d.style.position = ''; return; }
       if (st.w) { d.style.width = st.w + 'px'; d.style.height = st.h + 'px'; d.style.maxHeight = 'none'; }
       if (st.x !== undefined) { d.style.position = 'fixed'; d.style.left = Math.max(0, Math.min(innerWidth - 120, st.x)) + 'px'; d.style.top = Math.max(0, Math.min(innerHeight - 40, st.y)) + 'px'; }
@@ -137,13 +144,13 @@ const UI = (() => {
     let drag = null;
     head.addEventListener('pointerdown', e => {
       if (e.target.closest('button, input, select') || st.max) return;
-      const r = d.getBoundingClientRect(), zm = (st.zoom || 100) / 100;
+      const r = d.getBoundingClientRect(), zm = zf();
       drag = { dx: e.clientX - r.left, dy: e.clientY - r.top, zm }; head.setPointerCapture(e.pointerId); e.preventDefault();
     });
     head.addEventListener('pointermove', e => { if (!drag) return; st.x = (e.clientX - drag.dx) / drag.zm; st.y = (e.clientY - drag.dy) / drag.zm; apply(); });
     head.addEventListener('pointerup', () => { if (drag) { drag = null; store(); } });
     head.addEventListener('dblclick', e => { if (!e.target.closest('button')) { st.max = !st.max; store(); apply(); } });
-    edges(d, r => { const zm = (st.zoom || 100) / 100; st.x = r.x / zm; st.y = r.y / zm; st.w = r.w / zm; st.h = r.h / zm; apply(); }, store);
+    edges(d, r => { const zm = zf(); st.x = r.x / zm; st.y = r.y / zm; st.w = r.w / zm; st.h = r.h / zm; apply(); }, store);
     apply();
   }
   // ---- resize handles on every edge and corner (windows and dialogs) --------------------------------
@@ -211,9 +218,9 @@ const UI = (() => {
     };
     paint();
     pop.classList.add('open');
-    const a = anchor.getBoundingClientRect(), h = pop.offsetHeight;
-    pop.style.left = Math.max(8, Math.min(a.left, innerWidth - pop.offsetWidth - 8)) + 'px';
-    pop.style.top = Math.max(8, a.bottom + 4 + h > innerHeight - 8 ? a.top - h - 4 : a.bottom + 4) + 'px';
+    const z = zoomEl(pop), a = anchor.getBoundingClientRect(), { width: w, height: h } = pop.getBoundingClientRect();
+    pop.style.left = Math.max(8, Math.min(a.left, innerWidth - w - 8)) / z + 'px';
+    pop.style.top = Math.max(8, a.bottom + 4 + h > innerHeight - 8 ? a.top - h - 4 : a.bottom + 4) / z + 'px';
     popClose = () => { const b = anchor.querySelector('b'); if (b) b.style.background = rgba(st[K.color], st[K.opacity]); };
   }
   const swatch = (id, color, opacity) => `<button class="sw" data-sw="${id}" title="Farba a priehľadnosť"><i class="chk"><b style="background:${rgba(color, opacity ?? 100)}"></b></i></button>`;
@@ -260,6 +267,6 @@ const UI = (() => {
     f.appendChild(m); paint();
     const nm = m.querySelector('[data-ppname]'); if (nm && !(preAll()[sc] || []).length) setTimeout(() => nm.focus(), 30);
   }
-  return { presetBlock, bindPresetBlock, presetPanel, $, $$, esc, LS, PALETTE, openMenu, closeMenu, place, openDialog, closeDialog, cancelDialog, dialogOpen, edges,
+  return { textZ, setTextZ, presetBlock, bindPresetBlock, presetPanel, $, $$, esc, LS, PALETTE, openMenu, closeMenu, place, openDialog, closeDialog, cancelDialog, dialogOpen, edges,
            colorPopover, closePop, swatch, opts, toast, rgba };
 })();

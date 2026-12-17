@@ -2,7 +2,15 @@
 
 One entry per version; keep it short and non-technical. The version's commit is the way back ("go back to version N").
 
-## Version 82 – 17 December 2026
+## Version 83 – 17 December 2026
+- Right click works on every indicator: on its line, on its columns, and on the empty space of its strip (MACD, RSI… also laid over the chart), and on order blocks, ranges and pitchforks → Nastavenia. „Menu grafu…“ in that menu opens the chart menu.
+- Fixed: menus opened near the bottom of the screen were squeezed to one line. Right click in the indicator list could open another indicator when some were hidden.
+- Settings → Veľkosť textu: bigger text in all menus and setting windows (90–175 %), the charts stay the same.
+- Price scale (right click on it, or Settings → Mierka): all numbers, only whole, only even, or only round (10, 50, 100… by the zoom). The live price keeps decimals.
+- Time under the chart: the line above it is gone (can be switched on). Click or right click on the time: colour, visibility, hide, time zone in its own window.
+- Settings: the time zone moved to Jazyk / Language; the Renko tab is removed.
+
+## Version 82 – 17 December 2026 (commit ee04b72)
 - Presets of workspaces: ★ in the panel with the workspaces (or right click on a workspace → Uložiť ako preset). A preset keeps the layout, symbol and timeframe of every chart, indicators, algorithms and look. Click = use on the open workspace (can be taken back), right click = small picture of the layout with timeframes, plus open as new, overwrite, rename, delete. Drawings are never stored or changed.
 - The top panel can be made bigger / smaller: drag its lower edge, double click = 100 %. Also in its right-click menu.
 - Fixed: opening a workspace with another symbol could leave its synced small charts on the old symbol.
