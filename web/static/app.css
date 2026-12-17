@@ -1315,3 +1315,5 @@ body.dock-on #bHideBar2, body.dock-on #showTop { display: none !important; }
 #wsDock button.ws-col:hover { background: color-mix(in srgb, var(--wc) 20%, transparent); }
 #wsDock button.ws-col.on { background: color-mix(in srgb, var(--wc) 28%, transparent); }
 #wsDock button.ws-col b, #wsDock button.ws-col.on b { color: var(--wc); }
+/* v77: diamond icons close up without gaps */
+.nx-app:not(.drag) { transition: left .16s, top .16s; } .nx-app.drag { z-index: 5; }
