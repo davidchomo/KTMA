@@ -43,7 +43,7 @@
     ideas: { on: true, markers: true, history: true, notify: true, sound: false, minTouches: 0, minLevel: 0, rr: 2, minScore: 1, strat: {} },
     tint: { on: false, opacity: 18, label: true },
     range: { on: false, solid: true, minLen: 15, maxAtr: 3.5, minTests: 2, count: 6, bos: true, mid: true, fill: 10, ext: 40, width: 1.5, color: '#5b9cf6', up: '#00c853', down: '#ff1744' },
-    ob: { on: false, len: 5, vol: 0, tests: 0, bull: 3, bear: 3, mit: 'wick', avg: true, labels: true, old: false, fill: 18, up: '#2962ff', down: '#f23645' },
+    ob: { on: false, len: 5, vol: 0, tests: 0, bull: 3, bear: 3, mit: 'wick', top: true, bot: true, avg: true, labels: true, old: false, fill: 18, up: '#2962ff', down: '#f23645' },
     fork: { on: false, type: 'andrews', k: 0, count: 1, half: false, fill: 6, ext: 80, width: 1.5, up: '#26a69a', down: '#ef5350' },
     scan: { symbols: ['XAUUSD', 'XAGUSD', 'BTCUSD'], tfs: ['1m', '5m', '15m', '1h', '4h'], fresh: 3, near: true, minScore: 0, every: 0 },
     chat: { open: false, x: null, y: null, kind: 'msg', filter: 'all', attach: false },
@@ -2700,7 +2700,10 @@
             const col = b.dir > 0 ? O.up : O.down, k = dead ? 0.35 : 1, hh = Math.max(2, yb - yt);
             hits.push({ k: 'ob', x0, x1, y0: yt, y1: yt + hh });
             ctx.fillStyle = rgba(col, O.fill * k); ctx.fillRect(x0, yt, x1 - x0, hh);
-            ctx.strokeStyle = rgba(col, 70 * k); ctx.lineWidth = 1; ctx.setLineDash([]); ctx.strokeRect(x0 + 0.5, yt + 0.5, x1 - x0, hh);
+            ctx.strokeStyle = rgba(col, 70 * k); ctx.lineWidth = 1; ctx.setLineDash([]);
+            const edT = O.top !== false, edB = O.bot !== false;                        // upper / lower line on their own; the sides only with both
+            if (edT && edB) ctx.strokeRect(x0 + 0.5, yt + 0.5, x1 - x0, hh);
+            else if (edT || edB) { const ye = (edT ? yt : yt + hh) + 0.5; ctx.beginPath(); ctx.moveTo(x0, ye); ctx.lineTo(x1, ye); ctx.stroke(); }
             if (O.avg) { const ym = (yt + yb) / 2; ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.moveTo(x0, ym); ctx.lineTo(x1, ym); ctx.stroke(); ctx.setLineDash([]); }
             if (O.labels && !dead) { ctx.textAlign = 'left'; ctx.fillStyle = rgba(col, 100); ctx.fillText(`OB ${b.dir > 0 ? '▲' : '▼'}${b.tests ? ` ${b.tests}× test` : ''}`, Math.max(4, x0 + 4), b.dir > 0 ? yt + hh + 12 : yt - 4); }
           }
@@ -2791,7 +2794,7 @@
         <div class="it" style="cursor:default"><span class="grow">Blok zmizne, keď ho prerazí</span><select data-sx="mit">${opts([['knôt', 'wick'], ['zatvorenie sviečky', 'close']], X.mit)}</select></div>
         ${rng('vol', 0, 5, 0.5, 'Len silné: objem aspoň (× priemer, 0 = všetky)')}${rng('tests', 0, 10, 1, 'Skryť po počte testov (0 = nikdy)')}
         ${rng('bull', 0, 15, 1, 'Koľko ▲ blokov ukázať')}${rng('bear', 0, 15, 1, 'Koľko ▼ blokov ukázať')}
-        <div class="sec">Vzhľad</div>${cb('avg', 'Stredná čiara bloku')}${cb('labels', 'Popis (OB, počet testov)')}${cb('old', 'Ukázať aj prerazené (bledo)')}${rng('fill', 0, 50, 1, 'Výplň', ' %')}${sw('up', 'Farba ▲')}${sw('down', 'Farba ▼')}
+        <div class="sec">Vzhľad</div>${cb('top', 'Horná čiara')}${cb('avg', 'Stredná čiara')}${cb('bot', 'Spodná čiara')}${cb('labels', 'Popis (OB, počet testov)')}${cb('old', 'Ukázať aj prerazené (bledo)')}${rng('fill', 0, 50, 1, 'Výplň', ' %')}${sw('up', 'Farba ▲')}${sw('down', 'Farba ▼')}
         <div class="muted" data-obst style="font-size:11px;padding:6px 12px 8px;white-space:normal">${obStats()}</div>`
       : `${cb('on', '<b>Vidly (pitchfork)</b><br><small>z troch posledných swingov: v uptrende smerom hore, v downtrende dole</small>')}
         <div class="it" style="cursor:default"><span class="grow">Typ</span><select data-sx="type">${opts([['Andrews', 'andrews'], ['Schiff', 'schiff'], ['Upravený Schiff', 'mschiff']], X.type)}</select></div>

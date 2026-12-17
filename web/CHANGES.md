@@ -2,7 +2,10 @@
 
 One entry per version; keep it short and non-technical. The version's commit is the way back ("go back to version N").
 
-## Version 85 – 17 December 2026
+## Version 86 – 17 December 2026
+- Order blocks: the upper, middle and lower line can each be switched off (right click on a block → Vzhľad).
+
+## Version 85 – 17 December 2026 (commit 10c5495)
 - Settings, menus and the colour picker of a small chart can be moved over the whole screen (before they were closed inside that chart). The settings window says in its title which chart it belongs to.
 - Menus of charts in the lower row open upwards instead of being squeezed.
 
