@@ -92,7 +92,7 @@ const I18N = (() => {
   };
   // phrases inside longer text (applied after an exact miss), longest first
   const PART = Object.entries({
-    'Tento graf': 'This chart', 'Všetky grafy': 'All charts', 'je len v inom grafe': 'only in another chart', 'Zapnúť / vypnúť vo všetkých grafoch tejto plochy': 'Turn on / off in every chart of this workspace',
+    'Čiara na hornom okraji (vypnuté = výšku meníš posuvníkom vyššie)': 'Line on the top edge (off = change the height with the slider above)', 'Tento graf': 'This chart', 'Všetky grafy': 'All charts', 'je len v inom grafe': 'only in another chart', 'Zapnúť / vypnúť vo všetkých grafoch tejto plochy': 'Turn on / off in every chart of this workspace',
     'Nastavenia': 'Settings', 'Indikátory': 'Indicators', 'indikátory': 'indicators', 'skryť': 'hide', 'Skryť': 'Hide', 'Zobraziť': 'Show', 'Otvoriť': 'Open',
     'Odstrániť': 'Remove', 'Zmazať': 'Delete', 'Predvolené': 'Default', 'nápady': 'ideas', 'Nápady': 'Ideas', 'čiary': 'lines', 'Čiary': 'Lines', 'objem': 'volume', 'Objem': 'Volume',
   }).sort((a, b) => b[0].length - a[0].length);

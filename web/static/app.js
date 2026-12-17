@@ -1269,7 +1269,7 @@
   function paintOvGrips() {
     $$('.ov-grip', el).forEach(x => x.remove());
     if (!chart) return;
-    const ovs = units.filter(u => u.ov && u.ovs && u.ovs.length); if (!ovs.length) return;
+    const ovs = units.filter(u => u.ov && u.ovs && u.ovs.length && u.s.topLine !== false); if (!ovs.length) return;
     let sz; try { sz = chart.paneSize(mainIdx); } catch (e) { return; }
     if (!sz || !sz.height) return;
     const top0 = mainTop();
@@ -1603,7 +1603,7 @@
   const weakOf = c => { const v = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), l = (0.3 * v[0] + 0.59 * v[1] + 0.11 * v[2]) / 255; return l > 0.75 ? mixHex(c, '#000000', 0.4) : mixHex(c, '#ffffff', 0.55); };
   const isDown = c => /^#(ef5350|f23645|ff5252|e53935|ff1744|d50000)$/i.test(c || '');
   function studySettings(s) {
-    const def = KS.STUDIES[s.type], before = JSON.stringify({ inputs: s.inputs, plots: s.plots, tfs: s.tfs, out: s.out, alpha: s.alpha, overlay: s.overlay, ovH: s.ovH, above: s.above });
+    const def = KS.STUDIES[s.type], before = JSON.stringify({ inputs: s.inputs, plots: s.plots, tfs: s.tfs, out: s.out, alpha: s.alpha, overlay: s.overlay, ovH: s.ovH, topLine: s.topLine, above: s.above });
     let tab = def.inputs.length ? 'in' : 'st', t = null;
     const live = () => { save(); clearTimeout(t); t = setTimeout(() => buildChart(), 60); };
     const cb = (attrs, on) => `<input type="checkbox" ${attrs} ${on ? 'checked' : ''}>`;
@@ -1627,7 +1627,8 @@
         <div class="fld"><span>Priehľadnosť celého indikátora</span><span class="op" style="width:250px"><input type="range" min="10" max="100" step="5" data-alpha value="${s.alpha ?? 100}"><b>${s.alpha ?? 100} %</b></span></div>
         <div class="sec2">Jednotlivo</div>` + lines.map(row).join('') + (fills.length ? '<div class="sec2">Výplne</div>' + fills.map(row).join('') : '') +
         (def.pane === true ? `<div class="fld"><label class="ctl">${cb('data-ov', s.overlay)} 🧩 Splynúť s grafom – hlavný graf sa nezmenší; výšku meníš potiahnutím čiary na hornom okraji (vypnuté = vlastný panel ako predtým)</label></div>
-          ${s.overlay ? `<div class="fld"><span>Výška prekrytia</span><span class="op" style="width:250px"><input type="range" min="15" max="70" step="5" data-ovh value="${s.ovH || 30}"><b>${s.ovH || 30} %</b></span></div>`
+          ${s.overlay ? `<div class="fld"><span>Výška prekrytia</span><span class="op" style="width:250px"><input type="range" min="10" max="90" step="1" data-ovh value="${s.ovH || 30}"><b>${s.ovH || 30} %</b></span></div>
+            <div class="fld"><label class="ctl">${cb('data-topl', s.topLine !== false)} Čiara na hornom okraji (vypnuté = výšku meníš posuvníkom vyššie)</label></div>`
             : `<div class="fld"><span>Umiestnenie panelu</span><select data-place>${opts([['⬇ Pod grafom', '0'], ['⬆ Nad grafom (hore)', '1']], s.above ? '1' : '0')}</select></div>`}` : '') +
         `<div class="sec2">Výstupné hodnoty</div><div class="fld"><span>Presnosť</span><select data-out="precision">${opts([['Predvolená', 'auto'], ['0', 0], ['1', 1], ['2', 2], ['3', 3], ['4', 4]], s.out.precision)}</select></div>
          <div class="fld"><label class="ctl">${cb('data-out="priceLabels"', s.out.priceLabels)} Hodnoty na cenovej osi</label></div>
@@ -1659,6 +1660,7 @@
       const pl = $('[data-place]', d); if (pl) pl.onchange = () => { s.above = pl.value === '1'; live(); };
       const al = $('[data-alpha]', d); if (al) al.oninput = () => { s.alpha = +al.value; al.nextElementSibling.textContent = s.alpha + ' %'; live(); };
       const ov = $('[data-ov]', d); if (ov) ov.onchange = () => { s.overlay = ov.checked; live(); paint(); };
+      const tl = $('[data-topl]', d); if (tl) tl.onchange = () => { s.topLine = tl.checked; live(); };
       const flt = $('[data-flt]', d); if (flt) flt.onchange = () => { s.float = flt.value === '' ? undefined : flt.value === '1'; live(); };
       const oh = $('[data-ovh]', d); if (oh) oh.oninput = () => { s.ovH = +oh.value; oh.nextElementSibling.textContent = s.ovH + ' %'; live(); };
       $('[data-sall]', d).onclick = () => { closeDialog(); applyStudyAll(s); };
@@ -3627,7 +3629,7 @@
   const LOOK_KEYS = ['look', 'bgImg', 'type', 'renko', 'crosshair', 'legend', 'tint', 'addons'], VIEW_KEYS = ['hideScale', 'hideTime', 'hideLegend'];
   const clone = x => JSON.parse(JSON.stringify(x));
   const lookNow = () => Object.fromEntries(LOOK_KEYS.map(k => [k, S[k]]));
-  const studyStyle = s => ({ type: s.type, set: clone({ inputs: s.inputs, plots: s.plots, tfs: s.tfs, out: s.out, alpha: s.alpha, overlay: s.overlay, ovH: s.ovH, float: s.float, box: s.box }) });
+  const studyStyle = s => ({ type: s.type, set: clone({ inputs: s.inputs, plots: s.plots, tfs: s.tfs, out: s.out, alpha: s.alpha, overlay: s.overlay, ovH: s.ovH, topLine: s.topLine, float: s.float, box: s.box }) });
   const lookPatch = src => st => { const keep = Object.fromEntries(VIEW_KEYS.map(k => [k, (st.look || {})[k]])); for (const k of LOOK_KEYS) if (src[k] !== undefined) st[k] = clone(src[k]); st.look = { ...st.look, ...keep }; };
   const studyPatch = (style, add) => st => {
     const list = Array.isArray(st.studies) ? st.studies : (st.studies = []), same = list.filter(x => x && x.type === style.type);

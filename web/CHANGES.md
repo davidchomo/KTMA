@@ -2,7 +2,10 @@
 
 One entry per version; keep it short and non-technical. The version's commit is the way back ("go back to version N").
 
-## Version 105 – 17 December 2026
+## Version 106 – 17 December 2026
+- MACD (and every indicator placed inside the chart): settings → Štýl → „Čiara na hornom okraji“ removes the thin line along its top edge. The height is then changed with the slider above it (now 10–90 % in steps of 1).
+
+## Version 105 – 17 December 2026 (commit b2b124d)
 - 🌱 NOL (Overgrown Lab) is removed: the page with all timeframes of one market, trend table, list of moves and scalp plan. An old link opens the main chart.
 - 🎲 With several charts open the numbers come about twice as fast, and when the server does not answer, the box tries again by itself.
 - 🧪 Chamel Lab is removed: the page and every button to it. An old link to it opens the main chart. Its stored moves stay on the server, because 🎲 long / short and Electricals use them.
