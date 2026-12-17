@@ -1,4 +1,4 @@
-// Market moves and signals, shared by the chart (Buy / Sell scanner), Nexus Overgrown Lab and the Script robots.
+// Market moves and signals, shared by the chart and the Script robots.
 // verdict(): one BUY / SELL / NEUTRAL number per chart. moves(): where buyers or sellers stepped in – a break of a trendline,
 // a level, a range (BOS) or of the swing structure – and how far, how fast and on how much volume price went after it.
 // Nothing looks ahead: a trigger at bar i uses bars <= i; its follow-through uses the bars after it.

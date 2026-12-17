@@ -1,4 +1,4 @@
-// Nexus Lab engine, shared by the Lab page (lab.js) and the Electricals window in Nexus (app.js).
+// Nexus Lab engine, used by 🎲 long / short (prob.js), ✂ areas (app.js) and the Electricals window (nexus.js).
 // For every bar it knows the value of every indicator in studies.js; it finds market moves (volume spikes with a big
 // price change, trendline / level touches and breaks, breaks of established ranges), measures what happened next and
 // makes statistics and nearest-neighbour suggestions out of the stored moves. Like autotl.js nothing looks ahead:

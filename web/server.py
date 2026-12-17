@@ -620,7 +620,7 @@ def ask(q: dict = Body(...)):
     context = _chart_context(symbol, tf)
     lab = STORE.get_pref("lab:summary") or {}
     if lab.get("text"):
-        context += "\n\nŠtatistiky z Chamel Lab (Electricals – čo sa stalo pri objemových špičkách, dotykoch čiar a prerazeniach range):\n" + lab["text"]
+        context += "\n\nŠtatistiky pohybov (Electricals – čo sa stalo pri objemových špičkách, dotykoch čiar a prerazeniach range):\n" + lab["text"]
     asked = _chat_insert(author, "ai", question, symbol, tf)
     # the last few question / answer pairs of the AI conversation, oldest first
     recent = STORE.conn.execute("SELECT author, text FROM web_chat WHERE kind='ai' AND id < ? ORDER BY id DESC LIMIT 8",
@@ -737,7 +737,7 @@ def lab_summary_put(value: dict = Body(...)):
 
 @app.get("/lab")
 def lab_page():
-    return FileResponse(STATIC / "lab.html", headers={"Cache-Control": "no-cache"})
+    return RedirectResponse("./")          # the Chamel Lab page was removed in v105; its data (/api/lab) stays
 
 
 # ---- VWAP Lab: log of the touches of an untouched VWAP (vwaplab.py), filled by one thread; NX_VWAP_LOG=0 turns it off ----
@@ -773,7 +773,7 @@ def vwap_page():
 
 @app.get("/overgrown")
 def overgrown_page():
-    return FileResponse(STATIC / "overgrown.html", headers={"Cache-Control": "no-cache"})
+    return RedirectResponse("./")          # NOL (Overgrown Lab) was removed in v105
 
 
 # ---- shared paper accounts: the owner invites friends with a code (view only, or view and trade) ------------------

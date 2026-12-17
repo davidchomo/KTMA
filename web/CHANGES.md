@@ -2,7 +2,14 @@
 
 One entry per version; keep it short and non-technical. The version's commit is the way back ("go back to version N").
 
-## Version 104 – 17 December 2026
+## Version 105 – 17 December 2026
+- 🌱 NOL (Overgrown Lab) is removed: the page with all timeframes of one market, trend table, list of moves and scalp plan. An old link opens the main chart.
+- 🎲 With several charts open the numbers come about twice as fast, and when the server does not answer, the box tries again by itself.
+- 🧪 Chamel Lab is removed: the page and every button to it. An old link to it opens the main chart. Its stored moves stay on the server, because 🎲 long / short and Electricals use them.
+- 🎲 Long / short now looks at the newest candles of all markets by itself, so it keeps learning without the Lab.
+- Electricals: opening an old move shows it in the main chart.
+
+## Version 104 – 17 December 2026 (commit ee5ebef)
 - 🎲 Long / short on a past candle: with the box on, a left click on a candle shows the percentage of that moment (only from what was known when the candle closed) and where the price really went first. From 63 % also ✓ / ✗. Click the candle or its label again to remove it; all at once: right click on the box → 🧹.
 
 ## Version 103 – 17 December 2026 (commit 70983b1)

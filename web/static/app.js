@@ -7,8 +7,8 @@
   const LW = LightweightCharts;
   const MILLIS = { '100ms': 0.1, '250ms': 0.25, '500ms': 0.5 };   // bar time = whole ms / 1000 (a fraction of a second)
   const SECONDS = { ...MILLIS, '1s': 1, '5s': 5, '15s': 15, '30s': 30 };
-  // 🌱 NOL (Chamel Overgrown Lab) and 🧪 Chamel Lab as tabs of the workspace panel (open over the chart area, stay loaded when hidden)
-  const PAGES = { og: ['🌱', 'NOL', 'overgrown'], lab: ['🧪', 'Chamel Lab', 'lab'], vwap: ['🧲', 'VWAP Lab', 'vwap'] };
+  // 🧲 VWAP Lab as a tab of the workspace panel (opens over the chart area, stay loaded when hidden)
+  const PAGES = { vwap: ['🧲', 'VWAP Lab', 'vwap'] };
   let pageOn = null;
   const TF_SEC = { ...SECONDS, '1m': 60, '3m': 180, '5m': 300, '15m': 900, '30m': 1800, '1h': 3600, '2h': 7200, '4h': 14400, '6h': 21600,
                    '8h': 28800, '12h': 43200, '1d': 86400, '3d': 259200, '1w': 604800, '1M': 2592000 };
@@ -104,10 +104,8 @@
     if (QS.get('symbol')) S.symbol = QS.get('symbol');
     if (QS.get('tf')) S.tf = QS.get('tf');
     if (QS.get('bar') === '0' || S.toolbar !== 'top') S.toolbar = 'hidden'; S.chat.open = S.news.open = S.idea.open = S.flow.open = false; S.robot = { ...S.robot, on: false };
-    if (EMBED === 'lab') S.toolbar = S.lastToolbar && S.lastToolbar !== 'hidden' ? S.lastToolbar : 'top';   // the Lab chart starts with its tools shown
     document.body.classList.add('embed');
   }
-  const labHost = () => { if (EMBED !== 'lab') return null; try { return parent.NX_lab || null; } catch (e) { return null; } };
   if (!Array.isArray(S.studies)) S.studies = [{ type: 'volume' }];
   let studies = S.studies.map(KS.normalize).filter(Boolean);
   let syncT = null;
@@ -124,15 +122,14 @@
   window.NX_colors = (c, src) => {
     takeColors(JSON.parse(JSON.stringify(c))); save();
     clearTimeout(colorsT); colorsT = setTimeout(() => { applyBg(); applyBright(); buildChart(); }, 120);
-    if (!EMBED) { eachPane(w => { if (w !== src && w.NX_colors) w.NX_colors(c); }); if (src !== 'lab') labColors(c); }
+    if (!EMBED) { eachPane(w => { if (w !== src && w.NX_colors) w.NX_colors(c); }); }
   };
-  const labColors = c => { const f = document.querySelector('#pageView iframe[data-pg="lab"]'); try { if (f && f.contentWindow.NX_labColors) f.contentWindow.NX_labColors(c); } catch (e) {} };
   function pushColors() {
     const j = JSON.stringify(colorsOf(S)); if (j === colorsSent) return;
     const first = !colorsSent; colorsSent = j; if (first) return;
     const c = JSON.parse(j);
     if (EMBED) { try { parent.NX_colors(c, window); } catch (e) {} return; }
-    eachPane(w => w.NX_colors && w.NX_colors(c)); labColors(c);
+    eachPane(w => w.NX_colors && w.NX_colors(c));
   }
   if (EMBED) { try { const c = parent.NX_getColors && parent.NX_getColors(); if (c) takeColors(c); } catch (e) {} }
   function save() {
@@ -665,7 +662,7 @@
   });
 
   // ---- ✂ learning areas: mark bars that already happened (e.g. 20 × 5 min) – statistics and every indicator in numbers ------
-  // are stored in Chamel Lab as a saved move (kind 'case'): the Lab learns from them and Claude sees them in the summary.
+  // are stored on the server as a saved move (kind 'case'): 🎲 long / short learns from them and Claude sees them in the summary.
   const AREA_TYPES = [['brk_vol', '⚡ Prudký prieraz s veľkým objemom'], ['brk_low', '💨 Prudký prieraz bez veľkého objemu'], ['tl_wait', '📐 Čakanie na prieraz trendovej čiary'],
     ['after_vol', '🌊 Po pohybe s veľkým objemom (retracement)'], ['retest', '🎯 Pomalý retracement s malým objemom k presnej úrovni'], ['range', '▭ Konsolidácia / range'], ['other', '✎ Iné']];
   const AREA_KEYS = [['rsi.rsi', 'RSI'], ['rsi.slope', 'RSI zmena za 3 sv.'], ['macd.state', 'MACD histogram (stav −2…2)'], ['macd.cross', 'MACD nad / pod signálom'], ['stoch.k', 'Stochastic %K'],
@@ -758,7 +755,7 @@
         ${evs.length ? `<div class="sec2">Udalosti v oblasti</div><div class="ar-ev">${evs.map(e => `<span class="${e.dir > 0 ? 'up' : 'dn'}">${e.i - i0 + 1}. ${esc((TL.NAMES || {})[e.sig] || e.sig)}</span>`).join('')}</div>` : ''}
         <div class="fld"><span>Poznámka</span><textarea data-note rows="2" placeholder="Čo si tu videl, prečo vstup, čo by si nabudúce urobil inak…"></textarea></div>
       </div>
-      <div class="dlg-f"><button class="btn" data-lab title="Uložené oblasti nájdeš v Chamel Lab → ✂ Uložené">🧪 Chamel Lab</button><span class="grow"></span><button class="btn" data-x>Zrušiť</button><button class="btn pri" data-save>💾 Uložiť do učenia</button></div>`, null, 'ar-wide');
+      <div class="dlg-f"><span class="grow"></span><button class="btn" data-x>Zrušiť</button><button class="btn pri" data-save>💾 Uložiť do učenia</button></div>`, null, 'ar-wide');
     const paint = () => {
       const fB = LAB.featuresAt(F, E.j), rows = [['MACD', m.macd], ['MACD signál', m.signal], ['MACD histogram', m.hist]].map(([n, arr]) => [n, arr[i0], arr[E.j], arr[i1]])
         .concat(AREA_KEYS.map(([k, n]) => [n, fA[k], fB[k], fC[k]]));
@@ -774,7 +771,6 @@
     $('[data-ed]', d).onchange = e => { E.dir = +e.target.value; setE(); paint(); };
     $$('[data-ev]', d).forEach(x => x.onchange = () => { E[x.dataset.ev] = x.value === '' ? null : +x.value; paint(); });
     $$('[data-x]', d).forEach(x => x.onclick = closeDialog);
-    $('[data-lab]', d).onclick = () => window.open('lab', '_blank');
     $('[data-save]', d).onclick = async () => {
       const ty = $('[data-ty]', d).value, note = $('[data-note]', d).value.trim(), pick = f => Object.fromEntries(AREA_KEYS.map(([k]) => [k, f[k]]).filter(([, x]) => Number.isFinite(x)));
       const rec = LAB.caseRecord(F, { symbol: S.symbol, tf: S.tf }, i0, i1, S.labeler || '', `[${AREA_TYPES.find(t => t[0] === ty)[1]}] ${note}`.trim());
@@ -883,7 +879,6 @@
     bubbles = new Bubbles(); main.attachPrimitive(bubbles);
     probLayer = new ProbLayer(); main.attachPrimitive(probLayer);
     tradeLines = new TradeLines(); main.attachPrimitive(tradeLines);
-    const lab = labHost(); if (lab) { lab.attach({ chart, main, disp: () => disp, key: loadedKey }); chart.subscribeClick(p => lab.click(p && p.time)); }
     computeTL(); checkNewIdeas();
     updateMarkers();
     draw.attach(main);
@@ -893,7 +888,7 @@
     if (ideaPos) draw.add(ideaPos);
     legendRows();
     showOHLC(); if (mainIdx) requestAnimationFrame(() => showOHLC());
-    chart.subscribeCrosshairMove(p => { lastCross = p; crossTime = p && p.time !== undefined ? p.time : null; showOHLC(crossTime); floatCross(p); if (lab) lab.cross(crossTime); });
+    chart.subscribeCrosshairMove(p => { lastCross = p; crossTime = p && p.time !== undefined ? p.time : null; showOHLC(crossTime); floatCross(p); });
     paintTfBadge(); requestAnimationFrame(paintOvGrips);
     if (!S.addons.fl2) { S.addons.fl2 = 1; delete S.addons.fl0; S.addons.floatBg = 35; if (S.addons.float || studies.some(x => x.float)) { S.addons.float = false; studies.forEach(x => { delete x.float; }); save(); return buildChart(keepRange); } } // indicators back in panels under the chart (v34)
     $('#chartWrap').style.setProperty('--fl-bg', ((S.addons.floatBg ?? 35) / 100).toFixed(2));
@@ -1201,7 +1196,6 @@
       const i = disp.findIndex(b => b.time >= alertMark.time);
       if (i >= 0) m.push({ time: disp[i].time, position: alertMark.bull ? 'belowBar' : 'aboveBar', color: alertMark.bull ? S.look.up : S.look.down, shape: alertMark.bull ? 'arrowUp' : 'arrowDown', text: alertMark.text, size: 2 });
     }
-    const lab = labHost(); if (lab) m.push(...lab.marks(disp, loadedKey));
     m.sort((a, b) => a.time - b.time);
     markersApi && markersApi.setMarkers(m);
   }
@@ -1393,7 +1387,7 @@
       if (last && last.time === bar.time) {
         if (bar.replace) Object.assign(last, { open: bar.open, high: bar.high, low: bar.low, close: bar.close, volume: bar.volume, buy: bar.buy });
         else { last.high = Math.max(last.high, bar.high); last.low = Math.min(last.low, bar.low); last.close = bar.close; last.volume += bar.volume; last.buy = (last.buy || 0) + bar.buy; }
-      } else if (!last || bar.time > last.time) { delete bar.replace; raw.push(bar); const lab = labHost(); if (lab) lab.bar(); }
+      } else if (!last || bar.time > last.time) { delete bar.replace; raw.push(bar); }
       else return;
       if (!refreshTimer) refreshTimer = setTimeout(() => { refreshTimer = null; liveTick(); }, 250);
     };
@@ -1492,15 +1486,12 @@
   }
   window.NX_setSymbol = s => { if (s !== S.symbol) setAndReload({ symbol: s }); };
   window.NX_setTf = tf => { if (tf !== S.tf) setAndReload({ tf }); };
-  if (EMBED === 'lab') {
-    window.NX_labSet = (symbol, tf) => { if (symbol !== S.symbol || tf !== S.tf) setAndReload({ symbol, tf }); };
-    window.NX_labPaint = () => { if (chart) updateMarkers(); };
-    window.NX_labSettings = () => settings();
-    window.NX_labFocus = async t => {        // an old move: load candles back to it first
+  // ⚡ Electricals → ↗: the main chart goes to that old move (candles are loaded back to it first)
+  window.NX_showMove = async (symbol, tf, t) => {
+      if (symbol !== S.symbol || tf !== S.tf) { setAndReload({ symbol, tf }); for (let k = 0; k < 100 && loadedKey !== `${symbol}|${tf}`; k++) await new Promise(r => setTimeout(r, 150)); }
       for (let k = 0; k < 60 && raw.length && raw[0].time > t && !olderDone; k++) { if (loadingOlder) await new Promise(r => setTimeout(r, 150)); else await loadOlder(); }
       const i = disp.findIndex(b => b.time >= t); if (i >= 0 && chart) chart.timeScale().setVisibleLogicalRange({ from: i - 80, to: i + 40 });
-    };
-  }
+  };
 
   const symbolMenu = a => openMenu(a, META.symbols.map(s => `<div class="it ${s.id === S.symbol ? 'on' : ''}" data-s="${s.id}"><span class="ic">◆</span><span class="grow">${esc(s.name)}<br><small>${esc(s.desc)}</small></span></div>`).join(''),
     m => $$('[data-s]', m).forEach(x => x.onclick = () => { closeMenu(); setAndReload({ symbol: x.dataset.s }); }), { side: a.id === 'ohlc' ? 'top' : side() });
@@ -2716,7 +2707,8 @@
     if (fresh || (key !== pbKey && !pbBusy && (!small || Date.now() - pbAt > 15000))) {      // candles under 1m: every 15 s, not with every candle
       if (fresh) pbR = null;
       const no = ++pbNo; pbKey = key; pbLive = null; pbAt = Date.now(); pbBusy = true; paintProb();
-      PB.ask({ ...q, D: pack(n, small ? 3000 : 1200) }, (r, err) => { if (no !== pbNo) return; pbBusy = false; if (chartKey !== loadedKey) return; pbR = err || !r ? { none: 'nepodarilo sa vypočítať' } : r.few !== undefined ? { none: 'málo uložených pohybov' } : r; paintProb(); });
+      PB.ask({ ...q, D: pack(n, small ? 3000 : 1200) }, (r, err) => { if (no !== pbNo) return; pbBusy = false; if (chartKey !== loadedKey) return; if (err) { console.warn('prob', chartKey, err); setTimeout(() => { if (pbKey === key) { pbKey = ''; probTick(); } }, 10000); }      // e.g. the server did not answer: try again
+        pbR = err || !r ? { none: 'skúšam znova…' } : r.few !== undefined ? { none: 'málo uložených pohybov' } : r; paintProb(); });
     } else if (P.live && !small && pbR && pbR.rec && n < all.length && !pbBusy && Date.now() - pbAt > 15000) {
       const no = ++pbNo; pbAt = Date.now(); pbBusy = true;
       PB.ask({ ...q, live: true, D: pack(all.length, 600) }, r => { if (no !== pbNo) return; pbBusy = false; if (key === pbKey && r) { pbLive = r.live; paintProb(); } });
@@ -2791,7 +2783,7 @@
   }
   {
     let p = null;                                                                               // a plain left click only: not a drag, drawing, replay start or closing a menu
-    el.addEventListener('pointerdown', e => { p = e.button === 0 && S.prob.on && !labHost() && chart && !draw.mode && !replayPick && !(mark && mark.picking) && !UI.menu() && !e.target.closest('.no-chart') ? [e.clientX, e.clientY] : null; }, true);
+    el.addEventListener('pointerdown', e => { p = e.button === 0 && S.prob.on && chart && !draw.mode && !replayPick && !(mark && mark.picking) && !UI.menu() && !e.target.closest('.no-chart') ? [e.clientX, e.clientY] : null; }, true);
     el.addEventListener('click', e => {
       const q = p; p = null; if (!q || !chart || !main || Math.hypot(e.clientX - q[0], e.clientY - q[1]) > 4 || draw.mode || draw.selected) return;
       const b = el.getBoundingClientRect(), x = e.clientX - b.left, yAll = e.clientY - b.top; if (x > chart.paneSize(mainIdx).width) return;
@@ -2811,7 +2803,7 @@
       <p><b>Ako sa to darilo na tomto grafe:</b><br>od ${P.th} %: ${t.n ? `trafené ${t.pct} % z ${t.n} prípadov` : 'žiadny prípad'}<br>všetky odhady: ${t0.n ? `${t0.pct} % z ${t0.n}` : '–'}</p>
       <p class="muted">50 % = hod mincou. V teste na 6 trhoch (5m až 4h) bolo od 70 % trafených asi 56 %, pod 70 % iba asi 50 %. Je to pomôcka, nie istota.${TF_SEC[S.tf] < 60 ? ' Sekundové sviečky v tom teste neboli: porovnávajú sa s pohybmi z 1m a s týmto grafom.' : ''}</p>
       <p class="muted">${r.near.map(x => `${x.up ? '▲' : '▼'} ${esc(x.symbol)} ${esc(fmtTime(x.t0))} · ${x.sim} %`).join('<br>')}</p></div>
-      ${item('cfg', '⚙', 'Nastavenia…')}${item('lab', '🧪', 'Otvoriť Chamel Lab')}${item('off', '🙈', 'Vypnúť')}`, m => bindItems(m, { cfg: () => probMenu(ptAnchor(ev)), lab: () => (EMBED === 'lab' ? null : openPage('lab')), off: () => { S.prob.on = false; save(); probTick(); } }));
+      ${item('cfg', '⚙', 'Nastavenia…')}${item('off', '🙈', 'Vypnúť')}`, m => bindItems(m, { cfg: () => probMenu(ptAnchor(ev)), off: () => { S.prob.on = false; save(); probTick(); } }));
   }
   function probMenu(anchor) {
     const html = () => { const P = S.prob; return `${algBack()}<div class="sec">🎲 Long / short pravdepodobnosť</div>
@@ -2819,7 +2811,7 @@
       <label class="it"><input type="checkbox" data-pb="live" ${P.live ? 'checked' : ''}><span class="grow">Aj bežiaca sviečka (v podrobnostiach)<br><small>každých 15 sekúnd; hlavné číslo je z poslednej uzavretej. Pri sekundových sviečkach sa celé číslo počíta každých 15 sekúnd.</small></span></label>
       <div class="it" style="cursor:default"><span class="grow">Ukázať smer od (v podrobnostiach)</span><select data-pb="th">${opts([60, 65, 70, 75, 80].map(v => [v + ' %', v]), P.th)}</select></div>
       <div class="it" style="cursor:default"><span class="grow">Veľkosť</span><span class="op" style="width:170px"><input type="range" min="70" max="250" step="10" data-pb="size" value="${P.size}"><b>${P.size} %</b></span></div>
-      ${labHost() ? '' : `<div class="muted" style="font-size:11px;padding:4px 12px;max-width:330px">🖱 Ľavý klik na sviečku ukáže, aké percento bolo vtedy a kam cena naozaj išla. Druhý klik ho zmaže.</div>${item('clr', '🧹', 'Zmazať percentá zo sviečok')}`}${item('pos', '↺', 'Pôvodné miesto')}<div class="muted" style="font-size:11px;padding:4px 12px;max-width:330px">Porovná všetky indikátory s minulosťou a nájde 25 najpodobnejších pohybov. V teste mali zmysel až odhady od 70 %.</div>${algFoot('prob')}`; };
+      <div class="muted" style="font-size:11px;padding:4px 12px;max-width:330px">🖱 Ľavý klik na sviečku ukáže, aké percento bolo vtedy a kam cena naozaj išla. Druhý klik ho zmaže.</div>${item('clr', '🧹', 'Zmazať percentá zo sviečok')}${item('pos', '↺', 'Pôvodné miesto')}<div class="muted" style="font-size:11px;padding:4px 12px;max-width:330px">Porovná všetky indikátory s minulosťou a nájde 25 najpodobnejších pohybov. V teste mali zmysel až odhady od 70 %.</div>${algFoot('prob')}`; };
     const bind = m => {
       const after = () => { save(); probTick(); paintProb(); m.innerHTML = html(); bind(m); };
       algBind(m, anchor, 'prob', after);
@@ -3550,7 +3542,7 @@
       keep.wsPresets = [...(S.wsPresets || []), ...(x.data.presets || []).filter(p => !(S.wsPresets || []).some(q => q.id === p.id))];   // presets are only added, never lost
       S = merge(DEF, { ...x.data.state, ...keep, mirrorOf: '', savedAt: Date.now() });
       studies = (S.studies || []).map(KS.normalize).filter(Boolean);
-      Object.keys(localStorage).filter(k => k.startsWith(NSK + ':pane') && k !== NSK + ':panelab').forEach(k => localStorage.removeItem(k));
+      Object.keys(localStorage).filter(k => k.startsWith(NSK + ':pane')).forEach(k => localStorage.removeItem(k));
       Object.entries(x.data.panes || {}).forEach(([k, v]) => { try { localStorage.setItem(k.replace(/^nx2(v[0-9]+)?:pane/, NSK + ':pane'), v); } catch (e) {} });
       LS.set(KEY, S);
       if (S.labeler) await fetch(`api/prefs/${encodeURIComponent(S.labeler)}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(S) }).catch(() => {});
@@ -3617,18 +3609,15 @@
         <div class="sec">✎ Kreslenie</div><div class="tl-grid">${T.filter(t => t.group !== 'text' && t.group !== 'content').map(t => tile(`data-tool="${t.id}"`, t.icon, t.name, draw.mode === t.id)).join('')}</div>
         <div class="sec">T Text a obsah</div><div class="tl-grid">${T.filter(t => t.group === 'text' || t.group === 'content').map(t => tile(`data-tool="${t.id}"`, t.icon, t.name, draw.mode === t.id, 'tx-ic')).join('')}</div>
         <div class="sec">ƒx Indikátory <small class="muted">klik = pridať / odobrať</small></div><div class="tl-grid">${[...fav, ...extra].map(k => tile(`data-st="${k}"`, has(k) ? '✓' : '＋', KS.STUDIES[k].name, has(k))).join('')}${tile('data-allind', 'ƒx', 'Všetky indikátory…')}</div>
-        <div class="sec">🧠 Učenie, roboty, prehľad</div><div class="tl-grid">${tile('data-area', '✂', 'Uložiť oblasť do učenia')}${tile('data-feat', '🎛', 'Prehľad funkcií (on / off)')}${tile('data-alerts', '🔔', 'RSI upozornenia')}
-          ${tile('data-og', '🌱', 'NOL')}${tile('data-lab', '🧪', 'Chamel Lab')}</div>`;
+        <div class="sec">🧠 Učenie, roboty, prehľad</div><div class="tl-grid">${tile('data-area', '✂', 'Uložiť oblasť do učenia')}${tile('data-feat', '🎛', 'Prehľad funkcií (on / off)')}${tile('data-alerts', '🔔', 'RSI upozornenia')}</div>`;
     };
     const bind = m => {
       $$('[data-tool]', m).forEach(x => x.onclick = () => { closeMenu(); draw.start(x.dataset.tool); });
       $$('[data-st]', m).forEach(x => x.onclick = () => { const k = x.dataset.st; if (studies.some(s => s.type === k)) { studies = studies.filter(s => s.type !== k); studiesChanged(); toast(`Odobrané: ${KS.STUDIES[k].name}`); } else addStudy(k); m.innerHTML = html(); bind(m); });
       $('[data-allind]', m).onclick = () => { closeMenu(); indMenu($('#bInd').style.display === 'none' ? anchor : $('#bInd')); };
       $('[data-area]', m).onclick = () => { closeMenu(); areaLearn(); };
-      $('[data-lab]', m).onclick = () => { closeMenu(); openPage('lab'); };
       $('[data-feat]', m).onclick = () => { closeMenu(); featuresDialog(); };
       $('[data-alerts]', m).onclick = () => { closeMenu(); alertsDialog(); };
-      $('[data-og]', m).onclick = () => { closeMenu(); openPage('og'); };
     };
     openMenu(anchor, html(), bind, { side: side(), cls: 'tools-menu' });
   }
@@ -4121,7 +4110,7 @@
   const FUNCS = [
     ['Graf', [['bSymbol', '◆', 'Symbol', 'Vyber trh'], ['bTf', '⏱', 'Timeframe', '1 s až 1 mesiac'], ['bLayout', '▦', 'Rozloženie a plochy', '1–10 grafov, prepínanie plôch'], ['saves', '💾', 'Uloženia', 'Ulož rozloženie pod názvom (s dátumom a časom), načítaj neskôr · Ctrl+S']]],
     ['Kreslenie a text', [['bHideInd', '👁', 'Skryť indikátory', 'Skryje / zobrazí indikátory v tomto grafe · Alt+H'], ['bCandles', '🕯', 'Sviečky', 'Typ grafu, tvar a farby sviečok'], ['bDraw', '✎', 'Kreslenie', 'Čiary, Fibonacci, vzory, tvary'], ['bText', 'T', 'Text', 'Poznámky, pin, tabuľka, obrázok, nápad']]],
-    ['Analýza', [['bInd', 'ƒx', 'Indikátory', 'RSI, MACD, kĺzavé priemery, vzory'], ['bAlgos', '🧩', 'Algoritmy', 'Auto trendové čiary, order bloky, range a BOS, vidly, VWAP alarm'], ['lines', '📐', 'Čiary', 'Auto trendové čiary a úrovne'], ['volume', '🫧', 'Objem', 'Bubliny, delta, tok obchodov'], ['strats', '⚡', 'Stratégie nápadov', 'Zapnúť / vypnúť, R:R, stop'], ['bAlgo', '🧠', 'Algo', 'Overené stratégie, test, živé signály'], ['area', '✂', 'Oblasť do učenia', 'Označ sviečky, ktoré už prebehli: štatistika + indikátory v číslach do Chamel Lab'],
+    ['Analýza', [['bInd', 'ƒx', 'Indikátory', 'RSI, MACD, kĺzavé priemery, vzory'], ['bAlgos', '🧩', 'Algoritmy', 'Auto trendové čiary, order bloky, range a BOS, vidly, VWAP alarm'], ['lines', '📐', 'Čiary', 'Auto trendové čiary a úrovne'], ['volume', '🫧', 'Objem', 'Bubliny, delta, tok obchodov'], ['strats', '⚡', 'Stratégie nápadov', 'Zapnúť / vypnúť, R:R, stop'], ['bAlgo', '🧠', 'Algo', 'Overené stratégie, test, živé signály'], ['area', '✂', 'Oblasť do učenia', 'Označ sviečky, ktoré už prebehli: štatistika + indikátory v číslach, učí sa z nich 🎲 Long / short'],
       ['tech', '📊', 'Technicals', 'Súhrn pre všetky timeframy (v Knižnici)'], ['bScan', '🔍', 'Skenovať', 'Hľadá vstupy na trhoch'], ['bFeat', '🎛', 'Prehľad funkcií', 'Všetko, čo je zapnuté – vypni / zapni a pozri, ako zaťažuje graf'], ['alerts', '🔔', 'RSI upozornenia', 'Napr. RSI 80 / 20 na 1 minúte'], ['bReplay', '⏯', 'Replay', 'Tréning na histórii'], ['elec', '🔌', 'Electricals', 'Štatistiky: čo sa stalo pri akej hodnote indikátorov']]],
     ['Chamel', [['nexus', '◆', 'Chamel', 'Nástenka (poznámky, úlohy, nápady), uloženia, knižnica']]],
     ['Komunikácia', [['bChat', '💬', 'Chat', 'Tím, nápady, otázky pre Clauda'], ['news', '📰', 'Správy', 'Novinky, kalendár, odkazy (v okne chatu)']]],
@@ -4898,8 +4887,7 @@
     ctxMenu(ev, `${item('settings', '⚙', 'Nastavenia grafu…')}
       ${item('styles', '🖼', 'Štýly, pozadia a farby sviečok…')}<div class="sep"></div>
       ${item('reset', '⤢', 'Resetovať zobrazenie')}
-      ${item('vscale', '↕', S.look.hideScale ? 'Zobraziť cenovú os' : 'Skryť cenovú os')}${item('vtime', '↔', S.look.hideTime ? 'Zobraziť čas a dátum' : 'Skryť čas a dátum')}${item('vleg', '🏷', S.look.hideLegend ? 'Zobraziť legendu' : 'Skryť legendu')}${EMBED === 'lab' ? item('lsym', '🏷', S.legend.symbol ? 'Skryť symbol' : 'Zobraziť symbol') + item('lstu', 'ƒx', S.legend.studies ? 'Skryť zoznam indikátorov' : 'Zobraziť zoznam indikátorov') : ''}`, m => bindItems(m, {
-      lsym: () => setView({ symbol: !S.legend.symbol }), lstu: () => setView({ studies: !S.legend.studies }),
+      ${item('vscale', '↕', S.look.hideScale ? 'Zobraziť cenovú os' : 'Skryť cenovú os')}${item('vtime', '↔', S.look.hideTime ? 'Zobraziť čas a dátum' : 'Skryť čas a dátum')}${item('vleg', '🏷', S.look.hideLegend ? 'Zobraziť legendu' : 'Skryť legendu')}`, m => bindItems(m, {
       vscale: () => setView({ scale: !!S.look.hideScale }), vtime: () => setView({ time: !!S.look.hideTime }), vleg: () => setView({ legend: !!S.look.hideLegend }),
       settings: () => settings(), styles: () => stylesDialog(),
       reset: () => { chart.priceScale('right').applyOptions({ autoScale: true }); chart.timeScale().setVisibleLogicalRange({ from: disp.length - 150, to: disp.length + 5 }); },
@@ -5028,8 +5016,8 @@
     e.preventDefault();
     const row = e.target.closest('.lg-row');
     if (row) { const q = legRows[+row.dataset.n]; if (q) return studyMenu(e, q.s); }
-    ctxMenu(e, `${EMBED === 'lab' ? item('stu', 'ƒx', S.legend.studies ? 'Skryť zoznam indikátorov' : 'Zobraziť zoznam indikátorov') : item('legend', '🏷', 'Čo zobraziť v legende…')}${item('sym', S.legend.symbol ? '🙈' : '👁', S.legend.symbol ? 'Skryť symbol' : 'Zobraziť symbol')}`,
-      m => bindItems(m, { stu: () => setView({ studies: !S.legend.studies }), legend: () => { closeMenu(); (EMBED ? parent : window).NX_layoutMenu(); }, sym: () => { S.legend.symbol = !S.legend.symbol; save(); showOHLC(); } }));
+    ctxMenu(e, `${item('legend', '🏷', 'Čo zobraziť v legende…')}${item('sym', S.legend.symbol ? '🙈' : '👁', S.legend.symbol ? 'Skryť symbol' : 'Zobraziť symbol')}`,
+      m => bindItems(m, { legend: () => { closeMenu(); (EMBED ? parent : window).NX_layoutMenu(); }, sym: () => { S.legend.symbol = !S.legend.symbol; save(); showOHLC(); } }));
   });
 
   // ---- news, economic calendar and important links ------------------------------------------------------

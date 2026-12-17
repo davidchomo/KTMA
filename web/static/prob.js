@@ -4,15 +4,16 @@
 // that is the honest track record shown next to the number.
 importScripts(...['studies', 'autotl', 'struct', 'lab-core'].map(f => `${f}.js${self.location.search}`));
 
-const K = 25, ENOUGH = 1500, START = 400, fin = Number.isFinite;
+const K = 25, START = 400, fin = Number.isFinite;
 const cols = b => ({ t: b.map(x => x[0]), o: b.map(x => x[1]), h: b.map(x => x[2]), l: b.map(x => x[3]), c: b.map(x => x[4]), v: b.map(x => x[5]), bv: b.map(x => x[6] ?? NaN) });
 const getJson = async u => { const r = await fetch('../' + u); if (!r.ok) throw new Error(r.status); return r.json(); };
 const recKey = r => `${r.kind}|${r.symbol}|${r.t0}|${r.dir}`;
 const usable = r => r.outcome && (r.kind === 'case' || (r.outcome.done && r.outcome.hit));
 
-// moves to learn from, per timeframe: what the Lab stored; where that is little, all markets are scanned here (only in memory) –
-// with at least START stored ones that happens afterwards and counts from the next candle on
-let metaP = null; const pools = {};
+// moves to learn from, per timeframe: what the Lab stored; the newest candles of all markets are scanned
+// here as well (only in memory; the Lab page that used to store them is gone since v105). With START stored ones that happens
+// afterwards and counts from the next candle on
+let pending = 0, metaP = null; const pools = {};
 function pool(tf0, sec) {
   const small = sec < 60, tf = small ? '1m' : tf0;          // seconds: nothing is stored and their history is costly to load → the 1m moves + the chart's own
   const p = pools[tf]; if (p && Date.now() - p.at < 3600e3) return p.recs;
@@ -20,10 +21,10 @@ function pool(tf0, sec) {
     metaP = metaP || getJson('api/meta'); const meta = await metaP; if (meta.structure) TL.configure(meta.structure);
     const [a, b] = await Promise.all([getJson(`api/lab?tf=${tf}`), getJson('api/lab?kind=case')]), m = new Map();
     for (const r of [...a, ...b]) m.set(recKey(r), r);
-    const have = a.filter(usable).length, scan = async () => { for (const s of meta.symbols) try { const D = cols((await getJson(`api/candles?symbol=${s.id}&tf=${tf}&limit=3000&hours=true`)).bars); if (D.t.length < 300) continue;
+    const have = a.filter(usable).length, scan = async later => { for (const s of meta.symbols) try { while (later && pending) await new Promise(z => setTimeout(z, 1500)); const D = cols((await getJson(`api/candles?symbol=${s.id}&tf=${tf}&limit=3000&hours=true`)).bars); if (D.t.length < 300) continue;
         for (const r of LAB.analyse(D, { symbol: s.id, tf }, { closed: D.t.length - 1, tfSec: small ? 60 : sec }).recs) m.set(recKey(r), r); } catch (e) {} };
     if (have < START) await scan();
-    else if (have < ENOUGH && !small) setTimeout(() => scan().then(() => { if (pools[tf]) pools[tf].recs = Promise.resolve([...m.values()]); }), 3000);
+    else setTimeout(() => scan(true).then(() => { if (pools[tf]) pools[tf].recs = Promise.resolve([...m.values()]); }), 20000);      // never in the way of a chart that waits for its number
     return [...m.values()];
   })();
   pools[tf] = { at: Date.now(), recs }; recs.catch(() => { delete pools[tf]; metaP = null; });
@@ -78,4 +79,4 @@ async function run(q) {
     near: v.near.slice(0, 6).map(([d, k]) => { const r = X.R[k]; return { symbol: r.symbol, t0: r.t0, up: (r.kind === 'case' ? r.dir : r.dir * r.outcome.hit) > 0, sim: LAB.simPct(d) }; }) };
 }
 let chain = Promise.resolve();
-onmessage = e => { const { id, q } = e.data; chain = chain.then(() => run(q)).then(r => postMessage({ id, r }), x => postMessage({ id, err: String((x && x.message) || x) })); };
+onmessage = e => { const { id, q } = e.data, over = m => { pending--; postMessage(m); }; pending++; chain = chain.then(() => run(q)).then(r => over({ id, r }), x => over({ id, err: String((x && x.message) || x) })); };

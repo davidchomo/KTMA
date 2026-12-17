@@ -1133,15 +1133,13 @@ api.log(text)  api.notify(text)  api.every(ms, async fn)  api.state (pamäť skr
     chat: ['Chat', 'linear-gradient(135deg,#22d3ee,#0e7490)', 'Otvorí okno chatu'],
     lib: ['Knižnica', 'linear-gradient(135deg,#a78bfa,#5b21b6)', 'Formácie, stratégie, tipy'],
     ticket: ['Obchod', 'linear-gradient(135deg,#ef4444,#16a34a)', 'Zobrazí / skryje obchodný panel v grafe'],
-    elec: ['Electricals', 'linear-gradient(135deg,#fde047,#ea580c)', 'Štatistiky z Chamel Lab: čo sa stalo pri akej hodnote RSI, MACD a všetkých indikátorov'],
-    lab: ['Chamel Lab', 'linear-gradient(135deg,#34d399,#0f766e)', 'Druhý grafový systém: karty grafov, skener pohybov, učenie (otvorí sa v novej karte)'],
+    elec: ['Electricals', 'linear-gradient(135deg,#fde047,#ea580c)', 'Štatistiky pohybov: čo sa stalo pri akej hodnote RSI, MACD a všetkých indikátorov'],
     script: ['Script', 'linear-gradient(135deg,#0ea5e9,#312e81)', 'Tvoje roboty v JavaScripte: 🎬 Director skenuje trhy, dáva signály BUY / SELL a môže sám klásť príkazy so SL, TP a BE'],
-    og: ['NOL', 'linear-gradient(135deg,#a3e635,#166534)', 'Chamel Overgrown Lab – trend a čiary na všetkých timeframoch, kde sa začína pohyb, živá cena, vlastné plochy s 1 – 10 grafmi'],
     vwap: ['VWAP Lab', 'linear-gradient(135deg,#fbbf24,#b45309)', 'Alarm, keď sa cena po dlhšom čase dotkne VWAP, tlak kupujúcich / predávajúcich a denník, čo bolo potom'],
     saves: ['Uloženia', 'linear-gradient(135deg,#818cf8,#312e81)', 'Uložené rozloženia grafov – každé s vlastným názvom, dátumom a časom (Ctrl+S)'],
   };
   if (CHARTS_ONLY) ['acc', 'pos', 'hist', 'bot', 'ideas', 'ticket', 'script'].forEach(k => delete APPS[k]);
-  const ACTIONS = { vwap: () => window.NX_page ? (close(), window.NX_page('vwap')) : window.open('vwap', '_blank'), og: () => window.NX_page ? (close(), window.NX_page('og')) : window.open('overgrown', '_blank'), lab: () => window.NX_page ? (close(), window.NX_page('lab')) : window.open('lab', '_blank'), chat: () => ctx.openChat(), lib: () => { close(); LIB.open(); }, ticket: () => { const P = PL(); P.open = !P.open; ctx.save(); paintTicket(); ctx.onTrades(); ctx.toast(P.open ? '💹 Obchodný panel zobrazený v grafe' : 'Obchodný panel skrytý'); } };
+  const ACTIONS = { vwap: () => window.NX_page ? (close(), window.NX_page('vwap')) : window.open('vwap', '_blank'), chat: () => ctx.openChat(), lib: () => { close(); LIB.open(); }, ticket: () => { const P = PL(); P.open = !P.open; ctx.save(); paintTicket(); ctx.onTrades(); ctx.toast(P.open ? '💹 Obchodný panel zobrazený v grafe' : 'Obchodný panel skrytý'); } };
   const DK = () => {
     const N = S().nexus, d = N.desk = N.desk || {};
     d.icons = d.icons || {}; d.wins = d.wins || {}; d.z = d.z || 10;
@@ -1232,7 +1230,7 @@ api.log(text)  api.notify(text)  api.every(ms, async fn)  api.state (pamäť skr
     saves: () => `<div class="nx-new"><input class="idea-in" id="svName" maxlength="60" placeholder="${esc(ctx.saves.defaultName())}" style="flex:1"><button class="btn sm pri" id="svAdd">💾 Uložiť</button></div>
         <div class="muted" style="font-size:11px;margin:-2px 0 6px">Uloží plochy, grafy, indikátory, kresby, funkcie a vzhľad. Bez názvu = dátum a čas. ${ctx.saves.remote() ? `Uložené na serveri pod menom <b>${esc(S().labeler)}</b> – nájdeš ich na každom zariadení.` : 'Bez mena v Chamel → Účet sa ukladá len v tomto prehliadači.'}</div>
         <input class="idea-in" id="svFind" placeholder="🔍 Hľadať…" style="width:100%;margin-bottom:6px"><div id="nxSaves" class="nx-saves"><div class="muted">Načítavam…</div></div>`,
-    elec: () => '<div class="bd-bar"><button class="btn sm pri" data-elab>🧪 Otvoriť Chamel Lab</button><button class="btn sm" data-ere>↻ Obnoviť</button><span class="grow"></span><span class="muted">Dáta pribúdajú skenovaním v Labe · vidí ich aj Claude v chate</span></div><div id="nxElec" class="nx-elec"></div>',
+    elec: () => '<div class="bd-bar"><button class="btn sm" data-ere>↻ Obnoviť</button><span class="grow"></span><span class="muted">Uložené pohyby zo skenovania · vidí ich aj Claude v chate</span></div><div id="nxElec" class="nx-elec"></div>',
     board: () => '<div class="bd-bar"><button class="btn sm" data-bd="note">＋ Poznámka</button><button class="btn sm" data-bd="list">＋ Zoznam úloh</button><button class="btn sm" data-bd="idea">＋ 💡 Nápad</button><button class="btn sm" data-bdchat title="Pridá nápady z chatu, ktoré tu ešte nie sú">📥 Nápady z chatu</button><span class="grow"></span><span class="muted bd-count"></span></div><div class="bd-area" id="bdArea"></div>',
   };
   if (CHARTS_ONLY) ['acc', 'pos', 'hist', 'bot', 'ideas', 'script'].forEach(k => delete BODY[k]);
@@ -1376,7 +1374,7 @@ api.log(text)  api.notify(text)  api.every(ms, async fn)  api.state (pamäť skr
   function paintElec(force) {
     const box = $('#nxElec'); if (!box || typeof LAB === 'undefined') return;
     elecSt.del = async id => { await LAB.api.del(id, S().labeler); LAB.forget('case'); paintElec(); };
-    elecSt.open = r => window.open(`lab?symbol=${r.symbol}&tf=${r.timeframe}&t=${r.t0}`, '_blank');
+    elecSt.open = r => { close(); window.NX_showMove(r.symbol, r.timeframe, r.t0); };
     LAB.show(box, elecSt, force);
   }
   // saves (💾 Uloženia): the list comes from app.js (ctx.saves: server per name, or this browser)
@@ -1421,7 +1419,7 @@ Aktuálne plochy, grafy, indikátory a kresby sa nahradia (ak ich chceš zachova
       $('#svFind', el).oninput = () => paintSaves(false);
       paintSaves();
     },
-    elec: el => { $('[data-elab]', el).onclick = () => window.open('lab', '_blank'); $('[data-ere]', el).onclick = () => paintElec(true); paintElec(); },
+    elec: el => { $('[data-ere]', el).onclick = () => paintElec(true); paintElec(); },
     acc: el => {
       $('#nxName', el).onchange = e => { ctx.setName(e.target.value.trim()); paint(); };
       $('#nxStart', el).onchange = e => { A().start = Math.max(0, +e.target.value || 0); ctx.save(); paintLive(); };
