@@ -2733,15 +2733,9 @@
       b.oncontextmenu = e => { e.preventDefault(); e.stopPropagation(); probMenu(ptAnchor(e)); };
     }
     const r = pbR;
-    if (!r || !r.rec) b.innerHTML = `<b class="pb-h">🎲 ${r && r.none ? esc(r.none) : 'počítam…'}</b>`;
-    else {
-      const up = Math.round(100 * r.p), dir = pbDir(r.p), t = pbRec(P.th);
-      b.innerHTML = `<b class="pb-h" style="color:${dir > 0 ? S.look.up : dir < 0 ? S.look.down : ''}">${dir > 0 ? `▲ LONG ${up} %` : dir < 0 ? `▼ SHORT ${100 - up} %` : '– bez výhody'}</b>
-        <div class="pb-bar" style="background:${S.look.down}"><i style="width:${up}%;background:${S.look.up}"></i></div>
-        <div class="pb-s"><span>▲ ${up} %</span>${P.live && pbLive !== null ? `<span title="Podľa sviečky, ktorá ešte beží">teraz ▲ ${Math.round(100 * pbLive)} %</span>` : ''}<span>▼ ${100 - up} %</span></div>
-        ${dir ? `<div class="pb-s"><span>Vstup <b>${fmt(r.price)}</b></span><span>SL <b style="color:${S.look.down}">${fmt(r.price - dir * r.atr)}</b></span><span>TP <b style="color:${S.look.up}">${fmt(r.price + dir * r.tp * r.atr)}</b></span></div>` : ''}
-        <div class="pb-s pb-r"><span>${t.n >= 30 ? `tu trafené ${t.pct} % z ${t.n}` : `úspešnosť tu: málo prípadov (${t.n})`}</span></div>`;
-    }
+    // v102: the user wants only the two percentages, no verdict and no colours; everything else is in the details (click)
+    if (!r || !r.rec) b.innerHTML = r && r.none ? `<span class="pb-n">${esc(r.none)}</span>` : '<span>▲ …</span><span>▼ …</span>';
+    else { const up = Math.round(100 * r.p); b.innerHTML = `<span>▲ ${up} %</span><span>▼ ${100 - up} %</span>`; }
     b.title = 'Podiel podobných pohybov z minulosti, ktoré išli hore / dole. Klik = podrobnosti, ťahanie = presun, pravý klik = nastavenia';
     b.style.zoom = P.size === 100 ? '' : P.size / 100; placeProb();
   }
@@ -2751,7 +2745,7 @@
     const r = pbR, P = S.prob; if (!r || !r.rec) return probMenu(ptAnchor(ev));
     const dir = pbDir(r.p), a = r.atr, t = pbRec(P.th), t0 = pbRec(50), up = Math.round(100 * r.p);
     ctxMenu(ev, `<div class="sec">🎲 Long / short · ${esc(sym().name || S.symbol)} ${S.tf}</div><div class="pb-info">
-      <p><b>${up} %</b> z ${r.n} najpodobnejších pohybov v minulosti išlo najprv hore, <b>${100 - up} %</b> dole (o 1 ATR = ${fmt(a)}). Sviečka ${esc(fmtTime(r.t))}, podobnosť ${r.sim} %.</p>
+      <p><b>${up} %</b> z ${r.n} najpodobnejších pohybov v minulosti išlo najprv hore, <b>${100 - up} %</b> dole (o 1 ATR = ${fmt(a)}). Sviečka ${esc(fmtTime(r.t))}, podobnosť ${r.sim} %.${P.live && pbLive !== null ? ` Podľa bežiacej sviečky teraz ▲ ${Math.round(100 * pbLive)} %.` : ''}</p>
       ${dir ? `<p>${dir > 0 ? '▲ Long' : '▼ Short'}: vstup <b>${fmt(r.price)}</b> · SL <b>${fmt(r.price - dir * a)}</b> · TP <b>${fmt(r.price + dir * r.tp * a)}</b></p>` : `<p>Smer ukazujem až od ${P.th} %. Teraz nie je výhoda na žiadnu stranu.</p>`}
       <p><b>Ako sa to darilo na tomto grafe:</b><br>od ${P.th} %: ${t.n ? `trafené ${t.pct} % z ${t.n} prípadov` : 'žiadny prípad'}<br>všetky odhady: ${t0.n ? `${t0.pct} % z ${t0.n}` : '–'}</p>
       <p class="muted">50 % = hod mincou. V teste na 6 trhoch (5m až 4h) bolo od 70 % trafených asi 56 %, pod 70 % iba asi 50 %. Je to pomôcka, nie istota.${TF_SEC[S.tf] < 60 ? ' Sekundové sviečky v tom teste neboli: porovnávajú sa s pohybmi z 1m a s týmto grafom.' : ''}</p>
@@ -2761,8 +2755,8 @@
   function probMenu(anchor) {
     const html = () => { const P = S.prob; return `${algBack()}<div class="sec">🎲 Long / short pravdepodobnosť</div>
       <label class="it"><input type="checkbox" data-pb="on" ${P.on ? 'checked' : ''}><span class="grow">Zobraziť v tomto grafe</span></label>
-      <label class="it"><input type="checkbox" data-pb="live" ${P.live ? 'checked' : ''}><span class="grow">Aj bežiaca sviečka („teraz“)<br><small>každých 15 sekúnd; hlavné číslo je z poslednej uzavretej. Pri sekundových sviečkach sa celé číslo počíta každých 15 sekúnd.</small></span></label>
-      <div class="it" style="cursor:default"><span class="grow">Ukázať smer od</span><select data-pb="th">${opts([60, 65, 70, 75, 80].map(v => [v + ' %', v]), P.th)}</select></div>
+      <label class="it"><input type="checkbox" data-pb="live" ${P.live ? 'checked' : ''}><span class="grow">Aj bežiaca sviečka (v podrobnostiach)<br><small>každých 15 sekúnd; hlavné číslo je z poslednej uzavretej. Pri sekundových sviečkach sa celé číslo počíta každých 15 sekúnd.</small></span></label>
+      <div class="it" style="cursor:default"><span class="grow">Ukázať smer od (v podrobnostiach)</span><select data-pb="th">${opts([60, 65, 70, 75, 80].map(v => [v + ' %', v]), P.th)}</select></div>
       <div class="it" style="cursor:default"><span class="grow">Veľkosť</span><span class="op" style="width:170px"><input type="range" min="70" max="250" step="10" data-pb="size" value="${P.size}"><b>${P.size} %</b></span></div>
       ${item('pos', '↺', 'Pôvodné miesto')}<div class="muted" style="font-size:11px;padding:4px 12px;max-width:330px">Porovná všetky indikátory s minulosťou a nájde 25 najpodobnejších pohybov. V teste mali zmysel až odhady od 70 %.</div>${algFoot('prob')}`; };
     const bind = m => {

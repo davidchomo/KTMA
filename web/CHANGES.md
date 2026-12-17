@@ -2,7 +2,10 @@
 
 One entry per version; keep it short and non-technical. The version's commit is the way back ("go back to version N").
 
-## Version 101 – 17 December 2026
+## Version 102 – 17 December 2026
+- 🎲 Long / short box is simple now: only ▲ and ▼ with their percentages. No „bez výhody“, no colours, no bar. Entry, stop, target and the success rate are in the details (click the box).
+
+## Version 101 – 17 December 2026 (commit e5b4316)
 - 🎛 Prehľad funkcií has a second switch for each function: „Všetky grafy“. One click turns it on or off in every chart of the open workspace; the number (e.g. 2/4) says in how many charts it is on. Only on / off changes, each chart keeps its own settings. Indicators that are only in another chart are listed too.
 
 ## Version 100 – 17 December 2026 (commit e9ed2ad)
