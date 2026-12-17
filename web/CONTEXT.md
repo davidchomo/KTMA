@@ -125,5 +125,6 @@ app.js sections (grep `// ---- `): state/save/undo · data (fetchBars, live WS) 
 - [x] v88 (branch3): `tfbMenu` (right click on #tfBadge), look in `S.tfBadge` (TFB_DEF: op, size, col, bg, bgOp, line, tf, cd, soon, pin), `tfB()` returns the same object; all charts = applyAll('func', {tfBadge}); startRules resets x / y only without `pin`. Candle spacing slider max 300.
 - [x] v89 (branch3): CS_LIM.body max 300; CandleView over 100 % draws wicks in a second pass. `sideHold()` / `sideKeep()` / `sideAuto()`: price range held in `S.zoom.side` after a width change (released when the scale is automatic again or symbol / tf / mode changes).
 - [x] v90 (branch3): `setSpacing(bs)` keeps the right gap in pixels; `gapBars` = look.rightOffset bars up to 8 px spacing, constant pixels above.
+- [x] v91 (branch3): `look.candle.lock` – `scaleOpts()` (handleScale), `keepWidth()` puts the spacing back after any range change, `priceWheel()` zooms the held price range (`S.zoom.side`). Setting a width switches the lock on.
 - [ ] Lab ideas: honest walk-forward check of the kNN suggestions (only records older than the bar), live alerts when the last bar matches a saved move, more move types (gaps, sweeps of highs/lows).
 - [ ] Ideas: walk-forward parameter check per market; algo signals as alerts in the scanner; per-member permissions UI (owner can change roles via PUT members).

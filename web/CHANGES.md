@@ -2,7 +2,10 @@
 
 One entry per version; keep it short and non-technical. The version's commit is the way back ("go back to version N").
 
-## Version 90 – 17 December 2026
+## Version 91 – 17 December 2026
+- 🔒 Locked candle width (per chart): once you set „Šírka sviečky“, zooming no longer changes it. The mouse wheel zooms only the prices, Shift + wheel or dragging moves through time. Switch „Zamknúť šírku“ in the candle settings and in the candle menu; off = the wheel works as before.
+
+## Version 90 – 17 December 2026 (commit 6bdcf8e)
 - Candle width: the newest candle stays where it is on the screen. Before, the empty space on the right grew with the width and pushed the candles out of small charts.
 
 ## Version 89 – 17 December 2026 (commit 8e7140e)
