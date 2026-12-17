@@ -2,7 +2,11 @@
 
 One entry per version; keep it short and non-technical. The version's commit is the way back ("go back to version N").
 
-## Version 88 – 17 December 2026
+## Version 89 – 17 December 2026
+- „Šírka sviečky“ (up to 300 px): wider candles, fewer of them on the screen, and the price scale on the right keeps its range (before it rescaled). Also ➖ / ➕ and the presets in the candle menu, and after a reload. When the price runs out of view the scale moves but does not zoom. Automatic again: double click on the price scale.
+- „Telo“ goes up to 300 % (over 100 % the candles overlap, wicks stay on top).
+
+## Version 88 – 17 December 2026 (commit 0d6e724)
 - Timeframe + countdown label: right click = settings (visibility, size, text and background colour, frame, only timeframe / only countdown, orange last seconds, corner, hide, default, same on all charts). A picked corner is remembered; a dragged label still goes back after a reload.
 - Candle width slider goes to 300 (was 200; the number box up to 600).
 
