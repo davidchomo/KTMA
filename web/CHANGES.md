@@ -2,7 +2,11 @@
 
 One entry per version; keep it short and non-technical. The version's commit is the way back ("go back to version N").
 
-## Version 80 – 17 December 2026
+## Version 81 – 17 December 2026
+- The symbol name in the chart (with the ◢ grip) has one size for all charts of the open workspace: drag it on any chart and the others follow live. Each workspace keeps its own size.
+- Click the symbol name in a chart to change its symbol (the toolbar button stays).
+
+## Version 80 – 17 December 2026 (commit da7c189)
 - After 1 min 33 s without touching a chart, the open indicator list folds and a forgotten menu closes too (before only the tools hid and the chart went back to now). A panel you moved aside stays open.
 - Algoritmy: right click (or click) on any algorithm opens its settings. Auto lines, order blocks, range and pitchfork have a button for all charts, defaults and your own presets. The VWAP alarm has its settings there too, shared by all charts.
 - Order blocks: two new settings – only strong volume peaks, and hide a block after a number of tests.

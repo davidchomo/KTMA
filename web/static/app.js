@@ -1189,7 +1189,7 @@
     const b = disp[i < 0 ? disp.length - 1 : i], prev = disp[(i < 0 ? disp.length - 1 : i) - 1];
     const c = b.close >= b.open ? S.look.up : S.look.down, ch = prev ? b.close - prev.close : 0, G = S.legend;
     const head = [G.symbol ? (G.name === 'name' ? sym().name : G.name === 'full' ? `${sym().name} · ${sym().desc || ''}` : S.symbol) : '', G.tf ? S.tf : '', G.type ? TYPES.find(t => t[0] === S.type)[1] : ''].filter(Boolean);
-    const html = (head.length ? `<span class="sym">${esc(head.join(' · '))}</span>` : '') +
+    const html = (head.length ? `<span class="sym" title="Klik = zmeniť symbol">${esc(head.join(' · '))}</span>` : '') +
       (G.ohlc ? `O <b style="color:${c}">${fmt(b.open)}</b>H <b style="color:${c}">${fmt(b.high)}</b>L <b style="color:${c}">${fmt(b.low)}</b>C <b style="color:${c}">${fmt(b.close)}</b>` : '') +
       (G.change ? `<b style="color:${ch >= 0 ? S.look.up : S.look.down}">${ch >= 0 ? '+' : ''}${fmt(ch)} (${prev ? (100 * ch / prev.close).toFixed(2) : '0.00'} %)</b>` : '');
     const o = $('#ohlc'); o.innerHTML = html; o.style.display = html ? '' : 'none';
@@ -1219,14 +1219,18 @@
     }));
   }
   // legend size: drag the ◢ grip (right / down = bigger), double click = 100 %; very small collapses the list
-  const applyLegendScale = () => { const z = S.legend.scale || 100; $('#legend').style.fontSize = (12 * z / 100).toFixed(1) + 'px'; };
+  // v81: the size is one for all charts of the open workspace – the others follow live while dragging, saved at the end
+  const applyLegendScale = v => { const z = v || S.legend.scale || 100; $('#legend').style.fontSize = (12 * z / 100).toFixed(1) + 'px'; };
+  if (EMBED) { try { const z = parent.NX_lgScale(); if (z) S.legend.scale = z; } catch (e) {} } else window.NX_lgScale = () => S.legend.scale || 100;
+  window.NX_lgPreview = z => { applyLegendScale(z); if (!EMBED) eachPane(w => w.NX_lgPreview && w.NX_lgPreview(z)); };
+  const lgPreview = z => { try { (EMBED ? parent : window).NX_lgPreview(z); } catch (e) { applyLegendScale(z); } };
   function bindLegendGrip(g) {
-    g.ondblclick = () => { S.legend.scale = 100; applyLegendScale(); save(); };
+    g.ondblclick = () => { S.legend.scale = 100; applyLegendScale(); save(); syncAll('legend.scale'); };
     g.onpointerdown = e => {
       e.preventDefault(); e.stopPropagation(); g.setPointerCapture(e.pointerId);
       const z0 = S.legend.scale || 100, x0 = e.clientX, y0 = e.clientY;
-      g.onpointermove = ev => { S.legend.scale = Math.round(Math.max(50, Math.min(250, z0 + ((ev.clientX - x0) + (ev.clientY - y0)) / 2))); applyLegendScale(); };
-      g.onpointerup = () => { g.onpointermove = g.onpointerup = null; if (S.legend.scale <= 55 && S.legendOpen) { S.legend.scale = 100; S.legendOpen = false; applyLegendScale(); legendRows(); showOHLC(); toast('Zoznam indikátorov zbalený – ▸ ho otvorí'); } save(); };
+      g.onpointermove = ev => { S.legend.scale = Math.round(Math.max(50, Math.min(250, z0 + ((ev.clientX - x0) + (ev.clientY - y0)) / 2))); lgPreview(S.legend.scale); };
+      g.onpointerup = g.onpointercancel = () => { g.onpointermove = g.onpointerup = g.onpointercancel = null; if (S.legend.scale <= 55 && S.legendOpen) { S.legend.scale = 100; S.legendOpen = false; applyLegendScale(); legendRows(); showOHLC(); toast('Zoznam indikátorov zbalený – ▸ ho otvorí'); } save(); if (S.legend.scale) syncAll('legend.scale'); };
     };
   }
   function legendValues(i) {
@@ -1445,8 +1449,15 @@
   window.NX_setSymbol = s => { if (s !== S.symbol) setAndReload({ symbol: s }); };
   window.NX_setTf = tf => { if (tf !== S.tf) setAndReload({ tf }); };
 
-  $('#bSymbol').onclick = e => openMenu(e.currentTarget, META.symbols.map(s => `<div class="it ${s.id === S.symbol ? 'on' : ''}" data-s="${s.id}"><span class="ic">◆</span><span class="grow">${esc(s.name)}<br><small>${esc(s.desc)}</small></span></div>`).join(''),
-    m => $$('[data-s]', m).forEach(x => x.onclick = () => { closeMenu(); setAndReload({ symbol: x.dataset.s }); }), { side: side() });
+  const symbolMenu = a => openMenu(a, META.symbols.map(s => `<div class="it ${s.id === S.symbol ? 'on' : ''}" data-s="${s.id}"><span class="ic">◆</span><span class="grow">${esc(s.name)}<br><small>${esc(s.desc)}</small></span></div>`).join(''),
+    m => $$('[data-s]', m).forEach(x => x.onclick = () => { closeMenu(); setAndReload({ symbol: x.dataset.s }); }), { side: a.id === 'ohlc' ? 'top' : side() });
+  $('#bSymbol').onclick = e => symbolMenu(e.currentTarget);
+  // a click on the symbol name in the chart opens the same list; the name is redrawn with every tick, so the press decides
+  {
+    const o = $('#ohlc'); let on = false;
+    o.addEventListener('pointerdown', e => { on = e.button === 0 && !draw.mode && !!e.target.closest('.sym'); });
+    o.addEventListener('click', () => { if (on) { on = false; symbolMenu(o); } });
+  }
   $('#bTf').onclick = e => openMenu(e.currentTarget, TF_GROUPS.map(([g, list]) => `<div class="sec">${g}</div><div class="tfgrid">${list.map(tf => `<div class="${tf === S.tf ? 'on' : ''}" data-tf="${tf}">${tf}</div>`).join('')}</div>`).join(''),
     m => $$('[data-tf]', m).forEach(x => x.onclick = () => { closeMenu(); setAndReload({ tf: x.dataset.tf }); }), { side: side(), cls: 'tfs' });
   $('#bDraw').onclick = e => {
@@ -3115,7 +3126,7 @@
     save(); applyLayout();
     if (ws.main && (ws.main.symbol !== S.symbol || ws.main.tf !== S.tf)) setAndReload({ symbol: ws.main.symbol || S.symbol, tf: ws.main.tf || S.tf });
     else { applyToolbar(); tlKey = ''; buildChart(); }
-    applyBg(); applyBright(); applyView();
+    applyBg(); applyBright(); applyView(); applyLegendScale();
     paintDock();
     toast(`▦ ${ws.name} · ${S.layout.n} ${S.layout.n === 1 ? 'graf' : S.layout.n < 5 ? 'grafy' : 'grafov'}`);
   }
@@ -3300,6 +3311,7 @@
     setPath(S, path, v); save(); tlKey = ''; stKey = '';
     if (path === 'bars') return load();
     if (path.startsWith('tfBadge')) return paintTfBadge();
+    if (path === 'legend.scale') return applyLegendScale();
     if (path.startsWith('bgImg')) { applyBg(); applyAnim(); }
     buildChart(); applyTint(true); const b = $('#bAuto'); if (b) b.classList.toggle('on', !!S.auto.on);
   }
@@ -3312,7 +3324,7 @@
   }
   // on / off of indicators and functions stays on the chart where it was changed; only the timeframe badge and the
   // "bars for all charts" choice go to the other charts – and only of this workspace
-  const SYNC_WS = ['bars', 'tfBadge.on'];
+  const SYNC_WS = ['bars', 'tfBadge.on', 'legend.scale'];
   function syncAll(path, v) {
     if (!SYNC_WS.includes(path)) return;
     if (v === undefined) v = getPath(S, path);
@@ -3338,7 +3350,7 @@
     for (const k of [...new Set([...LOOK_KEYS, ...CH1_KEYS])]) if (k in st) S[k] = DEF[k] && typeof DEF[k] === 'object' && !Array.isArray(DEF[k]) ? merge(DEF[k], st[k]) : st[k];
     studies = (S.studies || []).map(KS.normalize).filter(Boolean);
     tlKey = ''; stKey = ''; const b = $('#bAuto'); if (b) b.classList.toggle('on', !!S.auto.on);
-    applyPanel(); applyBg(); applyBright(); applyToolbar(); applyView(); buildChart();
+    applyPanel(); applyBg(); applyBright(); applyToolbar(); applyView(); applyLegendScale(); buildChart();
   }
   function applyStudyAll(s) {
     const add = confirm(`Nastavenia ${KS.STUDIES[s.type].name} použiť vo všetkých grafoch.\n\nOK = pridať ${KS.STUDIES[s.type].name} aj do grafov, kde ešte nie je\nZrušiť = iba tam, kde už je`);

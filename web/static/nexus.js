@@ -1171,7 +1171,7 @@ api.log(text)  api.notify(text)  api.every(ms, async fn)  api.state (pamäť skr
     const c = D.icons.cloud, cl = $('.nx-cloud', desk);
     if (cl && c.x === 260 && c.y === 24) cl.style.left = Math.max(260, 48 + Math.ceil(list.length / rows) * 104) + 'px';   // never moved by the user: keep clear of the columns
   }
-  window.addEventListener('resize', () => arrangeIcons());
+  window.addEventListener('resize', () => { if (typeof S === 'function' && $('#nxDesk')) arrangeIcons(); });   // a resize can come before the app is ready
   const badge = id => ({ pos: A().positions.length, hist: A().history.length, bot: S().robot.on ? '●' : '', board: (S().board.notes || []).length }[id] || '');
   function iconHtml(id) {
     const [name, bg, hint] = APPS[id], b = badge(id), p = DK().icons[id];
