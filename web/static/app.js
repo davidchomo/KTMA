@@ -44,6 +44,7 @@
     tint: { on: false, opacity: 18, label: true },
     range: { on: false, solid: true, minLen: 15, maxAtr: 3.5, minTests: 2, count: 6, bos: true, mid: true, fill: 10, ext: 40, width: 1.5, color: '#5b9cf6', up: '#00c853', down: '#ff1744' },
     prob: { on: false, th: 70, live: true, size: 100, x: null, y: null },
+    pat: { on: false, rel: 2, trend: true, buy: true, sell: true, neutral: false, names: false, size: 100, off: {} },
     heat: { on: false, src: 'vol', win: 100, rows: 100, min: 20, opacity: 65, pal: 'heat', labels: true },
     ob: { on: false, len: 5, vol: 0, tests: 0, bull: 3, bear: 3, mit: 'wick', top: true, bot: true, avg: true, labels: true, old: false, fill: 18, up: '#2962ff', down: '#f23645' },
     fork: { on: false, type: 'andrews', k: 0, count: 1, half: false, fill: 6, ext: 80, width: 1.5, up: '#26a69a', down: '#ef5350' },
@@ -878,6 +879,7 @@
     structLayer = new StructLayer(); main.attachPrimitive(structLayer); stKey = ''; computeStruct(); probTick();
     bubbles = new Bubbles(); main.attachPrimitive(bubbles);
     probLayer = new ProbLayer(); main.attachPrimitive(probLayer);
+    patLayer = new PatLayer(); main.attachPrimitive(patLayer); patRun();
     tradeLines = new TradeLines(); main.attachPrimitive(tradeLines);
     computeTL(); checkNewIdeas();
     updateMarkers();
@@ -958,7 +960,7 @@
     perf.tick = performance.now() - tT;
     if (computeTL()) { checkNewIdeas(); if (S.idea.open && S.idea.tab === 'live') renderIdea(); }
     autoLayer && autoLayer.update();
-    computeStruct(); structLayer && structLayer.update(); probTick();
+    computeStruct(); structLayer && structLayer.update(); probTick(); patRun();
     bubbles && bubbles.update();
     applyTint(); paintLivePL();
     if (window.NEXUS && NEXUS.tick) NEXUS.tick();
@@ -2642,23 +2644,25 @@
       ${it('range', '▭', 'Range a BOS', 'Bočné pásmo – vrch, spodok a prerazenie štruktúry', S.range.on)}
       ${it('fork', '⋔', 'Vidly (pitchfork)', 'Automaticky hore v uptrende, dole v downtrende', S.fork.on)}
       ${it('prob', '🎲', 'Long / short pravdepodobnosť', 'Kam išla cena po 25 najpodobnejších pohyboch · živé', S.prob.on)}
+      ${it('pat', '🕯', 'Sviečkové signály', 'Nájde typy sviečok (kladivo, pohltenie…) a označí BUY / SELL · klik na značku = čo to je', S.pat.on)}
       ${it('vwap', '🧲', 'VWAP alarm', 'Dotyk VWAP po dlhom čase (zlato) · spoločný pre všetky grafy', VW.cfg().on)}
-      <div class="sep"></div><div class="it" data-fnall><span class="ic">🔁</span><span class="grow"><b>Tieto algoritmy na všetky grafy</b><br><small>čiary, order bloky, heatmapa, range, vidly a long / short – každý graf vo všetkých plochách</small></span></div>
+      <div class="sep"></div><div class="it" data-fnall><span class="ic">🔁</span><span class="grow"><b>Tieto algoritmy na všetky grafy</b><br><small>čiary, order bloky, heatmapa, range, vidly, long / short a sviečkové signály – každý graf vo všetkých plochách</small></span></div>
 `;
     const bind = m => {
-      const fa = $('[data-fnall]', m); if (fa) fa.onclick = () => { closeMenu(); applyAll('func', { auto: S.auto, bubbles: S.bubbles, range: S.range, ob: S.ob, heat: S.heat, prob: S.prob, fork: S.fork, ideas: S.ideas, tint: S.tint }); };
+      const fa = $('[data-fnall]', m); if (fa) fa.onclick = () => { closeMenu(); applyAll('func', { auto: S.auto, bubbles: S.bubbles, range: S.range, ob: S.ob, heat: S.heat, prob: S.prob, pat: S.pat, fork: S.fork, ideas: S.ideas, tint: S.tint }); };
       $$('[data-fnon]', m).forEach(x => x.onchange = () => {
         const k = x.dataset.fnon, v = x.checked;
         if (k === 'lines') toggleAuto(v);
         else if (k === 'vwap') { VW.set({ on: v }); if (!EMBED) vwapAlarm(); toast(v ? '🧲 VWAP alarm zapnutý' : 'VWAP alarm vypnutý'); }
         else if (k === 'prob') { S.prob.on = v; save(); probTick(); }
+        else if (k === 'pat') { S.pat.on = v; save(); patRun(); }
         else { S[k].on = v; save(); stKey = ''; computeStruct(); structLayer && structLayer.update(); if (k === 'ob' && v && !obShown()) toast('▦ Na tomto grafe teraz nie je žiadny platný order blok'); }
       });
       $$('[data-fn2]', m).forEach(x => x.onclick = x.oncontextmenu = e => {       // click or right click = settings
         if (e.type === 'contextmenu') { e.preventDefault(); e.stopPropagation(); } else if (e.target.closest('.sw-t')) return;
         closeMenu();
         const k = x.dataset.fn2;
-        if (k === 'lines') autoMenu(anchor); else if (k === 'volume') flowMenu(anchor); else if (k === 'range' || k === 'fork' || k === 'ob' || k === 'heat') structMenu(anchor, k); else if (k === 'vwap') vwapMenu(anchor); else if (k === 'prob') probMenu(anchor); else strategiesDialog();
+        if (k === 'lines') autoMenu(anchor); else if (k === 'volume') flowMenu(anchor); else if (k === 'range' || k === 'fork' || k === 'ob' || k === 'heat') structMenu(anchor, k); else if (k === 'vwap') vwapMenu(anchor); else if (k === 'prob') probMenu(anchor); else if (k === 'pat') patMenu(anchor); else strategiesDialog();
       });
       $$('[data-tn]', m).forEach(x => x[x.type === 'range' ? 'oninput' : 'onchange'] = () => {
         const k = x.dataset.tn; T[k] = x.type === 'checkbox' ? x.checked : +x.value;
@@ -2785,11 +2789,13 @@
   }
   {
     let p = null;                                                                               // a plain left click only: not a drag, drawing, replay start or closing a menu
-    el.addEventListener('pointerdown', e => { p = e.button === 0 && S.prob.on && chart && !draw.mode && !replayPick && !(mark && mark.picking) && !UI.menu() && !e.target.closest('.no-chart') ? [e.clientX, e.clientY] : null; }, true);
+    el.addEventListener('pointerdown', e => { p = e.button === 0 && (S.prob.on || S.pat.on) && chart && !draw.mode && !replayPick && !(mark && mark.picking) && !UI.menu() && !e.target.closest('.no-chart') ? [e.clientX, e.clientY] : null; }, true);
     el.addEventListener('click', e => {
       const q = p; p = null; if (!q || !chart || !main || Math.hypot(e.clientX - q[0], e.clientY - q[1]) > 4 || draw.mode || draw.selected) return;
       const b = el.getBoundingClientRect(), x = e.clientX - b.left, yAll = e.clientY - b.top; if (x > chart.paneSize(mainIdx).width) return;
       const pa = chart.panes(); let top = 0; for (let k = 0; k < mainIdx; k++) top += pa[k].getHeight() + 1; const y = yAll - top; if (y < 0 || y > pa[mainIdx].getHeight()) return;
+      const pr = S.pat.on && patRects.find(r => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h); if (pr) { const at = { clientX: e.clientX, clientY: e.clientY }; setTimeout(() => patInfo(at, pr.i), 0); return; }
+      if (!S.prob.on) return;
       const hitR = pbRects.find(r => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h); if (hitR) { pbMarks = pbMarks.filter(m => m !== hitR.m); return probLayer && probLayer.update(); }
       const bar = disp[Math.round(chart.timeScale().coordinateToLogical(x))]; if (!bar || loadedKey !== `${S.symbol}|${S.tf}`) return;
       const yh = main.priceToCoordinate(bar.high), yl = main.priceToCoordinate(bar.low); if (yh === null || yl === null || y < yh - 8 || y > yl + 8) return;      // on the candle itself
@@ -2820,6 +2826,92 @@
       $$('[data-pb]', m).forEach(x => x[x.type === 'range' ? 'oninput' : 'onchange'] = () => { const k = x.dataset.pb; S.prob[k] = x.type === 'checkbox' ? x.checked : +x.value; if (k === 'size') x.nextElementSibling.textContent = x.value + ' %'; if (k === 'live') pbLive = null; save(); probTick(); paintProb(); });
       const clr = $('[data-c=clr]', m); if (clr) clr.onclick = () => { pbMarks = []; probLayer && probLayer.update(); closeMenu(); };
       $('[data-c=pos]', m).onclick = () => { S.prob.x = S.prob.y = null; save(); placeProb(); };
+    };
+    openMenu(anchor, html(), bind, { side: side(), cls: 'func-menu' });
+  }
+
+  // ---- 🕯 candle signals (v107): the candle types of studies.js (PATTERNS) with the words of the library, as B / S marks ----------
+  // Only closed candles. One mark per candle: the type the library rates highest. The track record is the one of 🎲: from the close
+  // of the signal, did price go 1 ATR its way first (within 20 candles)?
+  const PAT_INFO = Object.fromEntries(LIB.CANDLES.filter(x => x.pat && KS.PATTERNS[x.pat]).map(x => [x.pat, x]));
+  let patR = { key: '', hits: new Map(), stat: {}, res: [] }, patLayer = null, patRects = [];
+  function patRun() {
+    const P = S.pat, n = closedCount();
+    if (!P.on || !D || n < 30) { patR = { key: '', hits: new Map(), stat: {}, res: [] }; return patLayer && patLayer.update(); }
+    const key = [loadedKey, S.type, n, disp[0].time, disp[n - 1].time, P.rel, P.trend, P.buy, P.sell, P.neutral, JSON.stringify(P.off)].join('|');
+    if (key === patR.key) return;
+    const atr = new Float64Array(n), res = new Int8Array(n); let a = 0;
+    for (let i = 0; i < n; i++) { const tr = i ? Math.max(D.h[i] - D.l[i], Math.abs(D.h[i] - D.c[i - 1]), Math.abs(D.l[i] - D.c[i - 1])) : D.h[i] - D.l[i]; a = i < 14 ? (a * i + tr) / (i + 1) : (a * 13 + tr) / 14; atr[i] = a; }
+    // 1 / -1 = which side came first, 9 = both in one candle, 0 = neither yet
+    for (let i = 14; i < n; i++) { let w = 0; for (let k = i + 1; k < n && k <= i + LAB_H && !w; k++) { const u = D.h[k] >= D.c[i] + atr[i], d = D.l[k] <= D.c[i] - atr[i]; w = u && d ? 9 : u ? 1 : d ? -1 : 0; } res[i] = w; }
+    const hits = new Map(), stat = {};
+    for (const [k, L] of Object.entries(PAT_INFO)) {
+      const [, dir, fn] = KS.PATTERNS[k], st = stat[k] = { n: 0, ok: 0, all: 0 };
+      for (let i = 14; i < n; i++) {
+        if (!fn(D, i)) continue;
+        const j = i - L.n; if (P.trend && L.ctx && !(j >= 5 && (L.ctx === 'down' ? D.c[j] < D.c[j - 5] : D.c[j] > D.c[j - 5]))) continue;
+        st.all++; if (dir && Math.abs(res[i]) === 1) { st.n++; if (res[i] === dir) st.ok++; }
+        if (P.off[k] || (dir ? L.rel < P.rel : !P.neutral) || (dir > 0 && !P.buy) || (dir < 0 && !P.sell)) continue;
+        const h = hits.get(i); if (h) h.push(k); else hits.set(i, [k]);
+      }
+    }
+    const w = k => (KS.PATTERNS[k][1] ? 10 : 0) + PAT_INFO[k].rel + PAT_INFO[k].n / 10;
+    for (const l of hits.values()) l.sort((x, y) => w(y) - w(x));
+    patR = { key, hits, stat, res }; patLayer && patLayer.update();
+  }
+  window.NX_patRects = () => { const b = el.getBoundingClientRect(), pa = chart.panes(); let top = 0; for (let k = 0; k < mainIdx; k++) top += pa[k].getHeight() + 1; return S.pat.on ? patRects.map(r => ({ x: b.left + r.x + r.w / 2, y: b.top + top + r.y + r.h / 2, d: KS.PATTERNS[patR.hits.get(r.i)[0]][1] })) : []; };
+  class PatLayer {
+    attached(p) { this.p = p; } detached() { this.p = null; }
+    update() { if (this.p) this.p.requestUpdate(); }
+    updateAllViews() {}
+    paneViews() { return [{ zOrder: () => 'top', renderer: () => ({ draw: t => this.draw(t) }) }]; }
+    draw(target) {
+      patRects = []; const P = S.pat; if (!this.p || !P.on || hideL.auto || !patR.hits.size) return;
+      const ts = this.p.chart.timeScale(), se = this.p.series, vr = ts.getVisibleLogicalRange(); if (!vr) return;
+      const ideas = S.ideas.on && S.ideas.markers && !hideL.ideas ? new Set((S.ideas.history ? tlIdeas : tlIdeas.slice(-1)).map(x => x.time)) : new Set(), z = P.size / 100, r = 8 * z;
+      target.useMediaCoordinateSpace(({ context: ctx }) => {
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; let lastB = Infinity, lastS = Infinity;      // newest first; marks that would cover each other are left out until you zoom in
+        for (let i = Math.min(closedCount() - 1, Math.ceil(vr.to)); i >= Math.max(0, Math.floor(vr.from)); i--) {
+          const l = patR.hits.get(i), b = disp[i]; if (!l || !b) continue;
+          const dir = KS.PATTERNS[l[0]][1], x = ts.logicalToCoordinate(i), y0 = se.priceToCoordinate(dir > 0 ? b.low : b.high); if (x === null || y0 === null) continue;
+          if (dir > 0 ? lastB - x < 2 * r + 1 : lastS - x < 2 * r + 1) continue; if (dir > 0) lastB = x; else lastS = x;
+          const y = y0 + (dir > 0 ? 1 : -1) * (r + 6 + (ideas.has(b.time) ? 30 : 0));
+          ctx.fillStyle = dir > 0 ? '#16a34a' : dir < 0 ? '#dc2626' : '#6b7280'; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+          ctx.fillStyle = '#fff'; ctx.font = `700 ${Math.round(10 * z)}px ${fontCss(S.look.font)}`; ctx.fillText(dir > 0 ? 'B' : dir < 0 ? 'S' : '•', x, y + 0.5);
+          if (P.names) { ctx.font = `${Math.round(10 * z)}px ${fontCss(S.look.font)}`; ctx.fillStyle = dir > 0 ? '#22c55e' : dir < 0 ? '#f87171' : '#9598a1'; ctx.fillText(PAT_INFO[l[0]].name.split(' (')[0], x, y + (dir > 0 ? 1 : -1) * (r + 8 * z)); }
+          patRects.push({ i, x: x - r - 2, y: y - r - 2, w: 2 * r + 4, h: 2 * r + 4 });
+        }
+      });
+    }
+  }
+  const patPct = st => (st && st.n >= 10 ? `${Math.round(100 * st.ok / st.n)} % z ${st.n}` : `málo prípadov (${st ? st.n : 0})`);
+  const patSide = dir => (dir > 0 ? '<b style="color:#22c55e">▲ BUY signál</b>' : dir < 0 ? '<b style="color:#f23645">▼ SELL signál</b>' : '<b>● bez smeru</b>');
+  function patInfo(ev, i) {
+    const l = patR.hits.get(i), b = disp[i]; if (!l || !b) return;
+    const k = l[0], L = PAT_INFO[k], dir = KS.PATTERNS[k][1], w = patR.res[i];
+    const then = w === 1 || w === -1 ? `potom išla cena najprv <b>${w > 0 ? 'hore' : 'dole'}</b>${dir ? (w === dir ? ' ✓' : ' ✗') : ''}` : w === 9 ? 'potom išla hore aj dole v jednej sviečke' : i + LAB_H >= closedCount() ? 'ešte sa nerozhodlo' : 'potom ani hore, ani dole';
+    ctxMenu(ev, `<div class="sec">🕯 ${esc(L.name)} <small class="muted">${esc(L.en)}</small></div><div class="pb-info">
+      <p>${patSide(dir)} · ${esc(fmtTime(b.time))}</p><p>${esc(L.desc)}</p>
+      <p><b>Tu:</b> ${then}.${dir ? `<br><b>Tento typ na tomto grafe:</b> ${patR.stat[k].n >= 10 ? 'vyšiel ' : ''}${patPct(patR.stat[k])}.` : ''}</p>
+      ${l.length > 1 ? `<p><b>Na tej istej sviečke aj:</b> ${l.slice(1).map(q => `${esc(PAT_INFO[q].name)} (${KS.PATTERNS[q][1] > 0 ? 'BUY' : KS.PATTERNS[q][1] < 0 ? 'SELL' : 'bez smeru'})`).join(', ')}</p>` : ''}
+      <p class="muted">Vyšiel = cena prešla 1 ATR v smere signálu skôr ako 1 ATR proti nemu. 50 % = hod mincou; v teste na 6 trhoch to bolo pri všetkých typoch spolu asi 49 %. Samotná sviečka teda nie je dôvod na obchod.</p></div>
+      ${item('lib', '📚', 'Viac v Knižnici')}${item('hide', '🙈', 'Tento typ neukazovať')}${item('cfg', '⚙', 'Nastavenia…')}`, m => bindItems(m, {
+        lib: () => { LIB.open(); LIB.show('candles', L.id); }, hide: () => { S.pat.off[k] = true; save(); patRun(); toast(`🕯 ${L.name} – skryté, vrátiš v nastaveniach`); }, cfg: () => patMenu(ptAnchor(ev)) }));
+  }
+  function patMenu(anchor) {
+    const cb = (k, t, sub) => `<label class="it"><input type="checkbox" data-pt="${k}" ${S.pat[k] ? 'checked' : ''}><span class="grow">${t}${sub ? `<br><small>${sub}</small>` : ''}</span></label>`;
+    const html = () => { const P = S.pat; return `${algBack()}<div class="sec">🕯 Sviečkové signály</div>
+      ${cb('on', 'Zobraziť v tomto grafe')}${cb('buy', '▲ BUY signály (B pod sviečkou)')}${cb('sell', '▼ SELL signály (S nad sviečkou)')}${cb('neutral', '● Aj sviečky bez smeru', 'doji, vlček')}
+      ${cb('trend', 'Iba po správnom trende', 'napr. kladivo len po poklese')}${cb('names', 'Názov pri značke')}
+      <div class="it" style="cursor:default"><span class="grow">Sila podľa učebnice</span><select data-pt="rel">${opts([['všetky', 1], ['stredné a silné', 2], ['iba silné', 3]], P.rel)}</select></div>
+      <div class="it" style="cursor:default"><span class="grow">Veľkosť</span><span class="op" style="width:170px"><input type="range" min="60" max="200" step="10" data-pt="size" value="${P.size}"><b>${P.size} %</b></span></div>
+      <div class="sec">Typy sviečok · ako vyšli na tomto grafe</div>${Object.entries(PAT_INFO).map(([k, L]) => { const dir = KS.PATTERNS[k][1]; return `<label class="it" title="${esc(L.desc)}"><input type="checkbox" data-ptk="${k}" ${P.off[k] ? '' : 'checked'}><span class="grow"><span style="color:${dir > 0 ? '#22c55e' : dir < 0 ? '#f23645' : '#9598a1'}">${dir > 0 ? '▲' : dir < 0 ? '▼' : '●'}</span> ${esc(L.name)}</span><small class="muted">${!P.on ? '' : dir ? patPct(patR.stat[k]) : (patR.stat[k] || { all: 0 }).all + '×'}</small></label>`; }).join('')}
+      <div class="muted" style="font-size:11px;padding:4px 12px;max-width:330px">50 % = hod mincou. Klik na B / S v grafe ukáže, čo je to za sviečku a čo bolo potom.</div>${algFoot('pat')}`; };
+    const bind = m => {
+      const after = () => { save(); patRun(); patLayer && patLayer.update(); m.innerHTML = html(); bind(m); };
+      algBind(m, anchor, 'pat', after);
+      $$('[data-pt]', m).forEach(x => { if (x.type === 'range') x.oninput = () => { S.pat.size = +x.value; x.nextElementSibling.textContent = x.value + ' %'; save(); patLayer && patLayer.update(); }; else x.onchange = () => { S.pat[x.dataset.pt] = x.type === 'checkbox' ? x.checked : +x.value; const y = m.scrollTop; after(); m.scrollTop = y; }; });
+      $$('[data-ptk]', m).forEach(x => x.onchange = () => { if (x.checked) delete S.pat.off[x.dataset.ptk]; else S.pat.off[x.dataset.ptk] = true; save(); patRun(); });
     };
     openMenu(anchor, html(), bind, { side: side(), cls: 'func-menu' });
   }
@@ -2987,7 +3079,7 @@
   const obStats = () => { if (!S.ob.on || !stR) return 'Zapni bloky a uvidíš, ako na tomto grafe držali.'; const r = stR.obs.filter(b => b.res !== null), w = r.filter(b => b.res > 0).length;
     return `Na tomto grafe: ${stR.obs.length} blokov, pri prvom návrate sa cena odrazila ${w} z ${r.length}${r.length ? ` (${Math.round(100 * w / r.length)} %)` : ''}. 50 % = náhoda. Blok sa ukáže až ${S.ob.len} sviečok po vrchole objemu.`; };
   // the same head and foot in the settings of every algorithm: back to the list · presets and defaults · this one on all charts
-  const ALG = { auto: 'Auto trendové čiary', ob: 'Order bloky', heat: 'Heatmapa', range: 'Range a BOS', fork: 'Vidly', prob: 'Long / short pravdepodobnosť', tfBadge: 'Timeframe a odpočet' };
+  const ALG = { auto: 'Auto trendové čiary', ob: 'Order bloky', heat: 'Heatmapa', range: 'Range a BOS', fork: 'Vidly', prob: 'Long / short pravdepodobnosť', pat: 'Sviečkové signály', tfBadge: 'Timeframe a odpočet' };
   const algBack = () => '<div class="it alg-back" data-algback><span class="ic">‹</span><span class="grow">Algoritmy</span></div>';
   const algFoot = k => `<div class="sep"></div><div class="it" data-algall><span class="ic">🔁</span><span class="grow"><b>${ALG[k]} – na všetky grafy</b><br><small>toto nastavenie (aj zapnuté / vypnuté) v každom grafe všetkých plôch</small></span></div>
     <div class="sec">Predvolené a presety</div>${UI.presetBlock(k === 'auto' ? 'auto' : 'alg:' + k, { reset: true })}`;
@@ -3386,12 +3478,12 @@
   };
   // a workspace with `own` keeps its own indicators, functions and drawings (◻ Čistý graf starts with nothing on);
   // the other workspaces share one set, parked in S.wsShared while an own one is open
-  const OWN_KEYS = ['studies', 'auto', 'range', 'ob', 'heat', 'fork', 'prob', 'ideas', 'bubbles', 'tint', 'drawings', 'tradeMarks', 'look', 'bgImg', 'type', 'renko', 'crosshair', 'legend', 'hideStudies', 'zoom'];
+  const OWN_KEYS = ['studies', 'auto', 'range', 'ob', 'heat', 'fork', 'prob', 'pat', 'ideas', 'bubbles', 'tint', 'drawings', 'tradeMarks', 'look', 'bgImg', 'type', 'renko', 'crosshair', 'legend', 'hideStudies', 'zoom'];
   const snapOwn = () => JSON.parse(JSON.stringify(Object.fromEntries(OWN_KEYS.map(k => [k, k === 'studies' ? studies.filter(x => !x.temp) : S[k]]))));
-  const cleanState = () => ({ studies: [], auto: { ...S.auto, on: false }, range: { ...S.range, on: false }, ob: { ...S.ob, on: false }, heat: { ...S.heat, on: false }, prob: { ...S.prob, on: false }, fork: { ...S.fork, on: false }, ideas: { ...S.ideas, on: false },
+  const cleanState = () => ({ studies: [], auto: { ...S.auto, on: false }, range: { ...S.range, on: false }, ob: { ...S.ob, on: false }, heat: { ...S.heat, on: false }, prob: { ...S.prob, on: false }, pat: { ...S.pat, on: false }, fork: { ...S.fork, on: false }, ideas: { ...S.ideas, on: false },
     bubbles: { ...S.bubbles, on: false }, tint: { ...S.tint, on: false }, drawings: {}, tradeMarks: false });
   function applyOwn(st) {
-    if (!('ob' in st)) S.ob = clone(DEF.ob); if (!('heat' in st)) S.heat = clone(DEF.heat); if (!('prob' in st)) S.prob = clone(DEF.prob);          // workspaces saved before v79 must not take the order blocks of the previous one
+    if (!('ob' in st)) S.ob = clone(DEF.ob); if (!('heat' in st)) S.heat = clone(DEF.heat); if (!('prob' in st)) S.prob = clone(DEF.prob); if (!('pat' in st)) S.pat = clone(DEF.pat);          // workspaces saved before v79 must not take the order blocks of the previous one
     for (const k of OWN_KEYS) if (k in st) S[k] = DEF[k] && typeof DEF[k] === 'object' && !Array.isArray(DEF[k]) ? merge(DEF[k], st[k]) : st[k];
     studies = (S.studies || []).map(KS.normalize).filter(Boolean);
   }
@@ -3684,7 +3776,7 @@
   }
   window.NX_syncAll = syncAll;
   // keys an extra chart re-reads from its saved state after 🔁 (NX_reloadState)
-  const CH1_KEYS = ['studies', 'auto', 'range', 'ob', 'heat', 'fork', 'prob', 'ideas', 'bubbles', 'tint', 'tradeMarks', 'look', 'bgImg', 'type', 'renko', 'crosshair', 'legend', 'hideStudies', 'addons'];
+  const CH1_KEYS = ['studies', 'auto', 'range', 'ob', 'heat', 'fork', 'prob', 'pat', 'ideas', 'bubbles', 'tint', 'tradeMarks', 'look', 'bgImg', 'type', 'renko', 'crosshair', 'legend', 'hideStudies', 'addons'];
   window.NX_reloadState = () => { const st = LS.get(KEY, null); if (st) adoptState(st); };
   // two tabs of the app (or a tab left open) used to bring old settings back: each saves its own copy of the chart. Now a
   // tab takes what the other one saved, so its next save carries the newest settings.
@@ -4002,7 +4094,7 @@
   // other settings of each chart stay. p = { path, inv | vals } | { bg } | { draw } | { study, label }
   const FEAT_P = { cop: { path: 'look.cop', vals: [100, 70] }, tfb: { path: 'tfBadge.on' }, follow: { path: 'addons.follow' }, live: { path: 'look.lastLine' }, legend: { path: 'look.hideLegend', inv: true },
     photo: { bg: 'id', none: 'none' }, video: { bg: 'video', none: '' }, anim: { bg: 'anim', none: 'none' }, allind: { path: 'hideStudies', inv: true }, draw: { draw: true },
-    auto: { path: 'auto.on' }, major: { path: 'auto.major' }, ...Object.fromEntries(['range', 'ob', 'heat', 'prob', 'fork', 'ideas', 'bubbles'].map(k => [k, { path: k + '.on' }])) };
+    auto: { path: 'auto.on' }, major: { path: 'auto.major' }, ...Object.fromEntries(['range', 'ob', 'heat', 'prob', 'pat', 'fork', 'ideas', 'bubbles'].map(k => [k, { path: k + '.on' }])) };
   const stLabel = s => { try { return KS.STUDIES[s.type].label(s); } catch (e) { return s.type; } };
   const bgPrev = k => k === 'id' ? 'prevId' : 'prev_' + k;
   function featGet(st, p) {
@@ -4069,6 +4161,7 @@
       R('Analýza', 'ob', 'Order bloky', S.ob.on, v => { S.ob.on = v; stKey = ''; computeStruct(); structLayer && structLayer.update(); }, 1, '', () => structMenu($('#bAlgos'), 'ob')),
       R('Analýza', 'heat', 'Heatmapa', S.heat.on, v => { S.heat.on = v; structLayer && structLayer.update(); }, 1, '', () => structMenu($('#bAlgos'), 'heat')),
       R('Analýza', 'prob', 'Long / short pravdepodobnosť', S.prob.on, v => { S.prob.on = v; probTick(); }, 1, '', () => probMenu($('#bAlgos'))),
+      R('Analýza', 'pat', 'Sviečkové signály', S.pat.on, v => { S.pat.on = v; patRun(); }, 1, '', () => patMenu($('#bAlgos'))),
       R('Analýza', 'fork', 'Vidly (pitchfork)', S.fork.on, v => { S.fork.on = v; stKey = ''; computeStruct(); structLayer && structLayer.update(); }, 1, '', () => structMenu($('#bAlgos'), 'fork')),
       R('Analýza', 'ideas', 'Živé nápady (značky v grafe)', S.ideas.on, v => { S.ideas.on = v; tlKey = ''; buildChart(); }, 1, '', () => strategiesDialog()),
       R('Analýza', 'bubbles', 'Objemové bubliny', S.bubbles.on, v => { S.bubbles.on = v; save(); bubbles && bubbles.update(); }, 2, '', () => flowMenu($('#bAlgos'))),

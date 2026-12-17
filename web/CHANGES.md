@@ -2,7 +2,10 @@
 
 One entry per version; keep it short and non-technical. The version's commit is the way back ("go back to version N").
 
-## Version 106 – 17 December 2026
+## Version 107 – 17 December 2026
+- New in 🧩 Algoritmy: 🕯 Sviečkové signály. It finds 22 candle types (hammer, engulfing, morning star…) on closed candles and marks them B (buy, green, under the candle) or S (sell, red, above it). A click on the mark says what it is, whether it is a buy or a sell, what happened after it and how often this type worked on this chart. Types, strength, trend filter, names and size are in its settings.
+
+## Version 106 – 17 December 2026 (commit 6604762)
 - MACD (and every indicator placed inside the chart): settings → Štýl → „Čiara na hornom okraji“ removes the thin line along its top edge. The height is then changed with the slider above it (now 10–90 % in steps of 1).
 
 ## Version 105 – 17 December 2026 (commit b2b124d)
