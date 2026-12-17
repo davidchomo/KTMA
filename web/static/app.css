@@ -1163,6 +1163,8 @@ table.al-t tr.bad { opacity: .62; }
 #probBox { position: absolute; z-index: 6; display: flex; gap: 12px; white-space: nowrap; padding: 5px 10px; border-radius: 8px; background: rgba(18,21,30,.82); border: 1px solid rgba(255,255,255,.12); color: #d1d4dc; font-size: 14px; font-weight: 600; cursor: grab; user-select: none; touch-action: none; }
 #probBox.pb-def { top: 8px; left: 130px; }
 #probBox .pb-n { color: #9598a1; }
+#probBox .pb-up { color: #22c55e; font-weight: 800; } #probBox .pb-dn { color: #f23645; font-weight: 800; }
+.light #probBox .pb-up { color: #15803d; }
 .light #probBox { background: rgba(255,255,255,.88); color: #333; border-color: rgba(0,0,0,.15); }
 .pb-info { padding: 2px 12px 6px; max-width: 340px; font-size: 12px; line-height: 1.5; } .pb-info p { margin: 0 0 8px; white-space: normal; }
 #tfBadge .tfb-tf { font-weight: 700; color: var(--tfb-c, #fff); } #tfBadge .tfb-cd { color: var(--tfb-c, #b2b5be); } #tfBadge .tfb-cd.soon { color: #f7a600; font-weight: 600; } #tfBadge .tfb-cd.closed { color: #787b86; }

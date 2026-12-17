@@ -2,7 +2,11 @@
 
 One entry per version; keep it short and non-technical. The version's commit is the way back ("go back to version N").
 
-## Version 102 – 17 December 2026
+## Version 103 – 17 December 2026
+- 🎲 Long / short box: from 63 % the direction is highlighted, green for up and red for down. Below 63 % both numbers stay plain.
+- Fixed: after changing the market and the timeframe quickly, the chart could show candles of the wrong timeframe (and the long / short box did not appear).
+
+## Version 102 – 17 December 2026 (commit 2677ed4)
 - 🎲 Long / short box is simple now: only ▲ and ▼ with their percentages. No „bez výhody“, no colours, no bar. Entry, stop, target and the success rate are in the details (click the box).
 
 ## Version 101 – 17 December 2026 (commit e5b4316)

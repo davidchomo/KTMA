@@ -1331,21 +1331,24 @@
   let ws = null, wsTimer = null, refreshTimer = null;
   function setStatus(kind, text) { const s = $('#status'); s.className = 'status ' + kind; $('#statusText').textContent = text; s.title = 'Stav dát: ' + text; }
   let loadedKey = '';      // market and timeframe of the candles on the chart (S changes before the new ones arrive)
+  // v103: after a quick market + timeframe change the slower, older answer must not replace the newer one
+  let loadNo = 0;
   async function load() {
-    const key0 = `${S.symbol}|${S.tf}`;
+    const key0 = `${S.symbol}|${S.tf}`, no = ++loadNo; let got = [];
     closeLive();
     olderDone = false;
     setStatus('', 'načítavam…');
     try {
       if (view.mode === 'alert') {
         const bs = TF_SEC[S.tf], end = (view.blind ? view.time + bs - 1 : view.time + 80 * bs) * 1000;
-        raw = await fetchBars(S.symbol, S.tf, Math.min(end, Date.now()), 600);
-        setStatus('hist', view.blind ? 'história · naslepo' : 'história');
+        got = await fetchBars(S.symbol, S.tf, Math.min(end, Date.now()), 600);
+        if (no === loadNo) setStatus('hist', view.blind ? 'história · naslepo' : 'história');
       } else {
-        raw = await fetchBars(S.symbol, S.tf, null, S.bars);
+        got = await fetchBars(S.symbol, S.tf, null, S.bars);
       }
-    } catch (e) { setStatus('err', 'chyba dát'); toast(`Dáta sa nepodarilo načítať: ${e.message}`, 4000); raw = []; }
-    loadedKey = `${key0}`; buildChart(null);
+    } catch (e) { if (no !== loadNo) return; setStatus('err', 'chyba dát'); toast(`Dáta sa nepodarilo načítať: ${e.message}`, 4000); got = []; }
+    if (no !== loadNo) return;
+    raw = got; loadedKey = `${key0}`; buildChart(null);
     $('#histBar').classList.toggle('open', view.mode === 'alert');
     if (view.mode === 'alert') $('#histText').textContent = `Alert #${view.id} · ${fmtTime(view.time)}${view.blind ? ' · naslepo' : ''}`;
     else connectLive();
@@ -1353,9 +1356,10 @@
   const OLDER_MAX = 20000;
   async function loadOlder() {
     if (loadingOlder || olderDone || !raw.length || view.mode !== 'live' || raw.length >= Math.max(OLDER_MAX, S.bars)) return;
-    loadingOlder = true;
+    loadingOlder = true; const no = loadNo;
     try {
       const older = await fetchBars(S.symbol, S.tf, raw[0].time * 1000 - 1, 1000);
+      if (no !== loadNo) { loadingOlder = false; return; }       // another market / timeframe meanwhile
       const fresh = older.filter(b => b.time < raw[0].time);
       if (!fresh.length) olderDone = true;
       else {
@@ -1366,7 +1370,7 @@
         const added = disp.length - before;
         if (r) chart.timeScale().setVisibleLogicalRange({ from: r.from + added, to: r.to + added });
       }
-    } catch (e) { olderDone = true; }
+    } catch (e) { if (no === loadNo) olderDone = true; }
     loadingOlder = false;
   }
   function closeLive() { if (ws) { ws.onclose = null; ws.close(); ws = null; } clearTimeout(wsTimer); }
@@ -2702,7 +2706,7 @@
   function probTick() {
     const P = S.prob;
     if (!P.on) { pbR = null; pbKey = ''; return paintProb(); }
-    if (loadedKey !== `${S.symbol}|${S.tf}`) return;
+    if (loadedKey !== `${S.symbol}|${S.tf}`) { pbR = null; return paintProb(); }      // still loading: no number of the previous chart
     const all = src(), n = view.mode === 'live' && !view.replay ? all.length - 1 : all.length;
     if (n < 300) { pbR = { none: 'málo sviečok' }; pbKey = ''; return paintProb(); }
     const fresh = !pbKey.startsWith(loadedKey + '|'), small = TF_SEC[S.tf] < 60, key = `${loadedKey}|${all[n - 1].time}`, chartKey = loadedKey;
@@ -2717,6 +2721,8 @@
       PB.ask({ ...q, live: true, D: pack(all.length, 600) }, r => { if (no !== pbNo) return; pbBusy = false; if (key === pbKey && r) { pbLive = r.live; paintProb(); } });
     }
   }
+  // v103: from 63 % the side it points to is green (up) or red (down); below that both stay plain
+  const PB_HI = 63, pbHtml = up => `<span class="${up >= PB_HI ? 'pb-up' : ''}">▲ ${up} %</span><span class="${100 - up >= PB_HI ? 'pb-dn' : ''}">▼ ${100 - up} %</span>`;
   function paintProb() {
     const P = S.prob; let b = $('#probBox');
     if (!P.on || hideL.auto) { if (b) b.remove(); return; }
@@ -2735,7 +2741,7 @@
     const r = pbR;
     // v102: the user wants only the two percentages, no verdict and no colours; everything else is in the details (click)
     if (!r || !r.rec) b.innerHTML = r && r.none ? `<span class="pb-n">${esc(r.none)}</span>` : '<span>▲ …</span><span>▼ …</span>';
-    else { const up = Math.round(100 * r.p); b.innerHTML = `<span>▲ ${up} %</span><span>▼ ${100 - up} %</span>`; }
+    else { const up = Math.round(100 * r.p); b.innerHTML = pbHtml(up); }
     b.title = 'Podiel podobných pohybov z minulosti, ktoré išli hore / dole. Klik = podrobnosti, ťahanie = presun, pravý klik = nastavenia';
     b.style.zoom = P.size === 100 ? '' : P.size / 100; placeProb();
   }
